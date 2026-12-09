@@ -33,7 +33,7 @@ func (c *Client) Get(ctx context.Context, resource string, query url.Values, use
 	if encoded := query.Encode(); encoded != "" {
 		path += "?" + encoded
 	}
-	return c.request(ctx, http.MethodGet, path, nil, "", userToken)
+	return c.request(ctx, http.MethodGet, path, nil, "count=exact", userToken)
 }
 
 func (c *Client) Write(ctx context.Context, method, resource string, query url.Values, body []byte, prefer string) ([]byte, error) {

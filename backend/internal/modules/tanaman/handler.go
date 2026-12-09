@@ -44,6 +44,9 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if page < 1 {
 		page = 1
 	}
+	if page > 10000 {
+		page = 10000
+	}
 	if limit < 1 {
 		limit = 20
 	}

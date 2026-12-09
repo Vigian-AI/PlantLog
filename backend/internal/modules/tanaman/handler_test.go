@@ -66,6 +66,9 @@ func TestListAppliesFiltersAndReturnsPaginationMetadata(t *testing.T) {
 		if r.Header.Get("apikey") != "api-key" || r.Header.Get("Authorization") != "Bearer service-key" {
 			t.Errorf("Supabase service credentials were not forwarded")
 		}
+		if r.Header.Get("Prefer") != "count=exact" {
+			t.Errorf("exact count was not requested")
+		}
 		if r.URL.Query().Get("nama_tanaman") != "ilike.*monstera*" ||
 			r.URL.Query().Get("offset") != "2" ||
 			r.URL.Query().Get("limit") != "2" ||
@@ -95,6 +98,44 @@ func TestListAppliesFiltersAndReturnsPaginationMetadata(t *testing.T) {
 	}
 	if response.Meta != (PageMeta{Page: 2, Limit: 2, Total: 7}) {
 		t.Fatalf("unexpected pagination metadata: %+v", response.Meta)
+	}
+}
+
+func TestCreateRequiresSellerRole(t *testing.T) {
+	createCalled := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/v1/user":
+			if r.Header.Get("Authorization") != "Bearer buyer-token" {
+				t.Errorf("user token was not forwarded to Supabase Auth")
+			}
+			_, _ = w.Write([]byte(`{"id":"user-123"}`))
+		case "/rest/v1/profiles":
+			if r.Header.Get("Authorization") != "Bearer service-key" {
+				t.Errorf("service token was not used for profile lookup")
+			}
+			_, _ = w.Write([]byte(`[{"peran":"pembeli"}]`))
+		case "/rest/v1/tanaman":
+			createCalled = true
+		default:
+			t.Errorf("unexpected upstream path: %s", r.URL.Path)
+		}
+	}))
+	defer upstream.Close()
+
+	handler := NewHandler(supabase.New(upstream.URL, "api-key", "service-key"))
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/tanaman", strings.NewReader(
+		`{"nama_tanaman":"Monstera","harga":120000,"stok_pot":1}`,
+	))
+	request.Header.Set("Authorization", "Bearer buyer-token")
+	recorder := httptest.NewRecorder()
+	handler.Routes().ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("expected status 403 for buyer, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if createCalled {
+		t.Fatal("buyer request reached the privileged plant write endpoint")
 	}
 }
 
