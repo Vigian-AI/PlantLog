@@ -1,0 +1,202 @@
+package pesanan
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"plantlog/backend/internal/modules/pembayaran"
+)
+
+type stubOrderRepo struct {
+	lastCheckout CheckoutDBParams
+	order        Order
+	cancelled    bool
+	released     int
+}
+
+func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParams) (Order, error) {
+	s.lastCheckout = params
+	subtotal := 120000.0
+	s.order = Order{
+		ID:           "order-1",
+		Kode:         params.Kode,
+		PembeliID:    params.PembeliID,
+		Status:       StatusMenungguBayar,
+		Subtotal:     subtotal,
+		BiayaPacking: params.BiayaPacking,
+		Ongkir:       params.Ongkir,
+		Total:        subtotal + params.BiayaPacking + params.Ongkir,
+		OpsiPacking:  params.OpsiPacking,
+		ExpiresAt:    params.ExpiresAt,
+	}
+	return s.order, nil
+}
+
+func (s *stubOrderRepo) ListByBuyer(_ context.Context, _ string) ([]Order, error) {
+	return []Order{s.order}, nil
+}
+
+func (s *stubOrderRepo) ListAll(_ context.Context) ([]Order, error) {
+	return []Order{s.order}, nil
+}
+
+func (s *stubOrderRepo) FindByID(_ context.Context, _ string) (Order, error) {
+	if s.order.ID == "" {
+		return Order{}, ErrOrderNotFound
+	}
+	return s.order, nil
+}
+
+func (s *stubOrderRepo) FindItemsByOrderID(_ context.Context, _ string) ([]OrderItem, error) {
+	return nil, nil
+}
+
+func (s *stubOrderRepo) CancelAtomic(_ context.Context, _, _ string) error {
+	s.cancelled = true
+	s.order.Status = StatusDibatalkan
+	return nil
+}
+
+func (s *stubOrderRepo) UpdateStatus(_ context.Context, _, status string, extra map[string]any) (Order, error) {
+	s.order.Status = status
+	if resi, ok := extra["no_resi"].(string); ok {
+		s.order.NoResi = resi
+	}
+	return s.order, nil
+}
+
+func (s *stubOrderRepo) CreateClaim(_ context.Context, claim WarrantyClaim) (WarrantyClaim, error) {
+	claim.ID = "claim-1"
+	return claim, nil
+}
+
+func (s *stubOrderRepo) ReleaseExpired(_ context.Context) (int, error) {
+	s.released++
+	return 1, nil
+}
+
+type stubPaymentSvc struct {
+	lastInput pembayaran.CreateTransactionInput
+	fail      bool
+}
+
+func (s *stubPaymentSvc) CreatePayment(_ context.Context, input pembayaran.CreateTransactionInput) (pembayaran.Payment, error) {
+	s.lastInput = input
+	if s.fail {
+		return pembayaran.Payment{}, errors.New("gateway down")
+	}
+	return pembayaran.Payment{
+		ID:         "pay-1",
+		PesananID:  input.PesananID,
+		Referensi:  input.OrderCode,
+		PaymentURL: "https://app.sandbox.midtrans.com/snap/v2/vtweb/test",
+	}, nil
+}
+
+func (s *stubPaymentSvc) GetByOrderID(_ context.Context, _ string) (pembayaran.Payment, error) {
+	return pembayaran.Payment{}, nil
+}
+
+func TestCheckoutServerPackingAndTotal(t *testing.T) {
+	repo := &stubOrderRepo{}
+	paySvc := &stubPaymentSvc{}
+	svc := NewService(repo, paySvc, 30)
+
+	actor := UserActor{UserID: "buyer-1", Role: "pembeli", Name: "Wahyu"}
+	res, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 2}},
+		AlamatKirim: ShippingAddressInput{
+			Label:         "Rumah",
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati No. 1",
+		},
+		Kurir:       "jne",
+		Layanan:     "REG",
+		OpsiPacking: "kayu",
+		Ongkir:      22000,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if repo.lastCheckout.BiayaPacking != 25000 {
+		t.Fatalf("expected server packing fee 25000 for kayu, got %v", repo.lastCheckout.BiayaPacking)
+	}
+	if res.Order.Total != 167000 {
+		t.Fatalf("expected total 167000, got %v", res.Order.Total)
+	}
+	if paySvc.lastInput.Amount != 167000 {
+		t.Fatalf("expected payment amount 167000, got %v", paySvc.lastInput.Amount)
+	}
+	if res.Order.ExpiresAt.Before(time.Now().UTC().Add(25 * time.Minute)) {
+		t.Fatalf("expected expires_at ~30m in future, got %v", res.Order.ExpiresAt)
+	}
+}
+
+func TestCheckoutRollbacksOnGatewayFailure(t *testing.T) {
+	repo := &stubOrderRepo{}
+	paySvc := &stubPaymentSvc{fail: true}
+	svc := NewService(repo, paySvc, 30)
+
+	actor := UserActor{UserID: "buyer-1", Role: "pembeli"}
+	_, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati No. 1",
+		},
+	})
+	if err == nil {
+		t.Fatal("expected error when gateway fails")
+	}
+	if !repo.cancelled {
+		t.Fatal("expected atomic cancel to restore stock when payment creation fails")
+	}
+}
+
+func TestOrderRoleAndOwnershipGuards(t *testing.T) {
+	repo := &stubOrderRepo{
+		order: Order{
+			ID:        "order-1",
+			PembeliID: "buyer-1",
+			Status:    StatusDibayar,
+		},
+	}
+	svc := NewService(repo, &stubPaymentSvc{}, 30)
+
+	// Buyer cannot process order (seller only)
+	if _, err := svc.ProcessOrder(context.Background(), UserActor{UserID: "buyer-1", Role: "pembeli"}, "order-1"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for buyer process, got %v", err)
+	}
+
+	// Seller can process and input resi
+	if _, err := svc.ProcessOrder(context.Background(), UserActor{UserID: "seller-1", Role: "penjual"}, "order-1"); err != nil {
+		t.Fatalf("expected seller process to succeed, got %v", err)
+	}
+	order, err := svc.InputResi(context.Background(), UserActor{UserID: "seller-1", Role: "penjual"}, "order-1", "JNE12345")
+	if err != nil {
+		t.Fatalf("expected seller input resi to succeed, got %v", err)
+	}
+	if order.Status != StatusDikirim || order.NoResi != "JNE12345" {
+		t.Fatalf("unexpected order after resi: %+v", order)
+	}
+
+	// Other buyer cannot complete order
+	if _, err := svc.CompleteOrder(context.Background(), UserActor{UserID: "buyer-2", Role: "pembeli"}, "order-1"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for other buyer, got %v", err)
+	}
+
+	// Owner buyer can complete and submit warranty claim
+	if _, err := svc.CompleteOrder(context.Background(), UserActor{UserID: "buyer-1", Role: "pembeli"}, "order-1"); err != nil {
+		t.Fatalf("expected owner complete to succeed, got %v", err)
+	}
+	if _, err := svc.SubmitClaim(context.Background(), UserActor{UserID: "buyer-1", Role: "pembeli"}, "order-1", ClaimRequest{
+		Catatan:   "Daun patah saat pengiriman",
+		FotoBukti: "https://example.com/bukti.jpg",
+	}); err != nil {
+		t.Fatalf("expected claim to succeed, got %v", err)
+	}
+}

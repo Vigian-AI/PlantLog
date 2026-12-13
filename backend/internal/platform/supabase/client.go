@@ -45,6 +45,16 @@ func (c *Client) Write(ctx context.Context, method, resource string, query url.V
 	return response, err
 }
 
+func (c *Client) RPC(ctx context.Context, fn string, payload any) ([]byte, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("encode RPC payload: %w", err)
+	}
+	path := c.baseURL + "/rest/v1/rpc/" + fn
+	response, _, err := c.request(ctx, http.MethodPost, path, body, "", "")
+	return response, err
+}
+
 func (c *Client) UserID(ctx context.Context, token string) (string, error) {
 	body, _, err := c.request(ctx, http.MethodGet, c.baseURL+"/auth/v1/user", nil, "", token)
 	if err != nil {

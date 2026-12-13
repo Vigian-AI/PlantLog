@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
@@ -102,6 +103,7 @@ function PlantCard({
 }
 
 export default function App() {
+  const router = useRouter();
   const [fontsLoaded] = useFonts({
     Fraunces_600SemiBold,
     IBMPlexMono_400Regular,
@@ -191,7 +193,15 @@ export default function App() {
             KATALOG · JL. CEMPAKA 14
           </Text>
         </View>
-        <View className="flex-row items-center gap-3">
+        <View className="flex-row items-center gap-1">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pesanan"
+            className="h-11 w-11 items-center justify-center"
+            onPress={() => router.push('/pesanan')}
+          >
+            <Ionicons name="receipt-outline" size={21} color={colors.ink} />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifikasi"
