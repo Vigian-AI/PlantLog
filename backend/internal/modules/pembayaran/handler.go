@@ -49,7 +49,7 @@ func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: payment})
+	httpx.WriteJSON(w, http.StatusOK, payment, nil)
 }
 
 func (h *Handler) statusByOrder(w http.ResponseWriter, r *http.Request) {
@@ -71,5 +71,5 @@ func (h *Handler) statusByOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: payment})
+	httpx.WriteJSON(w, http.StatusOK, payment, nil)
 }
