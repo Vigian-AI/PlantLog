@@ -11,24 +11,59 @@ import (
 
 type Config struct {
 	Port                   string
+	LogLevel               string
+	DatabaseURL            string
 	SupabaseURL            string
 	SupabaseAPIKey         string
 	SupabaseServiceRoleKey string
+	SupabaseJWKSURL        string
+	SupabaseJWTSecret      string
+	SupabaseBucket         string
+	SupabaseJournalBucket  string
+	CORSAllowedOrigins     []string
+	RateLimitRPS           float64
+	RateLimitBurst         int
+	AuthRateLimitRPS       float64
+	AuthRateLimitBurst     int
 }
 
 func Load() (Config, error) {
 	loadEnvFile()
 
-	apiKey := os.Getenv("SUPABASE_SECRET_KEY")
+	serviceRoleKey := strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY"))
+	secretKey := strings.TrimSpace(os.Getenv("SUPABASE_SECRET_KEY"))
+	// Prefer SUPABASE_SERVICE_ROLE_KEY for apikey so apikey and Authorization Bearer stay paired
+	// cleanly with Supabase PostgREST/Auth/Storage; fall back to SUPABASE_SECRET_KEY if unset.
+	apiKey := serviceRoleKey
 	if apiKey == "" {
-		apiKey = os.Getenv("SUPABASE_SERVICE_ROLE_KEY")
+		apiKey = secretKey
+	}
+	if serviceRoleKey == "" {
+		serviceRoleKey = secretKey
+	}
+
+	supabaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_URL")), "/")
+	jwksURL := strings.TrimSpace(os.Getenv("SUPABASE_JWKS_URL"))
+	if jwksURL == "" && supabaseURL != "" {
+		jwksURL = supabaseURL + "/auth/v1/.well-known/jwks.json"
 	}
 
 	cfg := Config{
 		Port:                   valueOr(os.Getenv("PORT"), "8080"),
-		SupabaseURL:            strings.TrimRight(os.Getenv("SUPABASE_URL"), "/"),
+		LogLevel:               valueOr(os.Getenv("LOG_LEVEL"), "info"),
+		DatabaseURL:            strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		SupabaseURL:            supabaseURL,
 		SupabaseAPIKey:         apiKey,
-		SupabaseServiceRoleKey: os.Getenv("SUPABASE_SERVICE_ROLE_KEY"),
+		SupabaseServiceRoleKey: serviceRoleKey,
+		SupabaseJWKSURL:        jwksURL,
+		SupabaseJWTSecret:      strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET")),
+		SupabaseBucket:         valueOr(os.Getenv("SUPABASE_BUCKET"), "foto-tanaman"),
+		SupabaseJournalBucket:  valueOr(os.Getenv("SUPABASE_JOURNAL_BUCKET"), "foto-jurnal"),
+		CORSAllowedOrigins:     parseCSV(valueOr(os.Getenv("CORS_ALLOWED_ORIGINS"), "*")),
+		RateLimitRPS:           parseFloatOr(os.Getenv("RATE_LIMIT_RPS"), 20),
+		RateLimitBurst:         parseIntOr(os.Getenv("RATE_LIMIT_BURST"), 40),
+		AuthRateLimitRPS:       parseFloatOr(os.Getenv("AUTH_RATE_LIMIT_RPS"), 5),
+		AuthRateLimitBurst:     parseIntOr(os.Getenv("AUTH_RATE_LIMIT_BURST"), 10),
 	}
 	if cfg.SupabaseURL == "" {
 		return Config{}, errors.New("SUPABASE_URL is required")
@@ -88,8 +123,39 @@ func loadEnvFile() {
 }
 
 func valueOr(value, fallback string) string {
-	if value == "" {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
 		return fallback
 	}
-	return value
+	return trimmed
+}
+
+func parseCSV(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"*"}
+	}
+	return out
+}
+
+func parseIntOr(raw string, fallback int) int {
+	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || v <= 0 {
+		return fallback
+	}
+	return v
+}
+
+func parseFloatOr(raw string, fallback float64) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || v <= 0 {
+		return fallback
+	}
+	return v
 }
