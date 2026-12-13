@@ -16,10 +16,14 @@ import (
 	"plantlog/backend/internal/modules/alamat"
 	"plantlog/backend/internal/modules/auth"
 	"plantlog/backend/internal/modules/media"
+	"plantlog/backend/internal/modules/pembayaran"
+	"plantlog/backend/internal/modules/pesanan"
 	"plantlog/backend/internal/modules/tanaman"
+	platformauth "plantlog/backend/internal/platform/auth"
 	"plantlog/backend/internal/platform/database"
 	"plantlog/backend/internal/platform/httpx"
 	"plantlog/backend/internal/platform/logger"
+	"plantlog/backend/internal/platform/scheduler"
 	"plantlog/backend/internal/platform/supabase"
 )
 
@@ -74,6 +78,14 @@ func main() {
 	tanamanHandler := tanaman.NewHandler(supabaseClient)
 	tanamanRoutes := tanamanHandler.Routes()
 
+	// Wiring modul transaksi sesuai arsitektur modular monolith:
+	// pembayaran <- pesanan (via interface pembayaran.ServiceInterface & pembayaran.OrderStatusUpdater)
+	actorResolver := platformauth.NewSupabaseActorResolver(supabaseClient)
+	paymentProvider := pembayaran.NewMidtransProvider(cfg.MidtransServerKey, cfg.MidtransIsProduction)
+	paymentMod := pembayaran.NewModule(pembayaran.NewSupabaseRepository(supabaseClient), paymentProvider, actorResolver)
+	orderMod := pesanan.NewModule(pesanan.NewSupabaseRepository(supabaseClient), paymentMod.Service, actorResolver, cfg.PesananBatasBayarMenit)
+	paymentMod.Service.SetOrderUpdater(orderMod.Service)
+
 	globalLimiter := httpx.NewRateLimiter(cfg.RateLimitRPS, cfg.RateLimitBurst)
 	authLimiter := httpx.NewRateLimiter(cfg.AuthRateLimitRPS, cfg.AuthRateLimitBurst)
 
@@ -98,6 +110,10 @@ func main() {
 	mediaModule.RegisterRoutes(mux, authModule.Guard)
 	mux.Handle("/api/v1/tanaman", tanamanRoutes)
 	mux.Handle("/api/v1/tanaman/", tanamanRoutes)
+	paymentMod.Handler.RegisterRoutes(mux)
+	orderMod.Handler.RegisterRoutes(mux)
+
+	scheduler.Start(ctx, "release-expired-pesanan", 1*time.Minute, orderMod.Service.ReleaseExpiredOrders)
 
 	handler := httpx.Chain(
 		mux,

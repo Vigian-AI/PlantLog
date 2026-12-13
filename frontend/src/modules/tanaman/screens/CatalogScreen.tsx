@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import type { Difficulty, Plant } from '../types';
 import { useAuth } from '../../auth';
 import { rupiah } from '../../../shared/lib';
 import { useThemeColors } from '../../../shared/theme/colors';
+import { Icon3D } from '../../../shared/ui';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
 
@@ -32,12 +33,13 @@ function PlantCard({
   plant,
   isFavorite,
   onToggleFavorite,
+  onBuy,
 }: {
   plant: Plant;
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
+  onBuy: (plant: Plant) => void;
 }) {
-  const { colors } = useThemeColors();
   const [imageFailed, setImageFailed] = useState(false);
 
   return (
@@ -53,7 +55,7 @@ function PlantCard({
           />
         ) : (
           <View className="h-full items-center justify-center">
-            <Ionicons name="leaf-outline" size={34} color={colors.moss} />
+            <Icon3D name="plant" size={48} />
           </View>
         )}
         <Pressable
@@ -62,11 +64,7 @@ function PlantCard({
           onPress={() => onToggleFavorite(plant.id)}
           className="absolute right-2 top-2 h-11 w-11 items-center justify-center rounded-full bg-paper/95 dark:bg-paper-dark/95"
         >
-          <Ionicons
-            name={isFavorite ? 'heart' : 'heart-outline'}
-            size={20}
-            color={isFavorite ? colors.rust : colors.ink}
-          />
+          <Icon3D name={isFavorite ? 'heart' : 'heartMuted'} size={24} />
         </Pressable>
       </View>
       <View className="gap-1 p-3">
@@ -84,12 +82,27 @@ function PlantCard({
             {plant.stok_pot > 0 ? `STOK ${plant.stok_pot}` : 'HABIS'}
           </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Beli ${plant.nama_tanaman}`}
+          disabled={plant.stok_pot <= 0}
+          onPress={() => onBuy(plant)}
+          className={`mt-2 h-8 flex-row items-center justify-center gap-1.5 rounded bg-ink ${
+            plant.stok_pot <= 0 ? 'opacity-40' : 'active:opacity-85'
+          }`}
+        >
+          <Icon3D name="wallet" size={14} />
+          <Text className="font-medium text-xs text-paper">
+            {plant.stok_pot > 0 ? 'Beli' : 'Habis'}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
 }
 
 export default function App() {
+  const router = useRouter();
   const { colors } = useThemeColors();
   const { isAuthenticated, user, signOut } = useAuth();
   const [search, setSearch] = useState('');
@@ -176,18 +189,29 @@ export default function App() {
             KATALOG · JL. CEMPAKA 14
           </Text>
         </View>
-        <View className="flex-row items-center gap-1.5">
+        <View className="flex-row items-center gap-1">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pesanan"
+            className="h-10 w-10 items-center justify-center"
+            onPress={() => router.push('/pesanan')}
+          >
+            <Icon3D name="receipt" size={24} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notifikasi"
+            className="h-10 w-10 items-center justify-center"
+          >
+            <Icon3D name="bell" size={24} />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Wishlist"
             className="h-11 w-11 items-center justify-center"
             onPress={() => setShowWishlist((prev) => !prev)}
           >
-            <Ionicons
-              name={showWishlist ? 'heart' : 'heart-outline'}
-              size={21}
-              color={showWishlist ? colors.rust : colors.ink}
-            />
+            <Icon3D name={showWishlist ? 'heart' : 'heartMuted'} size={24} />
           </Pressable>
           {isAuthenticated ? (
             <Pressable
@@ -227,7 +251,7 @@ export default function App() {
         ListHeaderComponent={
           <View className="pb-3">
             <View className="mb-3 h-12 flex-row items-center gap-2 rounded border border-border bg-paper px-3 dark:border-border-dark dark:bg-paper-dark">
-              <Ionicons name="search-outline" size={19} color={colors.muted} />
+              <Icon3D name="search" size={22} />
               <TextInput
                 accessibilityLabel="Cari tanaman"
                 className="flex-1 font-body text-[15px] text-ink dark:text-ink-dark"
@@ -244,7 +268,7 @@ export default function App() {
                   onPress={() => setSearch('')}
                   className="h-10 w-10 items-center justify-center"
                 >
-                  <Ionicons name="close-circle" size={18} color={colors.muted} />
+                  <Icon3D name="close" size={20} />
                 </Pressable>
               )}
             </View>
@@ -324,6 +348,17 @@ export default function App() {
             plant={item}
             isFavorite={favorites.includes(item.id)}
             onToggleFavorite={toggleFavorite}
+            onBuy={(plant) =>
+              router.push({
+                pathname: '/checkout',
+                params: {
+                  tanamanId: plant.id,
+                  namaTanaman: plant.nama_tanaman,
+                  harga: String(plant.harga),
+                  jumlah: '1',
+                },
+              })
+            }
           />
         )}
         ListEmptyComponent={
@@ -334,7 +369,7 @@ export default function App() {
             </View>
           ) : (
             <View className="items-center py-12">
-              <Ionicons name="leaf-outline" size={30} color={colors.muted} />
+              <Icon3D name="plant" size={48} />
               <Text className="mt-3 font-display text-[18px] text-ink dark:text-ink-dark">
                 {showWishlist ? 'Wishlist masih kosong' : 'Belum ada tanaman'}
               </Text>
@@ -351,10 +386,15 @@ export default function App() {
 
       <View className="flex-row justify-around border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
         {[
-          { label: 'Katalog', icon: 'leaf-outline' as const, active: !showWishlist, disabled: false },
-          { label: 'Jurnal', icon: 'book-outline' as const, active: false, disabled: true },
-          { label: 'Wishlist', icon: 'heart-outline' as const, active: showWishlist, disabled: false },
-          { label: 'Profil', icon: 'person-outline' as const, active: false, disabled: false },
+          { label: 'Katalog', icon: 'plant' as const, active: !showWishlist, disabled: false },
+          { label: 'Jurnal', icon: 'book' as const, active: false, disabled: true },
+          {
+            label: 'Wishlist',
+            icon: (showWishlist ? 'heart' : 'heartMuted') as 'heart' | 'heartMuted',
+            active: showWishlist,
+            disabled: false,
+          },
+          { label: 'Profil', icon: 'person' as const, active: false, disabled: false },
         ].map((item) => (
           <Pressable
             key={item.label}
@@ -362,7 +402,7 @@ export default function App() {
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active, disabled: item.disabled }}
             disabled={item.disabled}
-            className="min-w-[64px] items-center justify-center gap-1 px-2 py-1"
+            className={`min-w-[64px] items-center justify-center gap-1 px-2 py-1 ${item.disabled ? 'opacity-55' : ''}`}
             onPress={() => {
               if (item.label === 'Wishlist') {
                 setShowWishlist(true);
@@ -373,11 +413,7 @@ export default function App() {
               }
             }}
           >
-            <Ionicons
-              name={item.icon}
-              size={19}
-              color={item.active ? colors.ink : colors.muted}
-            />
+            <Icon3D name={item.icon} size={24} />
             <Text
               className={`font-mono text-[9px] ${
                 item.active ? 'text-ink dark:text-ink-dark' : 'text-muted dark:text-muted-dark'

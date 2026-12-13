@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { cn } from '../lib';
 
-export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'rust';
+export type BadgeTone =
+  | 'neutral'
+  | 'primary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'rust'
+  | 'moss'
+  | 'ink';
 
 export type BadgeProps = {
   children: ReactNode;
@@ -18,6 +26,8 @@ const toneContainer: Record<BadgeTone, string> = {
   warning: 'bg-warning/15 border-warning/30',
   danger: 'bg-danger/15 border-danger/30',
   rust: 'bg-rust/15 border-rust/30 dark:bg-rust-dark/20 dark:border-rust-dark/40',
+  moss: 'border-leaf/30 bg-leaf/10 dark:border-leaf-dark/40 dark:bg-leaf-dark/20',
+  ink: 'border-ink/20 bg-ink/10 dark:border-ink-dark/20 dark:bg-ink-dark/10',
 };
 
 const toneText: Record<BadgeTone, string> = {
@@ -27,6 +37,8 @@ const toneText: Record<BadgeTone, string> = {
   warning: 'text-warning',
   danger: 'text-danger',
   rust: 'text-rust dark:text-rust-dark',
+  moss: 'text-leaf dark:text-leaf-dark',
+  ink: 'text-ink dark:text-ink-dark',
 };
 
 export function Badge({

@@ -25,6 +25,10 @@ type Config struct {
 	RateLimitBurst         int
 	AuthRateLimitRPS       float64
 	AuthRateLimitBurst     int
+	PaymentProvider        string
+	MidtransServerKey      string
+	MidtransIsProduction   bool
+	PesananBatasBayarMenit int
 }
 
 func Load() (Config, error) {
@@ -48,6 +52,13 @@ func Load() (Config, error) {
 		jwksURL = supabaseURL + "/auth/v1/.well-known/jwks.json"
 	}
 
+	batasBayar := 30
+	if raw := strings.TrimSpace(os.Getenv("PESANAN_BATAS_BAYAR_MENIT")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			batasBayar = parsed
+		}
+	}
+
 	cfg := Config{
 		Port:                   valueOr(os.Getenv("PORT"), "8080"),
 		LogLevel:               valueOr(os.Getenv("LOG_LEVEL"), "info"),
@@ -64,6 +75,10 @@ func Load() (Config, error) {
 		RateLimitBurst:         parseIntOr(os.Getenv("RATE_LIMIT_BURST"), 40),
 		AuthRateLimitRPS:       parseFloatOr(os.Getenv("AUTH_RATE_LIMIT_RPS"), 5),
 		AuthRateLimitBurst:     parseIntOr(os.Getenv("AUTH_RATE_LIMIT_BURST"), 10),
+		PaymentProvider:        valueOr(os.Getenv("PAYMENT_PROVIDER"), "midtrans"),
+		MidtransServerKey:      strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY")),
+		MidtransIsProduction:   strings.EqualFold(strings.TrimSpace(os.Getenv("MIDTRANS_IS_PRODUCTION")), "true"),
+		PesananBatasBayarMenit: batasBayar,
 	}
 	if cfg.SupabaseURL == "" {
 		return Config{}, errors.New("SUPABASE_URL is required")

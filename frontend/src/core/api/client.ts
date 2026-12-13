@@ -241,3 +241,30 @@ export const api = {
     return res.data;
   },
 };
+
+export type ApiResponse<T> = ApiEnvelope<T, unknown>;
+
+export function getApiUrl(): string {
+  return getApiBaseUrl();
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    body?: unknown;
+    token?: string;
+    signal?: AbortSignal;
+  } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options.token) {
+    headers.Authorization = `Bearer ${options.token}`;
+  }
+  const res = await executeRequest<T>(options.method ?? 'GET', path, options.body, {
+    headers,
+    skipAuth: Boolean(options.token),
+    signal: options.signal,
+  });
+  return res.data;
+}

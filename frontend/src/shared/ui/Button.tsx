@@ -3,23 +3,65 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, Text, type PressableProps } from 'react-native';
 import { cn } from '../lib';
 import { useThemeColors } from '../theme/colors';
+import { Icon3D, type Icon3DName } from './Icon3D';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
-export type ButtonProps = Omit<PressableProps, 'children'> & {
-  label: string;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  loading?: boolean;
-  icon?: IconName;
-  rightIcon?: IconName;
-  fullWidth?: boolean;
-  className?: string;
-  textClassName?: string;
-};
+const ICON3D_SET: ReadonlySet<string> = new Set<Icon3DName>([
+  'plant',
+  'truck',
+  'wallet',
+  'shield',
+  'box',
+  'location',
+  'receipt',
+  'store',
+  'alarm',
+  'camera',
+  'heart',
+  'heartMuted',
+  'bell',
+  'search',
+  'book',
+  'person',
+  'back',
+  'refresh',
+  'check',
+  'close',
+  'flash',
+  'qr',
+  'bank',
+  'tag',
+  'phone',
+  'home',
+  'send',
+  'gallery',
+  'alert',
+  'arrowRight',
+]);
+
+function isIcon3DName(name: string): name is Icon3DName {
+  return ICON3D_SET.has(name);
+}
+
+type ButtonTextProps =
+  | { label: string; title?: string }
+  | { title: string; label?: string };
+
+export type ButtonProps = Omit<PressableProps, 'children'> &
+  ButtonTextProps & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    loading?: boolean;
+    icon?: IoniconName | Icon3DName;
+    rightIcon?: IoniconName;
+    fullWidth?: boolean;
+    className?: string;
+    textClassName?: string;
+  };
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-ink dark:bg-leaf-dark border border-transparent shadow-sm',
@@ -50,6 +92,7 @@ const textSizeClasses: Record<ButtonSize, string> = {
 
 export function Button({
   label,
+  title,
   variant = 'primary',
   size = 'md',
   loading = false,
@@ -63,6 +106,7 @@ export function Button({
 }: ButtonProps) {
   const { colors } = useThemeColors();
   const isDisabled = disabled || loading;
+  const displayLabel = label ?? title ?? '';
 
   const indicatorColor =
     variant === 'primary'
@@ -89,7 +133,11 @@ export function Button({
       {loading ? (
         <ActivityIndicator size="small" color={indicatorColor} />
       ) : icon ? (
-        <Ionicons name={icon} size={18} color={indicatorColor} />
+        isIcon3DName(icon) ? (
+          <Icon3D name={icon} size={18} />
+        ) : (
+          <Ionicons name={icon} size={18} color={indicatorColor} />
+        )
       ) : null}
       <Text
         className={cn(
@@ -99,7 +147,7 @@ export function Button({
           textClassName,
         )}
       >
-        {label}
+        {displayLabel}
       </Text>
       {!loading && rightIcon ? (
         <Ionicons name={rightIcon} size={18} color={indicatorColor} />

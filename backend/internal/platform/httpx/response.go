@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // Envelope is the uniform PlantLog REST API response shape:
@@ -16,6 +17,9 @@ type Envelope struct {
 	Meta  any `json:"meta"`
 	Error any `json:"error"`
 }
+
+// Response aliases Envelope for modules using the Response type name.
+type Response = Envelope
 
 // ErrorPayload is the structured error object inside Envelope.Error.
 type ErrorPayload struct {
@@ -108,4 +112,13 @@ func ParsePagination(r *http.Request, defaultLimit, maxLimit int) (page, limit, 
 	}
 	offset = (page - 1) * limit
 	return page, limit, offset
+}
+
+// BearerToken extracts the Bearer token from the Authorization header.
+func BearerToken(r *http.Request) string {
+	authHeader := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 }
