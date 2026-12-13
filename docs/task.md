@@ -29,7 +29,7 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 
 ### A. Database & Storage (Supabase)
 - [ ] Migrasi tabel **Fase 1 & 3**: `alamat`, `wishlist`, `jurnal_tanaman` beserta RLS-nya.
-- [ ] Migrasi tabel **Fase 2**: `keranjang_item`, `pesanan`, `pesanan_item`, `pembayaran` beserta RLS-nya.
+- [x] Migrasi tabel **Fase 2**: `keranjang_item`, `pesanan`, `pesanan_item`, `pembayaran` beserta RLS-nya (`002_transaksi_pesanan_pembayaran.sql` untuk `pesanan`, `pesanan_item`, `pembayaran`, `klaim_garansi`).
 - [ ] Setup bucket Supabase Storage: `foto-tanaman` (public read) dan `foto-jurnal` (foto jurnal & bukti klaim garansi).
 
 ### B. Backend (Golang Modular Monolith)
@@ -46,19 +46,19 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 - [ ] **Fase 2 (Transaksi) — belum ada:**
   - [ ] Modul `keranjang`: `GET/POST/PUT/DELETE /api/v1/keranjang[/{tanaman_id}]` + validasi stok.
   - [ ] Modul `pengiriman`: interface `OngkirProvider` + adaptor Biteship / RajaOngkir (Komerce), `POST /api/v1/ongkir/estimasi`, input resi (`PUT /api/v1/pesanan/{id}/resi`), lacak (`GET /api/v1/pesanan/{id}/lacak`).
-  - [ ] Modul `pembayaran`: interface `PaymentProvider` + adaptor Midtrans (sandbox), `POST /api/v1/webhook/pembayaran` (verifikasi signature, idempoten, simpan raw `payload`).
-  - [ ] Modul `pesanan`:
-    - [ ] `POST /api/v1/pesanan` (checkout dalam 1 transaksi DB: lock & kurangi `stok_pot`, hitung ulang harga/ongkir/packing/total di server, snapshot `alamat_kirim` & `pesanan_item`, set `expires_at`, buat transaksi gateway).
-    - [ ] `GET /api/v1/pesanan`, `GET /api/v1/pesanan/{id}`.
-    - [ ] `POST /api/v1/pesanan/{id}/batal`, `PUT /api/v1/pesanan/{id}/proses`, `POST /api/v1/pesanan/{id}/selesai`.
-    - [ ] Background scheduler/job untuk mengubah pesanan `menunggu_bayar` yang melewati `expires_at` menjadi `kedaluwarsa` dan mengembalikan stok.
+  - [x] Modul `pembayaran`: interface `PaymentProvider` + adaptor Midtrans (sandbox), `POST /api/v1/webhook/pembayaran` (verifikasi signature, idempoten, simpan raw `payload`).
+  - [x] Modul `pesanan`:
+    - [x] `POST /api/v1/pesanan` (checkout dalam 1 transaksi DB: lock & kurangi `stok_pot`, hitung ulang harga/ongkir/packing/total di server, snapshot `alamat_kirim` & `pesanan_item`, set `expires_at`, buat transaksi gateway).
+    - [x] `GET /api/v1/pesanan`, `GET /api/v1/pesanan/{id}`.
+    - [x] `POST /api/v1/pesanan/{id}/batal`, `PUT /api/v1/pesanan/{id}/proses`, `POST /api/v1/pesanan/{id}/selesai`.
+    - [x] Background scheduler/job untuk mengubah pesanan `menunggu_bayar` yang melewati `expires_at` menjadi `kedaluwarsa` dan mengembalikan stok.
 - [ ] **Fase 3 (Fitur Pembeda) — belum ada:**
   - [ ] Modul `jurnal`: `GET/POST/PUT/DELETE /api/v1/jurnal[/{id}]`.
-  - [ ] Klaim garansi tiba selamat: `POST /api/v1/pesanan/{id}/klaim` (dengan foto bukti).
+  - [x] Klaim garansi tiba selamat: `POST /api/v1/pesanan/{id}/klaim` (dengan foto bukti).
   - [ ] Filter & pengurutan lengkap di `GET /api/v1/tanaman` (harga, stok, tingkat kesulitan).
   - [ ] Pemicu notifikasi restock wishlist saat stok berubah dari `0` menjadi `> 0`.
-- [ ] **Pengujian Backend:**
-  - [ ] Unit test service (penguncian stok, perhitungan total checkout, idempotensi webhook).
+- [x] **Pengujian Backend (modul `pesanan` & `pembayaran`):**
+  - [x] Unit test service & handler (penguncian stok, perhitungan total checkout, idempotensi webhook, otorisasi peran).
 
 ### C. Frontend (React Native / Expo)
 - [ ] **Fondasi, Dependensi & Shared UI:**
@@ -77,16 +77,16 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 - [ ] **Fase 2 (Transaksi) — belum ada:**
   - [ ] Modul `keranjang`: Layar Keranjang (ubah jumlah, hapus item, validasi stok).
   - [ ] Modul `pengiriman`: Pilih alamat, pilih kurir/layanan (tarif + estimasi lama kirim), opsi packing tambahan (kayu/kardus).
-  - [ ] Modul `pesanan`:
-    - [ ] Layar Checkout (rincian subtotal, packing, ongkir, total dari server).
-    - [ ] Layar Riwayat & Detail Pesanan Pembeli (status, resi, lacak, batal, konfirmasi selesai).
-    - [ ] Layar Daftar Pesanan Masuk Penjual (proses pesanan, input nomor resi).
-  - [ ] Modul `pembayaran`: WebView payment gateway, hitung mundur `expires_at`, dan layar status pembayaran (verifikasi status ke backend).
+  - [x] Modul `pesanan`:
+    - [x] Layar Checkout (rincian subtotal, packing, ongkir, total dari server).
+    - [x] Layar Riwayat & Detail Pesanan Pembeli (status, resi, lacak, batal, konfirmasi selesai).
+    - [x] Layar Daftar Pesanan Masuk Penjual (proses pesanan, input nomor resi).
+  - [x] Modul `pembayaran`: WebView payment gateway, hitung mundur `expires_at`, dan layar status pembayaran (verifikasi status ke backend).
 - [ ] **Fase 3 (Fitur Pembeda) — belum ada:**
   - [ ] Modul `jurnal`: Layar Timeline Jurnal Tanaman + form entri foto perkembangan (kamera/galeri).
-  - [ ] Form/layar **Klaim Garansi Tiba Selamat** dari detail pesanan (unggah foto bukti).
+  - [x] Form/layar **Klaim Garansi Tiba Selamat** dari detail pesanan (unggah foto bukti).
   - [ ] Filter & urutkan lengkap di Katalog (harga, stok, tingkat kesulitan).
-  - [ ] Integrasi `expo-notifications` untuk restock wishlist dan update status pesanan.
+  - [x] Integrasi `expo-notifications` untuk restock wishlist dan update status pesanan.
 
 ---
 

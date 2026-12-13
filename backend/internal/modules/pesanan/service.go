@@ -1,0 +1,246 @@
+package pesanan
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"plantlog/backend/internal/modules/pembayaran"
+)
+
+var (
+	ErrValidation = errors.New("data pesanan tidak valid")
+)
+
+type Service struct {
+	repo           Repository
+	paymentService pembayaran.ServiceInterface
+	paymentExpiry  time.Duration
+}
+
+func NewService(repo Repository, paymentService pembayaran.ServiceInterface, paymentExpiryMinutes int) *Service {
+	if paymentExpiryMinutes <= 0 {
+		paymentExpiryMinutes = 30
+	}
+	return &Service{
+		repo:           repo,
+		paymentService: paymentService,
+		paymentExpiry:  time.Duration(paymentExpiryMinutes) * time.Minute,
+	}
+}
+
+// PackingFee calculates server-side packing fee so client values are never trusted.
+func PackingFee(opsi string) (string, float64) {
+	switch strings.ToLower(strings.TrimSpace(opsi)) {
+	case "kayu":
+		return "kayu", 25000
+	case "kardus":
+		return "kardus", 10000
+	default:
+		return "standar", 0
+	}
+}
+
+func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutRequest) (CheckoutResponse, error) {
+	if len(req.Items) == 0 {
+		return CheckoutResponse{}, fmt.Errorf("%w: minimal satu tanaman harus dipilih", ErrValidation)
+	}
+	for _, item := range req.Items {
+		if strings.TrimSpace(item.TanamanID) == "" || item.Jumlah <= 0 {
+			return CheckoutResponse{}, fmt.Errorf("%w: item dan jumlah harus valid", ErrValidation)
+		}
+	}
+	if strings.TrimSpace(req.AlamatKirim.Penerima) == "" ||
+		strings.TrimSpace(req.AlamatKirim.NoHP) == "" ||
+		strings.TrimSpace(req.AlamatKirim.AlamatLengkap) == "" {
+		return CheckoutResponse{}, fmt.Errorf("%w: alamat pengiriman wajib lengkap", ErrValidation)
+	}
+	if req.Ongkir < 0 {
+		return CheckoutResponse{}, fmt.Errorf("%w: ongkir tidak valid", ErrValidation)
+	}
+
+	alamatJSON, err := json.Marshal(req.AlamatKirim)
+	if err != nil {
+		return CheckoutResponse{}, fmt.Errorf("encode alamat: %w", err)
+	}
+
+	opsiPacking, biayaPacking := PackingFee(req.OpsiPacking)
+	expiresAt := time.Now().UTC().Add(s.paymentExpiry)
+	kode := generateOrderCode()
+
+	order, err := s.repo.CheckoutAtomic(ctx, CheckoutDBParams{
+		Kode:         kode,
+		PembeliID:    actor.UserID,
+		AlamatKirim:  alamatJSON,
+		Kurir:        strings.TrimSpace(req.Kurir),
+		Layanan:      strings.TrimSpace(req.Layanan),
+		EstimasiHari: strings.TrimSpace(req.EstimasiHari),
+		OpsiPacking:  opsiPacking,
+		BiayaPacking: biayaPacking,
+		Ongkir:       req.Ongkir,
+		ExpiresAt:    expiresAt,
+		Items:        req.Items,
+	})
+	if err != nil {
+		return CheckoutResponse{}, err
+	}
+
+	payment, err := s.paymentService.CreatePayment(ctx, pembayaran.CreateTransactionInput{
+		PesananID: order.ID,
+		OrderCode: order.Kode,
+		Amount:    order.Total,
+		Customer: pembayaran.CustomerInfo{
+			Name:  actor.Name,
+			Email: actor.Email,
+			Phone: actor.Phone,
+		},
+	})
+	if err != nil {
+		// Kembalikan stok bila pembuatan transaksi gateway gagal.
+		_ = s.repo.CancelAtomic(ctx, order.ID, actor.UserID)
+		return CheckoutResponse{}, fmt.Errorf("buat transaksi pembayaran: %w", err)
+	}
+
+	return CheckoutResponse{
+		Order:      order,
+		PaymentURL: payment.PaymentURL,
+		Referensi:  payment.Referensi,
+	}, nil
+}
+
+func (s *Service) ListOrders(ctx context.Context, actor UserActor, scope string) ([]Order, error) {
+	if scope == "toko" {
+		if actor.Role != "penjual" {
+			return nil, ErrForbidden
+		}
+		return s.repo.ListAll(ctx)
+	}
+	return s.repo.ListByBuyer(ctx, actor.UserID)
+}
+
+func (s *Service) GetOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if order.PembeliID != actor.UserID && actor.Role != "penjual" {
+		return Order{}, ErrForbidden
+	}
+	return order, nil
+}
+
+func (s *Service) CancelOrder(ctx context.Context, actor UserActor, orderID string) error {
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	if order.PembeliID != actor.UserID {
+		return ErrForbidden
+	}
+	if order.Status != StatusMenungguBayar {
+		return ErrInvalidState
+	}
+	return s.repo.CancelAtomic(ctx, orderID, actor.UserID)
+}
+
+func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
+	if actor.Role != "penjual" {
+		return Order{}, ErrForbidden
+	}
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if order.Status != StatusDibayar {
+		return Order{}, ErrInvalidState
+	}
+	return s.repo.UpdateStatus(ctx, orderID, StatusDiproses, nil)
+}
+
+func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noResi string) (Order, error) {
+	if actor.Role != "penjual" {
+		return Order{}, ErrForbidden
+	}
+	noResi = strings.TrimSpace(noResi)
+	if noResi == "" {
+		return Order{}, fmt.Errorf("%w: nomor resi wajib diisi", ErrValidation)
+	}
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if order.Status != StatusDiproses && order.Status != StatusDibayar {
+		return Order{}, ErrInvalidState
+	}
+	return s.repo.UpdateStatus(ctx, orderID, StatusDikirim, map[string]any{"no_resi": noResi})
+}
+
+func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if order.PembeliID != actor.UserID {
+		return Order{}, ErrForbidden
+	}
+	if order.Status != StatusDikirim {
+		return Order{}, ErrInvalidState
+	}
+	return s.repo.UpdateStatus(ctx, orderID, StatusSelesai, nil)
+}
+
+func (s *Service) SubmitClaim(ctx context.Context, actor UserActor, orderID string, req ClaimRequest) (WarrantyClaim, error) {
+	req.Catatan = strings.TrimSpace(req.Catatan)
+	req.FotoBukti = strings.TrimSpace(req.FotoBukti)
+	if req.Catatan == "" || req.FotoBukti == "" {
+		return WarrantyClaim{}, fmt.Errorf("%w: catatan dan foto bukti wajib diisi", ErrValidation)
+	}
+
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return WarrantyClaim{}, err
+	}
+	if order.PembeliID != actor.UserID {
+		return WarrantyClaim{}, ErrForbidden
+	}
+	if order.Status != StatusDikirim && order.Status != StatusSelesai {
+		return WarrantyClaim{}, ErrInvalidState
+	}
+
+	return s.repo.CreateClaim(ctx, WarrantyClaim{
+		PesananID: orderID,
+		PembeliID: actor.UserID,
+		Catatan:   req.Catatan,
+		FotoBukti: req.FotoBukti,
+		Status:    "diajukan",
+	})
+}
+
+// MarkOrderPaid implements pembayaran.OrderStatusUpdater.
+func (s *Service) MarkOrderPaid(ctx context.Context, orderID string) error {
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	if order.Status == StatusDibayar || order.Status == StatusDiproses || order.Status == StatusDikirim || order.Status == StatusSelesai {
+		return nil
+	}
+	_, err = s.repo.UpdateStatus(ctx, orderID, StatusDibayar, nil)
+	return err
+}
+
+func (s *Service) ReleaseExpiredOrders(ctx context.Context) error {
+	_, err := s.repo.ReleaseExpired(ctx)
+	return err
+}
+
+func generateOrderCode() string {
+	var raw [3]byte
+	_, _ = rand.Read(raw[:])
+	return fmt.Sprintf("PL-%s-%s", time.Now().UTC().Format("20060102"), strings.ToUpper(hex.EncodeToString(raw[:])))
+}

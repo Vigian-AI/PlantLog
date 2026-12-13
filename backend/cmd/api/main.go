@@ -1,12 +1,19 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"plantlog/backend/internal/config"
+	"plantlog/backend/internal/modules/pembayaran"
+	"plantlog/backend/internal/modules/pesanan"
 	"plantlog/backend/internal/modules/tanaman"
+	"plantlog/backend/internal/platform/auth"
+	"plantlog/backend/internal/platform/scheduler"
 	"plantlog/backend/internal/platform/supabase"
 )
 
@@ -16,13 +23,39 @@ func main() {
 		log.Fatal(err)
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	client := supabase.New(cfg.SupabaseURL, cfg.SupabaseAPIKey, cfg.SupabaseServiceRoleKey)
-	handler := tanaman.NewHandler(client)
+	actorResolver := auth.NewSupabaseActorResolver(client)
+
+	// Wiring modul sesuai arsitektur modular monolith:
+	// pembayaran <- pesanan (via interface pembayaran.ServiceInterface & pembayaran.OrderStatusUpdater)
+	tanamanHandler := tanaman.NewHandler(client)
+	paymentProvider := pembayaran.NewMidtransProvider(cfg.MidtransServerKey, cfg.MidtransIsProduction)
+	paymentMod := pembayaran.NewModule(pembayaran.NewSupabaseRepository(client), paymentProvider, actorResolver)
+	orderMod := pesanan.NewModule(pesanan.NewSupabaseRepository(client), paymentMod.Service, actorResolver, cfg.PesananBatasBayarMenit)
+	paymentMod.Service.SetOrderUpdater(orderMod.Service)
+
+	mux := http.NewServeMux()
+	tanamanHandler.RegisterRoutes(mux)
+	paymentMod.Handler.RegisterRoutes(mux)
+	orderMod.Handler.RegisterRoutes(mux)
+
+	scheduler.Start(ctx, "release-expired-pesanan", 1*time.Minute, orderMod.Service.ReleaseExpiredOrders)
+
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handler.Routes(),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutdownCtx)
+	}()
 
 	log.Printf("PlantLog API listening on :%s", cfg.Port)
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {

@@ -25,13 +25,17 @@ func NewHandler(client *supabase.Client) *Handler {
 
 func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
+	h.RegisterRoutes(mux)
+	return mux
+}
+
+func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", h.health)
 	mux.HandleFunc("GET /api/v1/tanaman", h.list)
 	mux.HandleFunc("GET /api/v1/tanaman/{id}", h.get)
 	mux.HandleFunc("POST /api/v1/tanaman", h.create)
 	mux.HandleFunc("PUT /api/v1/tanaman/{id}", h.update)
 	mux.HandleFunc("DELETE /api/v1/tanaman/{id}", h.remove)
-	return mux
 }
 
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
