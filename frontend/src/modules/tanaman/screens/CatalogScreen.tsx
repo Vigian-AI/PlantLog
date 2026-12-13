@@ -46,10 +46,12 @@ function PlantCard({
   plant,
   isFavorite,
   onToggleFavorite,
+  onBuy,
 }: {
   plant: Plant;
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
+  onBuy: (plant: Plant) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -93,6 +95,20 @@ function PlantCard({
             {plant.stok_pot > 0 ? `STOK ${plant.stok_pot}` : 'HABIS'}
           </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Beli ${plant.nama_tanaman}`}
+          disabled={plant.stok_pot <= 0}
+          onPress={() => onBuy(plant)}
+          className={`mt-2 h-8 flex-row items-center justify-center gap-1.5 rounded bg-ink ${
+            plant.stok_pot <= 0 ? 'opacity-40' : 'active:opacity-85'
+          }`}
+        >
+          <Icon3D name="wallet" size={14} />
+          <Text className="font-medium text-xs text-paper">
+            {plant.stok_pot > 0 ? 'Beli' : 'Habis'}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -310,6 +326,17 @@ export default function App() {
             plant={item}
             isFavorite={favorites.includes(item.id)}
             onToggleFavorite={toggleFavorite}
+            onBuy={(plant) =>
+              router.push({
+                pathname: '/checkout',
+                params: {
+                  tanamanId: plant.id,
+                  namaTanaman: plant.nama_tanaman,
+                  harga: String(plant.harga),
+                  jumlah: '1',
+                },
+              })
+            }
           />
         )}
         ListEmptyComponent={
