@@ -71,3 +71,16 @@ export type WarrantyClaim = {
   status: string;
   created_at: string;
 };
+
+export type TrackingEvent = {
+  waktu: string;
+  keterangan: string;
+  lokasi?: string;
+};
+
+export type OrderTracking = {
+  kurir?: string;
+  no_resi?: string;
+  status?: string;
+  riwayat?: TrackingEvent[];
+};

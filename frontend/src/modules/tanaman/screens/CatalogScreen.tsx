@@ -6,7 +6,6 @@ import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regu
 import { Karla_400Regular } from '@expo-google-fonts/karla/400Regular';
 import { Karla_600SemiBold } from '@expo-google-fonts/karla/600SemiBold';
 import { Karla_700Bold } from '@expo-google-fonts/karla/700Bold';
-import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   FlatList,
@@ -21,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { previewPlants } from '../data/previewPlants';
 import { fetchCatalog } from '../services/catalog';
 import type { Difficulty, Plant } from '../types';
+import { Icon3D } from '../../../shared/ui';
 import { colors } from '../../../shared/theme/colors';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
@@ -66,7 +66,7 @@ function PlantCard({
           />
         ) : (
           <View className="h-full items-center justify-center">
-            <Ionicons name="leaf-outline" size={34} color={colors.moss} />
+            <Icon3D name="plant" size={48} />
           </View>
         )}
         <Pressable
@@ -75,11 +75,7 @@ function PlantCard({
           onPress={() => onToggleFavorite(plant.id)}
           className="absolute right-2 top-2 h-11 w-11 items-center justify-center rounded-full bg-paper/95"
         >
-          <Ionicons
-            name={isFavorite ? 'heart' : 'heart-outline'}
-            size={20}
-            color={isFavorite ? colors.rust : colors.ink}
-          />
+          <Icon3D name={isFavorite ? 'heart' : 'heartMuted'} size={24} />
         </Pressable>
       </View>
       <View className="gap-1 p-3">
@@ -200,14 +196,14 @@ export default function App() {
             className="h-11 w-11 items-center justify-center"
             onPress={() => router.push('/pesanan')}
           >
-            <Ionicons name="receipt-outline" size={21} color={colors.ink} />
+            <Icon3D name="receipt" size={26} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifikasi"
             className="h-11 w-11 items-center justify-center"
           >
-            <Ionicons name="notifications-outline" size={21} color={colors.ink} />
+            <Icon3D name="bell" size={26} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -215,7 +211,7 @@ export default function App() {
             className="h-11 w-11 items-center justify-center"
             onPress={() => setShowWishlist(true)}
           >
-            <Ionicons name="heart-outline" size={21} color={colors.ink} />
+            <Icon3D name={showWishlist ? 'heart' : 'heartMuted'} size={26} />
           </Pressable>
         </View>
       </View>
@@ -230,7 +226,7 @@ export default function App() {
         ListHeaderComponent={
           <View className="pb-3">
             <View className="mb-3 h-12 flex-row items-center gap-2 rounded border border-border bg-paper px-3">
-              <Ionicons name="search-outline" size={19} color={colors.muted} />
+              <Icon3D name="search" size={22} />
               <TextInput
                 accessibilityLabel="Cari tanaman"
                 className="flex-1 font-body text-[15px] text-ink"
@@ -247,7 +243,7 @@ export default function App() {
                   onPress={() => setSearch('')}
                   className="h-10 w-10 items-center justify-center"
                 >
-                  <Ionicons name="close-circle" size={18} color={colors.muted} />
+                  <Icon3D name="close" size={20} />
                 </Pressable>
               )}
             </View>
@@ -324,7 +320,7 @@ export default function App() {
             </View>
           ) : (
             <View className="items-center py-12">
-              <Ionicons name="leaf-outline" size={30} color={colors.muted} />
+              <Icon3D name="plant" size={48} />
               <Text className="mt-3 font-display text-[18px] text-ink">
                 {showWishlist ? 'Wishlist masih kosong' : 'Belum ada tanaman'}
               </Text>
@@ -341,10 +337,10 @@ export default function App() {
 
       <View className="flex-row justify-around border-t border-border bg-paper px-2 pb-2 pt-2">
         {[
-          { label: 'Katalog', icon: 'leaf-outline' as const, active: !showWishlist },
-          { label: 'Jurnal', icon: 'book-outline' as const, active: false, disabled: true },
-          { label: 'Wishlist', icon: 'heart-outline' as const, active: showWishlist },
-          { label: 'Profil', icon: 'person-outline' as const, active: false, disabled: true },
+          { label: 'Katalog', icon: 'plant' as const, active: !showWishlist },
+          { label: 'Jurnal', icon: 'book' as const, active: false, disabled: true },
+          { label: 'Wishlist', icon: (showWishlist ? 'heart' : 'heartMuted') as 'heart' | 'heartMuted', active: showWishlist },
+          { label: 'Profil', icon: 'person' as const, active: false, disabled: true },
         ].map((item) => (
           <Pressable
             key={item.label}
@@ -352,7 +348,7 @@ export default function App() {
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active, disabled: item.disabled }}
             disabled={item.disabled}
-            className="min-w-[64px] items-center justify-center gap-1 px-2 py-1"
+            className={`min-w-[64px] items-center justify-center gap-1 px-2 py-1 ${item.disabled ? 'opacity-55' : ''}`}
             onPress={() => {
               if (item.label === 'Wishlist') {
                 setShowWishlist(true);
@@ -361,11 +357,7 @@ export default function App() {
               }
             }}
           >
-            <Ionicons
-              name={item.icon}
-              size={19}
-              color={item.active ? colors.ink : colors.muted}
-            />
+            <Icon3D name={item.icon} size={24} />
             <Text
               className={`font-mono text-[9px] ${
                 item.active ? 'text-ink' : 'text-muted'

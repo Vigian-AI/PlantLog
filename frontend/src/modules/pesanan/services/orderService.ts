@@ -1,5 +1,5 @@
-import { apiRequest } from '../../../core/api/client';
-import type { CheckoutPayload, CheckoutResult, Order, WarrantyClaim } from '../types';
+import { apiRequest, getApiUrl } from '../../../core/api/client';
+import type { CheckoutPayload, CheckoutResult, Order, OrderTracking, WarrantyClaim } from '../types';
 
 export function createOrder(payload: CheckoutPayload, token?: string): Promise<CheckoutResult> {
   return apiRequest<CheckoutResult>('/pesanan', {
@@ -57,4 +57,50 @@ export function submitWarrantyClaim(
     body: payload,
     token,
   });
+}
+
+export function trackOrder(id: string, token?: string): Promise<OrderTracking> {
+  return apiRequest<OrderTracking>(`/pesanan/${encodeURIComponent(id)}/lacak`, {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function uploadClaimPhoto(
+  uri: string,
+  mimeType = 'image/jpeg',
+  token?: string,
+): Promise<string> {
+  const baseUrl = getApiUrl();
+  if (!baseUrl) {
+    return uri;
+  }
+
+  const form = new FormData();
+  const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+  form.append('file', {
+    uri,
+    name: `klaim-${Date.now()}.${ext}`,
+    type: mimeType,
+  } as unknown as Blob);
+  form.append('bucket', 'foto-jurnal');
+
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${baseUrl}/media/upload`, {
+    method: 'POST',
+    headers,
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(`Upload foto gagal (HTTP ${res.status}).`);
+  }
+  const payload = (await res.json()) as { data?: { url?: string } };
+  if (!payload.data?.url) {
+    throw new Error('URL foto tidak dikembalikan oleh server.');
+  }
+  return payload.data.url;
 }
