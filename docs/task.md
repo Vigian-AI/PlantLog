@@ -19,9 +19,13 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
   - `POST`, `PUT`, `DELETE /api/v1/tanaman` (dengan validasi Bearer token Supabase Auth & peran `penjual`; `DELETE` menonaktifkan `aktif=false`).
 
 ### Frontend (`frontend/`)
-- Setup Expo + TypeScript + Expo Router + NativeWind v4 + Tailwind CSS v3 (`tailwind.config.js`, `global.css`, `babel.config.js`, `metro.config.js`).
-- Tema warna dasar (`src/shared/theme/colors.ts`) dan font (`Fraunces`, `IBM Plex Mono`, `Karla`).
-- Layar tunggal `CatalogScreen.tsx` (grid 2 kolom, search bar, filter kesulitan lokal, toggle wishlist masih di state lokal/memori, dan fallback `previewPlants.ts` jika `EXPO_PUBLIC_API_URL` kosong).
+- Setup Expo + TypeScript + Expo Router + NativeWind v4 + Tailwind CSS v3 (`tailwind.config.js`, `global.css`, `babel.config.js`, `metro.config.js`, `app.json` dengan `orientation: "default"` & `supportsTablet: true`).
+- Tema warna dasar (`src/shared/theme/colors.ts`), font (`Fraunces`, `IBM Plex Mono`, `Karla`), dan komponen bersama (`src/shared/ui/`: `Badge`, `Button`, `Card`, `Icon3D`; `src/shared/lib/`: `format.ts`, `notifications.ts`, `useResponsive.ts`).
+- Konsep **Aplikasi Penjual (POS & Pengelolaan Toko)** dengan tata letak responsif ponsel & tablet:
+  - `CatalogScreen.tsx`: Katalog stok tanaman toko (grid responsif 2/3/4 kolom, search bar, filter kesulitan, aksi **Catat Pesanan**, navigasi **Pesanan Toko**; tanpa wishlist pembeli).
+  - `CheckoutScreen.tsx`: Layar **Catat Pesanan** (2 kolom POS di tablet) dengan opsi pengiriman **Ambil Sendiri** (tanpa ongkir) maupun kurir (JNE/SiCepat/J&T), opsi packing (`standar`/`kardus`/`kayu`), dan metode pembayaran **Tunai**, **TF**, serta **QRIS**.
+  - `PaymentScreen.tsx`: Layar **Tagihan & Pembayaran** (2 kolom di tablet) dengan konfirmasi pembayaran diterima oleh penjual serta WebView Midtrans untuk TF/QRIS.
+  - `OrderListScreen.tsx` & `OrderDetailScreen.tsx`: Daftar & rincian **Pesanan Toko** (grid multi-kolom & 2 kolom di tablet) dengan konfirmasi lunas, proses pesanan, penyerahan langsung untuk **Ambil Sendiri**, dan input resi untuk kurir.
 
 ---
 
@@ -46,11 +50,11 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 - [ ] **Fase 2 (Transaksi) — belum ada:**
   - [ ] Modul `keranjang`: `GET/POST/PUT/DELETE /api/v1/keranjang[/{tanaman_id}]` + validasi stok.
   - [ ] Modul `pengiriman`: interface `OngkirProvider` + adaptor Biteship / RajaOngkir (Komerce), `POST /api/v1/ongkir/estimasi`, input resi (`PUT /api/v1/pesanan/{id}/resi`), lacak (`GET /api/v1/pesanan/{id}/lacak`).
-  - [x] Modul `pembayaran`: interface `PaymentProvider` + adaptor Midtrans (sandbox), `POST /api/v1/webhook/pembayaran` (verifikasi signature, idempoten, simpan raw `payload`).
+  - [x] Modul `pembayaran`: interface `PaymentProvider` + adaptor Midtrans (sandbox), `POST /api/v1/webhook/pembayaran` (verifikasi signature, idempoten, simpan raw `payload`), dukungan metode `tunai`, `tf`, `qris`, serta `ConfirmManualPayment` oleh penjual.
   - [x] Modul `pesanan`:
-    - [x] `POST /api/v1/pesanan` (checkout dalam 1 transaksi DB: lock & kurangi `stok_pot`, hitung ulang harga/ongkir/packing/total di server, snapshot `alamat_kirim` & `pesanan_item`, set `expires_at`, buat transaksi gateway).
+    - [x] `POST /api/v1/pesanan` (checkout dalam 1 transaksi DB: lock & kurangi `stok_pot`, hitung ulang harga/ongkir/packing/total di server, paksa `ongkir = 0` untuk `ambil_sendiri`, snapshot `alamat_kirim` & `pesanan_item`, set `expires_at`, buat transaksi/catatan pembayaran).
     - [x] `GET /api/v1/pesanan`, `GET /api/v1/pesanan/{id}`.
-    - [x] `POST /api/v1/pesanan/{id}/batal`, `PUT /api/v1/pesanan/{id}/proses`, `POST /api/v1/pesanan/{id}/selesai`.
+    - [x] `POST /api/v1/pesanan/{id}/batal`, `POST /api/v1/pesanan/{id}/konfirmasi-bayar`, `PUT /api/v1/pesanan/{id}/proses`, `POST /api/v1/pesanan/{id}/selesai` (penjual dapat menyelesaikan pesanan `ambil_sendiri` tanpa resi).
     - [x] Background scheduler/job untuk mengubah pesanan `menunggu_bayar` yang melewati `expires_at` menjadi `kedaluwarsa` dan mengembalikan stok.
 - [ ] **Fase 3 (Fitur Pembeda) — belum ada:**
   - [ ] Modul `jurnal`: `GET/POST/PUT/DELETE /api/v1/jurnal[/{id}]`.
@@ -60,28 +64,25 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 - [x] **Pengujian Backend (modul `pesanan` & `pembayaran`):**
   - [x] Unit test service & handler (penguncian stok, perhitungan total checkout, idempotensi webhook, otorisasi peran).
 
-### C. Frontend (React Native / Expo)
-- [ ] **Fondasi, Dependensi & Shared UI:**
-  - [ ] Pasang paket yang dibutuhkan: `@supabase/supabase-js`, `@tanstack/react-query`, `expo-image-picker`, `react-native-webview`, `expo-notifications`, `zustand` (opsional).
-  - [ ] Buat `src/core/api/` (klien HTTP dengan base URL, injeksi JWT otomatis, error handling) dan `src/core/supabase/` (klien auth anon).
-  - [ ] Ekstrak komponen `src/shared/ui/` (`Screen`, `Button`, `Input`, `Card`, `Badge`, `EmptyState`, `Skeleton`) dan util `src/shared/lib/` (`cn()`, `rupiah()`).
-  - [ ] Dukungan mode gelap (`dark:`) dan `userInterfaceStyle: "automatic"` di `app.json`.
+### C. Frontend (React Native / Expo — Aplikasi Penjual & Versi Tablet)
+- [x] **Fondasi, Dependensi & Shared UI:**
+  - [x] Pasang paket transaksi/notifikasi yang dibutuhkan (`expo-image-picker`, `react-native-webview`, `expo-notifications`); tersisa `@supabase/supabase-js` / `@tanstack/react-query` jika diperlukan.
+  - [x] Buat `src/core/api/` (`client.ts` dengan base URL, injeksi token, error handling).
+  - [x] Ekstrak komponen `src/shared/ui/` (`Button`, `Card`, `Badge`, `Icon3D`) dan util `src/shared/lib/` (`format.ts`, `notifications.ts`, `useResponsive.ts` untuk tablet).
+  - [ ] Dukungan mode gelap (`dark:`) dan penyesuaian tema penuh.
 - [ ] **Fase 1 yang belum ada:**
-  - [ ] Modul `auth`: Layar Login & Registrasi, penyimpanan sesi aman, guard navigasi berbasis peran, layar Profil & Buku Alamat, serta layar Pengaturan Toko (alamat asal pengiriman penjual).
+  - [ ] Modul `auth`: Layar Login & Registrasi, penyimpanan sesi aman, guard navigasi berbasis peran, layar Profil & Pengaturan Toko (alamat asal pengiriman penjual).
   - [ ] Modul `media`: alur kamera & galeri (`expo-image-picker`, penanganan izin, pratinjau, kompresi, upload ke `POST /media/upload`).
-  - [ ] Kelengkapan `tanaman`:
-    - [ ] Layar **Detail Tanaman** (foto, harga, stok, deskripsi, **kartu perawatan**, tombol tambah ke keranjang & wishlist).
+  - [ ] Kelengkapan `tanaman` (penjual):
+    - [ ] Layar **Detail Tanaman** (foto, harga, stok, deskripsi, **kartu perawatan**, tombol Catat Pesanan).
     - [ ] Layar **Kelola Tanaman (Penjual)** (daftar + form tambah/ubah/hapus dengan kamera/galeri).
-    - [ ] Sinkronisasi **Wishlist** ke API backend + layar Wishlist.
-    - [ ] Pencarian dengan debounce ±400 ms ke API & pagination.
-- [ ] **Fase 2 (Transaksi) — belum ada:**
-  - [ ] Modul `keranjang`: Layar Keranjang (ubah jumlah, hapus item, validasi stok).
-  - [ ] Modul `pengiriman`: Pilih alamat, pilih kurir/layanan (tarif + estimasi lama kirim), opsi packing tambahan (kayu/kardus).
+    - [x] Katalog stok toko responsif (2 kolom ponsel, 3/4 kolom tablet, tanpa wishlist pembeli) + pencarian debounce ±400 ms ke API.
+- [x] **Fase 2 (Transaksi Aplikasi Penjual):**
+  - [x] Opsi pengiriman **Ambil Sendiri** (tanpa ongkir) serta kurir (JNE/SiCepat/J&T) dan opsi packing (`standar`/`kardus`/`kayu`).
   - [x] Modul `pesanan`:
-    - [x] Layar Checkout (rincian subtotal, packing, ongkir, total dari server).
-    - [x] Layar Riwayat & Detail Pesanan Pembeli (status, resi, lacak, batal, konfirmasi selesai).
-    - [x] Layar Daftar Pesanan Masuk Penjual (proses pesanan, input nomor resi).
-  - [x] Modul `pembayaran`: WebView payment gateway, hitung mundur `expires_at`, dan layar status pembayaran (verifikasi status ke backend).
+    - [x] Layar **Catat Pesanan** (`CheckoutScreen`, 2 kolom POS di tablet) dengan metode pembayaran **Tunai**, **TF**, dan **QRIS**.
+    - [x] Layar **Pesanan Toko** (`OrderListScreen`, grid 2/3 kolom di tablet) & **Rincian Pesanan** (`OrderDetailScreen`, 2 kolom di tablet) dengan konfirmasi bayar, proses, serahkan & selesaikan untuk Ambil Sendiri, dan input resi.
+  - [x] Modul `pembayaran`: Layar **Tagihan & Pembayaran** (2 kolom di tablet) dengan konfirmasi pembayaran diterima oleh penjual, hitung mundur `expires_at`, dan WebView Midtrans untuk TF/QRIS.
 - [ ] **Fase 3 (Fitur Pembeda) — belum ada:**
   - [ ] Modul `jurnal`: Layar Timeline Jurnal Tanaman + form entri foto perkembangan (kamera/galeri).
   - [x] Form/layar **Klaim Garansi Tiba Selamat** dari detail pesanan (unggah foto bukti).

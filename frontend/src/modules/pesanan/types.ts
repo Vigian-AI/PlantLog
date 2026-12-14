@@ -9,11 +9,14 @@ export type OrderStatus =
 
 export type PackingOption = 'standar' | 'kardus' | 'kayu';
 
+export type PaymentMethod = 'tunai' | 'tf' | 'qris';
+
 export type OrderItem = {
   id?: string;
   pesanan_id?: string;
   tanaman_id?: string;
   nama_tanaman: string;
+  foto_tanaman?: string;
   harga: number;
   jumlah: number;
 };
@@ -55,6 +58,7 @@ export type CheckoutPayload = {
   estimasi_hari: string;
   opsi_packing: PackingOption;
   ongkir: number;
+  metode_pembayaran?: PaymentMethod;
 };
 
 export type CheckoutResult = {

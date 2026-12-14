@@ -3,8 +3,11 @@ import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
+import { goBack } from '../../../shared/lib/navigation';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { ProductThumb } from '../components/ProductThumb';
 import { listOrders } from '../services/orderService';
 import type { Order, OrderStatus } from '../types';
 
@@ -25,7 +28,8 @@ const statusTabs: {
 
 export function OrderListScreen() {
   const router = useRouter();
-  const [scope, setScope] = useState<'pembeli' | 'toko'>('pembeli');
+  const { isTablet, isWideTablet } = useResponsive();
+  const numColumns = isWideTablet ? 3 : isTablet ? 2 : 1;
   const [activeTab, setActiveTab] = useState<StatusTab>('semua');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
@@ -35,7 +39,7 @@ export function OrderListScreen() {
     setLoading(true);
     setError('');
     try {
-      const data = await listOrders(scope);
+      const data = await listOrders('toko');
       setOrders(data);
     } catch (err) {
       setOrders([]);
@@ -43,11 +47,11 @@ export function OrderListScreen() {
     } finally {
       setLoading(false);
     }
-  }, [scope]);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    listOrders(scope)
+    listOrders('toko')
       .then((data) => {
         if (active) {
           setOrders(data);
@@ -63,7 +67,7 @@ export function OrderListScreen() {
     return () => {
       active = false;
     };
-  }, [scope]);
+  }, []);
 
   const filteredOrders = useMemo(() => {
     if (activeTab === 'semua') {
@@ -84,12 +88,12 @@ export function OrderListScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/')}
           className="h-9 w-9 items-center justify-center"
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Pesanan Saya</Text>
+        <Text className="font-display text-lg text-ink">Pesanan Toko</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -97,39 +101,6 @@ export function OrderListScreen() {
           className="h-9 w-9 items-center justify-center"
         >
           <Icon3D name="refresh" size={30} />
-        </Pressable>
-      </View>
-
-      <View className="flex-row gap-2 bg-paper px-4 pt-3 pb-2">
-        <Pressable
-          onPress={() => setScope('pembeli')}
-          className={`flex-1 flex-row items-center justify-center gap-1.5 rounded border py-2 ${
-            scope === 'pembeli' ? 'border-ink bg-ink' : 'border-border bg-canvas'
-          }`}
-        >
-          <Icon3D name="receipt" size={18} />
-          <Text
-            className={`font-medium text-xs ${
-              scope === 'pembeli' ? 'text-paper' : 'text-ink'
-            }`}
-          >
-            Belanja Saya
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setScope('toko')}
-          className={`flex-1 flex-row items-center justify-center gap-1.5 rounded border py-2 ${
-            scope === 'toko' ? 'border-ink bg-ink' : 'border-border bg-canvas'
-          }`}
-        >
-          <Icon3D name="store" size={18} />
-          <Text
-            className={`font-medium text-xs ${
-              scope === 'toko' ? 'text-paper' : 'text-ink'
-            }`}
-          >
-            Pesanan Toko
-          </Text>
         </Pressable>
       </View>
 
@@ -171,9 +142,13 @@ export function OrderListScreen() {
       ) : null}
 
       <FlatList
+        key={`orders-${numColumns}`}
+        className="w-full max-w-6xl flex-1 self-center"
         data={filteredOrders}
         keyExtractor={(item) => item.id}
-        contentContainerClassName="gap-3 p-4"
+        numColumns={numColumns}
+        columnWrapperStyle={numColumns > 1 ? { gap: 12 } : undefined}
+        contentContainerClassName={isTablet ? 'gap-3 p-6' : 'gap-3 p-4'}
         refreshing={loading}
         onRefresh={() => void loadOrders()}
         ListEmptyComponent={
@@ -184,13 +159,16 @@ export function OrderListScreen() {
               </View>
               <Text className="font-display text-base text-ink">Belum ada pesanan</Text>
               <Text className="text-center font-body text-xs text-muted">
-                Pesanan Anda pada tab ini akan muncul di sini.
+                Belum ada pesanan toko pada tab ini.
               </Text>
             </Card>
           ) : undefined
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/pesanan/${item.id}`)}>
+          <Pressable
+            className={numColumns > 1 ? 'flex-1' : undefined}
+            onPress={() => router.push(`/pesanan/${item.id}`)}
+          >
             <Card className="gap-3">
               <View className="flex-row items-center justify-between border-b border-line pb-2">
                 <View className="flex-row items-center gap-1.5">
@@ -201,9 +179,12 @@ export function OrderListScreen() {
               </View>
 
               <View className="flex-row items-center gap-3">
-                <View className="h-12 w-12 items-center justify-center rounded border border-line bg-canvas">
-                  <Icon3D name="plant" size={36} />
-                </View>
+                <ProductThumb
+                  fotoTanaman={item.items?.[0]?.foto_tanaman}
+                  tanamanId={item.items?.[0]?.tanaman_id}
+                  namaTanaman={item.items?.[0]?.nama_tanaman}
+                  width={48}
+                />
                 <View className="flex-1 gap-1">
                   <Text className="font-medium text-sm text-ink">
                     {item.items?.[0]?.nama_tanaman ?? 'Pesanan Tanaman PlantLog'}
@@ -211,9 +192,13 @@ export function OrderListScreen() {
                   <View className="flex-row items-center gap-2">
                     {item.kurir ? (
                       <View className="flex-row items-center gap-1 rounded bg-canvas px-2 py-0.5">
-                        <Icon3D name="truck" size={14} />
+                        <Icon3D
+                          name={item.kurir === 'ambil_sendiri' ? 'store' : 'truck'}
+                          size={14}
+                        />
                         <Text className="font-mono text-[10px] uppercase text-moss">
-                          {item.kurir} {item.no_resi ? `· ${item.no_resi}` : ''}
+                          {item.kurir === 'ambil_sendiri' ? 'Ambil Sendiri' : item.kurir}
+                          {item.no_resi ? ` · ${item.no_resi}` : ''}
                         </Text>
                       </View>
                     ) : null}
@@ -229,7 +214,7 @@ export function OrderListScreen() {
                 <View className="flex-row items-center gap-1 rounded border border-border bg-canvas px-3 py-1.5">
                   <Text className="font-medium text-xs text-ink">
                     {item.status === 'menunggu_bayar'
-                      ? 'Bayar Sekarang'
+                      ? 'Tagihan & Bayar'
                       : item.status === 'dikirim'
                         ? 'Lacak'
                         : 'Lihat Detail'}

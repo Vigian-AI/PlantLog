@@ -1,0 +1,333 @@
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { goBack } from '../../../shared/lib/navigation';
+import { useResponsive } from '../../../shared/lib/useResponsive';
+import { colors } from '../../../shared/theme/colors';
+import { Button, Card, Icon3D } from '../../../shared/ui';
+import { createPlant } from '../services/catalog';
+import type { Difficulty } from '../types';
+
+const difficultyOptions: { label: string; value: Difficulty }[] = [
+  { label: 'Mudah dirawat', value: 'mudah' },
+  { label: 'Sedang', value: 'sedang' },
+  { label: 'Sulit', value: 'sulit' },
+];
+
+export function AddPlantScreen() {
+  const router = useRouter();
+  const { isTablet, isWideTablet } = useResponsive();
+
+  const [namaTanaman, setNamaTanaman] = useState('');
+  const [harga, setHarga] = useState('');
+  const [stokPot, setStokPot] = useState('1');
+  const [tingkatKesulitan, setTingkatKesulitan] = useState<Difficulty>('mudah');
+  const [kodeSpesimen, setKodeSpesimen] = useState('');
+  const [deskripsi, setDeskripsi] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [urlInput, setUrlInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handlePickPhoto = async (useCamera: boolean) => {
+    setError('');
+    const permission = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('Izin kamera atau galeri diperlukan untuk memilih foto produk.');
+      return;
+    }
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.75 })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsMultipleSelection: true,
+          quality: 0.75,
+        });
+    if (!result.canceled && result.assets?.length) {
+      const uris = result.assets.map((a) => a.uri).filter(Boolean);
+      setPhotos((prev) => Array.from(new Set([...prev, ...uris])));
+    }
+  };
+
+  const handleSubmit = async () => {
+    const parsedHarga = Number(harga.replace(/[^0-9]/g, ''));
+    const parsedStok = Number(stokPot.replace(/[^0-9]/g, ''));
+
+    if (!namaTanaman.trim()) {
+      setError('Nama tanaman wajib diisi.');
+      return;
+    }
+    if (!parsedHarga || parsedHarga <= 0) {
+      setError('Masukkan harga produk yang valid.');
+      return;
+    }
+    if (Number.isNaN(parsedStok) || parsedStok < 0) {
+      setError('Masukkan jumlah stok pot yang valid.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError('');
+    try {
+      await createPlant({
+        nama_tanaman: namaTanaman.trim(),
+        harga: parsedHarga,
+        stok_pot: parsedStok,
+        tingkat_kesulitan: tingkatKesulitan,
+        kode_spesimen: kodeSpesimen.trim() || undefined,
+        deskripsi: deskripsi.trim() || undefined,
+        foto_tanaman: photos[0] || undefined,
+        galeri_foto: photos,
+      });
+      goBack(router, '/');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menambahkan produk.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const detailFormCard = (
+    <Card className="gap-3">
+      <View className="flex-row items-center gap-2">
+        <Icon3D name="plant" size={22} />
+        <Text className="font-bold text-sm text-ink">Informasi Produk</Text>
+      </View>
+
+      <View className="gap-1">
+        <Text className="font-mono text-[10px] uppercase text-muted">Nama Tanaman</Text>
+        <TextInput
+          value={namaTanaman}
+          onChangeText={setNamaTanaman}
+          placeholder="Contoh: Monstera Thai Constellation"
+          placeholderTextColor={colors.muted}
+          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+      </View>
+
+      <View className="flex-row gap-3">
+        <View className="flex-1 gap-1">
+          <Text className="font-mono text-[10px] uppercase text-muted">Harga (Rp)</Text>
+          <TextInput
+            value={harga}
+            onChangeText={setHarga}
+            keyboardType="numeric"
+            placeholder="150000"
+            placeholderTextColor={colors.muted}
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          />
+        </View>
+        <View className="w-28 gap-1">
+          <Text className="font-mono text-[10px] uppercase text-muted">Stok Pot</Text>
+          <TextInput
+            value={stokPot}
+            onChangeText={setStokPot}
+            keyboardType="numeric"
+            placeholder="5"
+            placeholderTextColor={colors.muted}
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          />
+        </View>
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted">Kategori Perawatan</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {difficultyOptions.map((opt) => {
+            const active = tingkatKesulitan === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => setTingkatKesulitan(opt.value)}
+                className={`rounded-full border px-3.5 py-2 ${
+                  active ? 'border-ink bg-ink' : 'border-border bg-canvas'
+                }`}
+              >
+                <Text className={`font-mono text-xs ${active ? 'text-paper' : 'text-ink'}`}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View className="gap-1">
+        <Text className="font-mono text-[10px] uppercase text-muted">Kode Spesimen (Opsional)</Text>
+        <TextInput
+          value={kodeSpesimen}
+          onChangeText={setKodeSpesimen}
+          placeholder="Contoh: MON-02"
+          placeholderTextColor={colors.muted}
+          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+      </View>
+
+      <View className="gap-1">
+        <Text className="font-mono text-[10px] uppercase text-muted">Deskripsi (Opsional)</Text>
+        <TextInput
+          value={deskripsi}
+          onChangeText={setDeskripsi}
+          multiline
+          placeholder="Catatan tinggi tanaman, kondisi daun, atau jenis pot..."
+          placeholderTextColor={colors.muted}
+          className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink"
+        />
+      </View>
+    </Card>
+  );
+
+  const photoAndSubmitCard = (
+    <Card className="gap-3">
+      <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center gap-2">
+          <Icon3D name="camera" size={22} />
+          <Text className="font-bold text-sm text-ink">
+            Foto Produk ({photos.length})
+          </Text>
+        </View>
+        {photos.length > 0 ? (
+          <Pressable onPress={() => setPhotos([])}>
+            <Text className="font-mono text-[10px] text-rust">Hapus Semua</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View
+        className="w-44 self-center items-center justify-center overflow-hidden rounded border border-line bg-canvas"
+        style={{ aspectRatio: 3 / 4 }}
+      >
+        {photos[0] ? (
+          <Image
+            source={{ uri: photos[0] }}
+            className="h-full w-full"
+            resizeMode="cover"
+          />
+        ) : (
+          <View className="items-center gap-1.5 px-4">
+            <Icon3D name="plant" size={44} />
+            <Text className="text-center font-mono text-[10px] text-muted">
+              Pratinjau 3:4
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {photos.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+          {photos.map((uri, idx) => (
+            <View key={`${uri}-${idx}`} className="gap-1">
+              <Image
+                source={{ uri }}
+                className="w-14 rounded border border-line"
+                style={{ aspectRatio: 3 / 4 }}
+                resizeMode="cover"
+              />
+              <Pressable
+                onPress={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                className="items-center"
+              >
+                <Text className="font-mono text-[9px] text-rust">Hapus</Text>
+              </Pressable>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      <View className="flex-row gap-2">
+        <View className="flex-1">
+          <Button
+            title="Galeri"
+            icon="gallery"
+            variant="secondary"
+            onPress={() => void handlePickPhoto(false)}
+          />
+        </View>
+        <View className="flex-1">
+          <Button
+            title="Kamera"
+            icon="camera"
+            variant="secondary"
+            onPress={() => void handlePickPhoto(true)}
+          />
+        </View>
+      </View>
+
+      <View className="flex-row items-center gap-2">
+        <TextInput
+          value={urlInput}
+          onChangeText={setUrlInput}
+          placeholder="Atau tempel URL foto tanaman"
+          placeholderTextColor={colors.muted}
+          className="h-10 flex-1 rounded border border-border bg-canvas px-3 font-body text-xs text-ink"
+        />
+        <Pressable
+          onPress={() => {
+            const clean = urlInput.trim();
+            if (clean) {
+              setPhotos((prev) => Array.from(new Set([...prev, clean])));
+              setUrlInput('');
+            }
+          }}
+          className="h-10 items-center justify-center rounded border border-border bg-canvas px-3"
+        >
+          <Text className="font-medium text-xs text-ink">+ URL</Text>
+        </Pressable>
+      </View>
+
+      <Button
+        title="Simpan Produk"
+        icon="check"
+        loading={submitting}
+        onPress={() => void handleSubmit()}
+      />
+    </Card>
+  );
+
+  return (
+    <SafeAreaView className="flex-1 bg-canvas">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => goBack(router, '/')}
+          className="h-9 w-9 items-center justify-center"
+        >
+          <Icon3D name="back" size={32} />
+        </Pressable>
+        <Text className="font-display text-lg text-ink">Tambah Produk</Text>
+        <View className="h-9 w-9" />
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName={
+          isTablet ? 'mx-auto w-full max-w-5xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+        }
+      >
+        {error ? (
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+            <Icon3D name="alert" size={20} />
+            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+          </View>
+        ) : null}
+
+        {isTablet ? (
+          <View className="flex-row items-start gap-5">
+            <View className="flex-1">{detailFormCard}</View>
+            <View style={{ width: isWideTablet ? 360 : 320 }}>{photoAndSubmitCard}</View>
+          </View>
+        ) : (
+          <>
+            {detailFormCard}
+            {photoAndSubmitCard}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

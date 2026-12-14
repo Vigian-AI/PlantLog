@@ -28,6 +28,8 @@ func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParam
 		BiayaPacking: params.BiayaPacking,
 		Ongkir:       params.Ongkir,
 		Total:        subtotal + params.BiayaPacking + params.Ongkir,
+		Kurir:        params.Kurir,
+		Layanan:      params.Layanan,
 		OpsiPacking:  params.OpsiPacking,
 		ExpiresAt:    params.ExpiresAt,
 	}
@@ -80,6 +82,7 @@ func (s *stubOrderRepo) ReleaseExpired(_ context.Context) (int, error) {
 type stubPaymentSvc struct {
 	lastInput pembayaran.CreateTransactionInput
 	fail      bool
+	confirmed int
 }
 
 func (s *stubPaymentSvc) CreatePayment(_ context.Context, input pembayaran.CreateTransactionInput) (pembayaran.Payment, error) {
@@ -91,12 +94,22 @@ func (s *stubPaymentSvc) CreatePayment(_ context.Context, input pembayaran.Creat
 		ID:         "pay-1",
 		PesananID:  input.PesananID,
 		Referensi:  input.OrderCode,
+		Metode:     input.Metode,
 		PaymentURL: "https://app.sandbox.midtrans.com/snap/v2/vtweb/test",
 	}, nil
 }
 
 func (s *stubPaymentSvc) GetByOrderID(_ context.Context, _ string) (pembayaran.Payment, error) {
 	return pembayaran.Payment{}, nil
+}
+
+func (s *stubPaymentSvc) ConfirmManualPayment(_ context.Context, orderID string) (pembayaran.Payment, error) {
+	s.confirmed++
+	return pembayaran.Payment{
+		ID:        "pay-1",
+		PesananID: orderID,
+		Status:    pembayaran.StatusPaid,
+	}, nil
 }
 
 func TestCheckoutServerPackingAndTotal(t *testing.T) {
@@ -198,5 +211,69 @@ func TestOrderRoleAndOwnershipGuards(t *testing.T) {
 		FotoBukti: "https://example.com/bukti.jpg",
 	}); err != nil {
 		t.Fatalf("expected claim to succeed, got %v", err)
+	}
+}
+
+func TestCheckoutSelfPickupZeroShippingAndPaymentMethods(t *testing.T) {
+	repo := &stubOrderRepo{}
+	paySvc := &stubPaymentSvc{}
+	svc := NewService(repo, paySvc, 30)
+	actor := UserActor{UserID: "buyer-1", Role: "pembeli", Name: "Wahyu"}
+
+	res, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima: "Wahyu",
+			NoHP:     "08123456789",
+		},
+		Kurir:            KurirAmbilSendiri,
+		OpsiPacking:      "standar",
+		Ongkir:           25000, // harus dipaksa menjadi 0 untuk ambil_sendiri
+		MetodePembayaran: "tunai",
+	})
+	if err != nil {
+		t.Fatalf("expected self-pickup checkout to succeed, got %v", err)
+	}
+	if res.Order.Ongkir != 0 {
+		t.Fatalf("expected ongkir 0 for ambil_sendiri, got %.0f", res.Order.Ongkir)
+	}
+	if repo.lastCheckout.Layanan != "Ambil di Toko" {
+		t.Fatalf("expected default layanan 'Ambil di Toko', got %q", repo.lastCheckout.Layanan)
+	}
+	if paySvc.lastInput.Metode != pembayaran.MethodTunai {
+		t.Fatalf("expected payment method tunai, got %q", paySvc.lastInput.Metode)
+	}
+
+	if _, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati 1",
+		},
+		Kurir:            "jne",
+		MetodePembayaran: "crypto",
+	}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("expected ErrValidation for invalid payment method, got %v", err)
+	}
+
+	// Seller confirms payment and completes self-pickup order without resi
+	seller := UserActor{UserID: "seller-1", Role: "penjual", Name: "Toko"}
+	if _, err := svc.ConfirmPayment(context.Background(), actor, res.Order.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden for buyer confirming payment, got %v", err)
+	}
+	if _, err := svc.ConfirmPayment(context.Background(), seller, res.Order.ID); err != nil {
+		t.Fatalf("expected seller ConfirmPayment to succeed, got %v", err)
+	}
+	if paySvc.confirmed != 1 {
+		t.Fatalf("expected ConfirmManualPayment called once, got %d", paySvc.confirmed)
+	}
+	repo.order.Status = StatusDibayar
+	completed, err := svc.CompleteOrder(context.Background(), seller, res.Order.ID)
+	if err != nil {
+		t.Fatalf("expected seller to complete self-pickup order directly, got %v", err)
+	}
+	if completed.Status != StatusSelesai {
+		t.Fatalf("expected status selesai, got %s", completed.Status)
 	}
 }

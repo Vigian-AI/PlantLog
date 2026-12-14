@@ -13,6 +13,8 @@ const (
 	StatusSelesai       = "selesai"
 	StatusDibatalkan    = "dibatalkan"
 	StatusKedaluwarsa   = "kedaluwarsa"
+
+	KurirAmbilSendiri = "ambil_sendiri"
 )
 
 type Order struct {
@@ -59,13 +61,14 @@ type ShippingAddressInput struct {
 }
 
 type CheckoutRequest struct {
-	Items        []CheckoutItemInput  `json:"items"`
-	AlamatKirim  ShippingAddressInput `json:"alamat_kirim"`
-	Kurir        string               `json:"kurir"`
-	Layanan      string               `json:"layanan"`
-	EstimasiHari string               `json:"estimasi_hari"`
-	OpsiPacking  string               `json:"opsi_packing"`
-	Ongkir       float64              `json:"ongkir"`
+	Items            []CheckoutItemInput  `json:"items"`
+	AlamatKirim      ShippingAddressInput `json:"alamat_kirim"`
+	Kurir            string               `json:"kurir"`
+	Layanan          string               `json:"layanan"`
+	EstimasiHari     string               `json:"estimasi_hari"`
+	OpsiPacking      string               `json:"opsi_packing"`
+	Ongkir           float64              `json:"ongkir"`
+	MetodePembayaran string               `json:"metode_pembayaran"`
 }
 
 type CheckoutResponse struct {

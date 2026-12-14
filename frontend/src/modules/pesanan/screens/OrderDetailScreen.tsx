@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
+import { goBack } from '../../../shared/lib/navigation';
 import { notifyOrderStatusUpdate } from '../../../shared/lib/notifications';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { PaymentCountdown } from '../../pembayaran';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { ProductThumb } from '../components/ProductThumb';
 import {
   cancelOrder,
   completeOrder,
+  confirmOrderPayment,
   getOrderDetail,
   inputOrderResi,
   processOrder,
-  submitWarrantyClaim,
   trackOrder,
-  uploadClaimPhoto,
 } from '../services/orderService';
 import type { Order, OrderStatus, OrderTracking } from '../types';
 
@@ -91,6 +92,7 @@ const statusHeadline: Record<
 
 export function OrderDetailScreen() {
   const router = useRouter();
+  const { isTablet, isWideTablet } = useResponsive();
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = id ?? '';
 
@@ -98,9 +100,6 @@ export function OrderDetailScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [noResi, setNoResi] = useState('');
-  const [claimNote, setClaimNote] = useState('');
-  const [claimPhoto, setClaimPhoto] = useState('');
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [tracking, setTracking] = useState<OrderTracking | null>(null);
   const [message, setMessage] = useState('');
 
@@ -141,40 +140,6 @@ export function OrderDetailScreen() {
       active = false;
     };
   }, [orderId]);
-
-  const handlePickClaimPhoto = async (useCamera: boolean) => {
-    setError('');
-    setMessage('');
-    const permission = useCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      setError('Izin akses kamera atau galeri diperlukan untuk mengunggah foto bukti.');
-      return;
-    }
-
-    const result = useCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.75 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.75 });
-
-    if (result.canceled || !result.assets?.[0]?.uri) {
-      return;
-    }
-
-    const asset = result.assets[0];
-    setUploadingPhoto(true);
-    try {
-      const uploadedUrl = await uploadClaimPhoto(asset.uri, asset.mimeType ?? 'image/jpeg');
-      setClaimPhoto(uploadedUrl);
-      setMessage('Foto bukti berhasil diunggah.');
-    } catch {
-      setClaimPhoto(asset.uri);
-      setMessage('Foto dipilih secara lokal (endpoint upload belum aktif).');
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
 
   const handleTrackOrder = async () => {
     if (!order) {
@@ -219,7 +184,7 @@ export function OrderDetailScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/pesanan')}
           className="h-9 w-9 items-center justify-center"
         >
           <Icon3D name="back" size={32} />
@@ -235,7 +200,12 @@ export function OrderDetailScreen() {
         </Pressable>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 p-4 pb-8">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName={
+          isTablet ? 'mx-auto w-full max-w-5xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+        }
+      >
         {error ? (
           <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
             <Icon3D name="alert" size={20} />
@@ -251,8 +221,9 @@ export function OrderDetailScreen() {
         ) : null}
 
         {order && hero ? (
-          <>
-            <Card className="gap-3 border-l-4 border-l-leaf">
+          <View className={isTablet ? 'flex-row items-start gap-5' : 'gap-3'}>
+            <View className={isTablet ? 'flex-1 gap-4' : 'gap-3'}>
+            <Card className="gap-3">
               <View className="flex-row items-center gap-3">
                 <View className="h-12 w-12 items-center justify-center rounded-full bg-canvas">
                   <Icon3D name={hero.icon3d} size={36} />
@@ -305,8 +276,13 @@ export function OrderDetailScreen() {
 
             <Card className="gap-2.5">
               <View className="flex-row items-center gap-2">
-                <Icon3D name="location" size={22} />
-                <Text className="font-bold text-sm text-ink">Info Pengiriman</Text>
+                <Icon3D
+                  name={order.kurir === 'ambil_sendiri' ? 'person' : 'location'}
+                  size={22}
+                />
+                <Text className="font-bold text-sm text-ink">
+                  {order.kurir === 'ambil_sendiri' ? 'Data Pembeli' : 'Info Pengiriman'}
+                </Text>
               </View>
               <View className="pl-6 gap-0.5">
                 <Text className="font-medium text-sm text-ink">
@@ -320,9 +296,14 @@ export function OrderDetailScreen() {
               {order.kurir || order.no_resi ? (
                 <View className="mt-1 flex-row items-center justify-between border-t border-line pt-2.5">
                   <View className="flex-row items-center gap-2">
-                    <Icon3D name="truck" size={20} />
+                    <Icon3D
+                      name={order.kurir === 'ambil_sendiri' ? 'store' : 'truck'}
+                      size={20}
+                    />
                     <Text className="font-mono text-xs text-moss">
-                      {order.kurir?.toUpperCase()} {order.layanan ?? ''}
+                      {order.kurir === 'ambil_sendiri'
+                        ? 'Ambil Sendiri (Tanpa Ongkir)'
+                        : `${order.kurir?.toUpperCase()} ${order.layanan ?? ''}`}
                       {order.no_resi ? ` · ${order.no_resi}` : ''}
                     </Text>
                   </View>
@@ -362,6 +343,7 @@ export function OrderDetailScreen() {
               </Card>
             ) : null}
 
+            {!isTablet ? (
             <Card className="gap-2.5">
               <View className="flex-row items-center gap-2 border-b border-line pb-2">
                 <Icon3D name="store" size={20} />
@@ -370,9 +352,12 @@ export function OrderDetailScreen() {
 
               {(order.items ?? []).map((item, idx) => (
                 <View key={item.id ?? idx} className="flex-row items-center gap-3 py-1">
-                  <View className="h-11 w-11 items-center justify-center rounded border border-line bg-canvas">
-                    <Icon3D name="plant" size={32} />
-                  </View>
+                  <ProductThumb
+                    fotoTanaman={item.foto_tanaman}
+                    tanamanId={item.tanaman_id}
+                    namaTanaman={item.nama_tanaman}
+                    width={42}
+                  />
                   <View className="flex-1">
                     <Text className="font-medium text-sm text-ink">{item.nama_tanaman}</Text>
                     <Text className="font-mono text-[11px] text-muted">x{item.jumlah}</Text>
@@ -394,7 +379,11 @@ export function OrderDetailScreen() {
                 </View>
                 <View className="flex-row justify-between">
                   <Text className="font-body text-xs text-muted">Ongkir</Text>
-                  <Text className="font-body text-xs text-ink">{rupiah(order.ongkir)}</Text>
+                  <Text
+                    className={`font-body text-xs ${order.ongkir === 0 ? 'text-moss' : 'text-ink'}`}
+                  >
+                    {order.ongkir === 0 ? 'Gratis' : rupiah(order.ongkir)}
+                  </Text>
                 </View>
                 <View className="mt-1 flex-row justify-between border-t border-line pt-2">
                   <Text className="font-bold text-sm text-ink">Total Pesanan</Text>
@@ -402,6 +391,7 @@ export function OrderDetailScreen() {
                 </View>
               </View>
             </Card>
+            ) : null}
 
             {order.status === 'dibayar' ? (
               <Card className="gap-2">
@@ -421,137 +411,216 @@ export function OrderDetailScreen() {
             ) : null}
 
             {(order.status === 'diproses' || order.status === 'dibayar') ? (
-              <Card className="gap-3">
-                <View className="flex-row items-center gap-2">
-                  <Icon3D name="receipt" size={20} />
-                  <Text className="font-bold text-sm text-ink">Input Resi (Penjual)</Text>
-                </View>
-                <TextInput
-                  value={noResi}
-                  onChangeText={setNoResi}
-                  placeholder="Masukkan nomor resi pengiriman"
-                  placeholderTextColor={colors.muted}
-                  className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
-                />
-                <Button
-                  title="Kirim & Simpan Resi"
-                  icon="send"
-                  loading={loading}
-                  onPress={() =>
-                    void runAction(
-                      () => inputOrderResi(order.id, noResi),
-                      'Resi disimpan, status pesanan menjadi dikirim.',
-                    )
-                  }
-                />
-              </Card>
-            ) : null}
-
-            {(order.status === 'dikirim' || order.status === 'selesai') ? (
-              <Card className="gap-3">
-                <View className="flex-row items-center gap-2">
-                  <Icon3D name="shield" size={24} />
-                  <Text className="font-bold text-sm text-ink">Klaim Garansi Tiba Selamat</Text>
-                </View>
-                <TextInput
-                  value={claimNote}
-                  onChangeText={setClaimNote}
-                  placeholder="Jelaskan kondisi tanaman saat tiba"
-                  placeholderTextColor={colors.muted}
-                  className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
-                />
-                <View className="flex-row gap-2">
-                  <View className="flex-1">
-                    <Button
-                      title="Galeri"
-                      icon="gallery"
-                      variant="secondary"
-                      loading={uploadingPhoto}
-                      onPress={() => void handlePickClaimPhoto(false)}
-                    />
+              order.kurir === 'ambil_sendiri' ? (
+                <Card className="gap-3">
+                  <View className="flex-row items-center gap-2">
+                    <Icon3D name="store" size={20} />
+                    <Text className="font-bold text-sm text-ink">Pengambilan di Toko</Text>
                   </View>
-                  <View className="flex-1">
-                    <Button
-                      title="Kamera"
-                      icon="camera"
-                      variant="secondary"
-                      loading={uploadingPhoto}
-                      onPress={() => void handlePickClaimPhoto(true)}
-                    />
-                  </View>
-                </View>
-                {claimPhoto ? (
-                  <Image
-                    source={{ uri: claimPhoto }}
-                    className="h-36 w-full rounded border border-border"
-                    resizeMode="cover"
+                  <Button
+                    title="Serahkan ke Pembeli & Selesaikan"
+                    icon="check"
+                    loading={loading}
+                    onPress={() =>
+                      void runAction(
+                        () => completeOrder(order.id),
+                        'Pesanan telah diserahkan dan ditandai selesai.',
+                      )
+                    }
                   />
-                ) : null}
-                <TextInput
-                  value={claimPhoto}
-                  onChangeText={setClaimPhoto}
-                  placeholder="Atau tempel URL foto bukti"
-                  placeholderTextColor={colors.muted}
-                  className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
-                />
-                <Button
-                  title="Ajukan Klaim Garansi"
-                  icon="send"
-                  variant="secondary"
-                  loading={loading}
-                  onPress={() =>
-                    void runAction(
-                      () =>
-                        submitWarrantyClaim(order.id, {
-                          catatan: claimNote,
-                          foto_bukti: claimPhoto,
-                        }),
-                      'Klaim garansi berhasil diajukan.',
-                    )
-                  }
-                />
-              </Card>
+                </Card>
+              ) : (
+                <Card className="gap-3">
+                  <View className="flex-row items-center gap-2">
+                    <Icon3D name="receipt" size={20} />
+                    <Text className="font-bold text-sm text-ink">Input Resi (Penjual)</Text>
+                  </View>
+                  <TextInput
+                    value={noResi}
+                    onChangeText={setNoResi}
+                    placeholder="Masukkan nomor resi pengiriman"
+                    placeholderTextColor={colors.muted}
+                    className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+                  />
+                  <Button
+                    title="Kirim & Simpan Resi"
+                    icon="send"
+                    loading={loading}
+                    onPress={() =>
+                      void runAction(
+                        () => inputOrderResi(order.id, noResi),
+                        'Resi disimpan, status pesanan menjadi dikirim.',
+                      )
+                    }
+                  />
+                </Card>
+              )
             ) : null}
-          </>
+            </View>
+
+            {isTablet ? (
+              <View className="gap-4" style={{ width: isWideTablet ? 380 : 320 }}>
+                <Card className="gap-2.5">
+                  <View className="flex-row items-center gap-2 border-b border-line pb-2">
+                    <Icon3D name="store" size={20} />
+                    <Text className="font-bold text-sm text-ink">PlantLog Nursery</Text>
+                  </View>
+
+                  {(order.items ?? []).map((item, idx) => (
+                    <View key={item.id ?? idx} className="flex-row items-center gap-3 py-1">
+                      <ProductThumb
+                        fotoTanaman={item.foto_tanaman}
+                        tanamanId={item.tanaman_id}
+                        namaTanaman={item.nama_tanaman}
+                        width={42}
+                      />
+                      <View className="flex-1">
+                        <Text className="font-medium text-sm text-ink">{item.nama_tanaman}</Text>
+                        <Text className="font-mono text-[11px] text-muted">x{item.jumlah}</Text>
+                      </View>
+                      <Text className="font-body text-sm text-ink">
+                        {rupiah(item.harga * item.jumlah)}
+                      </Text>
+                    </View>
+                  ))}
+
+                  <View className="gap-1.5 border-t border-line pt-2.5">
+                    <View className="flex-row justify-between">
+                      <Text className="font-body text-xs text-muted">Subtotal</Text>
+                      <Text className="font-body text-xs text-ink">{rupiah(order.subtotal)}</Text>
+                    </View>
+                    <View className="flex-row justify-between">
+                      <Text className="font-body text-xs text-muted">Biaya Packing</Text>
+                      <Text className="font-body text-xs text-ink">
+                        {rupiah(order.biaya_packing)}
+                      </Text>
+                    </View>
+                    <View className="flex-row justify-between">
+                      <Text className="font-body text-xs text-muted">Ongkir</Text>
+                      <Text
+                        className={`font-body text-xs ${order.ongkir === 0 ? 'text-moss' : 'text-ink'}`}
+                      >
+                        {order.ongkir === 0 ? 'Gratis' : rupiah(order.ongkir)}
+                      </Text>
+                    </View>
+                    <View className="mt-1 flex-row justify-between border-t border-line pt-2">
+                      <Text className="font-bold text-sm text-ink">Total Pesanan</Text>
+                      <Text className="font-bold text-base text-rust">{rupiah(order.total)}</Text>
+                    </View>
+                  </View>
+                </Card>
+
+                {order.status === 'menunggu_bayar' ? (
+                  <Card className="gap-2">
+                    <Button
+                      title="Konfirmasi Pembayaran Diterima"
+                      icon="check"
+                      loading={loading}
+                      onPress={() =>
+                        void runAction(
+                          () => confirmOrderPayment(order.id),
+                          'Pembayaran dikonfirmasi lunas.',
+                        )
+                      }
+                    />
+                    <Button
+                      title="Detail Tagihan"
+                      icon="wallet"
+                      variant="secondary"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/pembayaran/[pesananId]',
+                          params: {
+                            pesananId: order.id,
+                            expiresAt: order.expires_at,
+                            total: String(order.total),
+                          },
+                        })
+                      }
+                    />
+                    <Button
+                      title="Batalkan"
+                      icon="close"
+                      variant="danger"
+                      loading={loading}
+                      onPress={() =>
+                        void runAction(() => cancelOrder(order.id), 'Pesanan berhasil dibatalkan.')
+                      }
+                    />
+                  </Card>
+                ) : null}
+
+                {order.status === 'dikirim' ? (
+                  <Card className="gap-2">
+                    <Button
+                      title="Tandai Selesai"
+                      icon="check"
+                      loading={loading}
+                      onPress={() =>
+                        void runAction(
+                          () => completeOrder(order.id),
+                          'Pesanan ditandai selesai.',
+                        )
+                      }
+                    />
+                  </Card>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         ) : null}
       </ScrollView>
 
-      {order?.status === 'menunggu_bayar' ? (
-        <View className="flex-row gap-2 border-t border-line bg-paper px-4 py-3">
-          <View className="flex-1">
-            <Button
-              title="Batalkan"
-              icon="close"
-              variant="danger"
-              loading={loading}
-              onPress={() =>
-                void runAction(() => cancelOrder(order.id), 'Pesanan berhasil dibatalkan.')
-              }
-            />
-          </View>
-          <View className="flex-1">
-            <Button
-              title="Bayar Sekarang"
-              icon="wallet"
-              onPress={() =>
-                router.push({
-                  pathname: '/pembayaran/[pesananId]',
-                  params: {
-                    pesananId: order.id,
-                    expiresAt: order.expires_at,
-                    total: String(order.total),
-                  },
-                })
-              }
-            />
+      {!isTablet && order?.status === 'menunggu_bayar' ? (
+        <View className="gap-2 border-t border-line bg-paper px-4 py-3">
+          <Button
+            title="Konfirmasi Pembayaran Diterima"
+            icon="check"
+            loading={loading}
+            onPress={() =>
+              void runAction(
+                () => confirmOrderPayment(order.id),
+                'Pembayaran dikonfirmasi lunas.',
+              )
+            }
+          />
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <Button
+                title="Batalkan"
+                icon="close"
+                variant="danger"
+                loading={loading}
+                onPress={() =>
+                  void runAction(() => cancelOrder(order.id), 'Pesanan berhasil dibatalkan.')
+                }
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                title="Detail Tagihan"
+                icon="wallet"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/pembayaran/[pesananId]',
+                    params: {
+                      pesananId: order.id,
+                      expiresAt: order.expires_at,
+                      total: String(order.total),
+                    },
+                  })
+                }
+              />
+            </View>
           </View>
         </View>
       ) : null}
 
-      {order?.status === 'dikirim' ? (
+      {!isTablet && order?.status === 'dikirim' ? (
         <View className="border-t border-line bg-paper px-4 py-3">
           <Button
-            title="Pesanan Diterima"
+            title="Tandai Selesai"
             icon="check"
             loading={loading}
             onPress={() => void runAction(() => completeOrder(order.id), 'Pesanan selesai.')}

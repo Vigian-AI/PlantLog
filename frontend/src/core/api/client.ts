@@ -1,5 +1,16 @@
 const DEFAULT_API_URL = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '';
 
+export class ApiNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiNetworkError';
+  }
+}
+
+export function isApiNetworkError(err: unknown): boolean {
+  return err instanceof ApiNetworkError;
+}
+
 export type ApiResponse<T> = {
   data: T;
   meta: unknown;
@@ -20,7 +31,7 @@ export async function apiRequest<T>(
   } = {},
 ): Promise<T> {
   if (!DEFAULT_API_URL) {
-    throw new Error('EXPO_PUBLIC_API_URL belum dikonfigurasi.');
+    throw new ApiNetworkError('EXPO_PUBLIC_API_URL belum dikonfigurasi.');
   }
 
   const headers: Record<string, string> = {
@@ -33,12 +44,18 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const response = await fetch(`${DEFAULT_API_URL}${path}`, {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: options.signal,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${DEFAULT_API_URL}${path}`, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Gagal terhubung ke server.';
+    throw new ApiNetworkError(`Tidak dapat terhubung ke server (${reason}).`);
+  }
 
   let payload: ApiResponse<T>;
   try {

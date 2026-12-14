@@ -4,8 +4,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import { rupiah } from '../../../shared/lib/format';
+import { goBack } from '../../../shared/lib/navigation';
 import { notifyOrderStatusUpdate } from '../../../shared/lib/notifications';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { confirmOrderPayment } from '../../pesanan/services/orderService';
 import { PaymentCountdown } from '../components/PaymentCountdown';
 import { fetchPaymentStatus } from '../services/paymentService';
 import type { Payment } from '../types';
@@ -22,22 +25,43 @@ const statusLabels: Record<
 
 const supportedChannels: { label: string; icon: Icon3DName }[] = [
   { label: 'QRIS', icon: 'qr' },
-  { label: 'Virtual Account', icon: 'bank' },
-  { label: 'E-Wallet', icon: 'wallet' },
+  { label: 'Transfer Bank (TF)', icon: 'bank' },
+  { label: 'Tunai', icon: 'wallet' },
 ];
+
+const methodMeta: Record<string, { title: string; desc: string; icon: Icon3DName }> = {
+  qris: {
+    title: 'Pembayaran QRIS',
+    desc: 'Tunjukkan QRIS toko kepada pembeli atau buka halaman QRIS, lalu konfirmasi setelah pembayaran masuk.',
+    icon: 'qr',
+  },
+  tf: {
+    title: 'Transfer Bank (TF)',
+    desc: 'Pastikan transfer dari pembeli telah masuk ke rekening toko / VA, lalu konfirmasi lunas.',
+    icon: 'bank',
+  },
+  tunai: {
+    title: 'Pembayaran Tunai',
+    desc: 'Terima pembayaran tunai langsung dari pembeli di toko, lalu konfirmasi lunas.',
+    icon: 'wallet',
+  },
+};
 
 export function PaymentScreen() {
   const router = useRouter();
+  const { isTablet, isWideTablet } = useResponsive();
   const params = useLocalSearchParams<{
     pesananId: string;
     paymentUrl?: string;
     expiresAt?: string;
     total?: string;
+    metode?: string;
   }>();
 
   const pesananId = params.pesananId ?? '';
   const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [showWebView, setShowWebView] = useState(false);
 
@@ -85,6 +109,25 @@ export function PaymentScreen() {
   const paymentUrl = payment?.payment_url ?? params.paymentUrl ?? '';
   const totalAmount = payment?.jumlah ?? (params.total ? Number(params.total) : 0);
   const badgeInfo = statusLabels[payment?.status ?? 'pending'];
+  const activeMethod = (payment?.metode ?? params.metode ?? '').toLowerCase();
+  const activeMethodInfo = methodMeta[activeMethod];
+  const isCash = activeMethod === 'tunai';
+
+  const handleConfirmPaid = async () => {
+    if (!pesananId) {
+      return;
+    }
+    setConfirming(true);
+    setError('');
+    try {
+      await confirmOrderPayment(pesananId);
+      await refreshStatus();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi pembayaran.');
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   const openExternalGateway = async () => {
     if (!paymentUrl) {
@@ -164,19 +207,27 @@ export function PaymentScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
-          onPress={() => router.back()}
+          onPress={() => goBack(router, pesananId ? `/pesanan/${pesananId}` : '/pesanan')}
           className="h-9 w-9 items-center justify-center"
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Pembayaran</Text>
+        <Text className="font-display text-lg text-ink">Tagihan & Pembayaran</Text>
         <View className="h-9 w-9 items-center justify-center">
           <Icon3D name="shield" size={26} />
         </View>
       </View>
 
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 p-4">
-        <Card className="gap-3 border-l-4 border-l-rust">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName={
+          isTablet
+            ? 'mx-auto w-full max-w-4xl flex-row items-start gap-5 p-6'
+            : 'gap-3 p-4'
+        }
+      >
+        <View className={isTablet ? 'flex-1 gap-4' : 'gap-3'}>
+        <Card className="gap-3">
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Icon3D name="wallet" size={26} />
@@ -203,46 +254,72 @@ export function PaymentScreen() {
             <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
           </View>
         ) : null}
+        </View>
 
+        <View style={isTablet ? { width: isWideTablet ? 400 : 340 } : undefined}>
         <Card className="gap-3">
           <View className="flex-row items-center gap-2">
-            <Icon3D name="shield" size={24} />
-            <Text className="font-bold text-sm text-ink">Metode Pembayaran Midtrans</Text>
-          </View>
-
-          <View className="flex-row gap-2">
-            {supportedChannels.map((ch) => (
-              <View
-                key={ch.label}
-                className="flex-1 items-center gap-1 rounded border border-line bg-canvas py-2.5"
-              >
-                <Icon3D name={ch.icon} size={24} />
-                <Text className="font-mono text-[10px] text-ink">{ch.label}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2">
-            <Icon3D name="check" size={18} />
-            <Text className="flex-1 font-body text-xs text-muted">
-              Status pembayaran diverifikasi otomatis setelah transaksi selesai.
+            <Icon3D name={activeMethodInfo?.icon ?? 'shield'} size={24} />
+            <Text className="font-bold text-sm text-ink">
+              {activeMethodInfo?.title ?? 'Metode Pembayaran'}
             </Text>
           </View>
+
+          {activeMethodInfo ? (
+            <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2.5">
+              <Icon3D name={activeMethodInfo.icon} size={18} />
+              <Text className="flex-1 font-body text-xs text-muted">
+                {activeMethodInfo.desc}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <View className="flex-row gap-2">
+                {supportedChannels.map((ch) => (
+                  <View
+                    key={ch.label}
+                    className="flex-1 items-center gap-1 rounded border border-line bg-canvas py-2.5"
+                  >
+                    <Icon3D name={ch.icon} size={24} />
+                    <Text className="font-mono text-[10px] text-ink">{ch.label}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2">
+                <Icon3D name="check" size={18} />
+                <Text className="flex-1 font-body text-xs text-muted">
+                  Status pembayaran diverifikasi otomatis setelah transaksi selesai.
+                </Text>
+              </View>
+            </>
+          )}
 
           {payment?.status !== 'paid' && payment?.status !== 'expired' ? (
             <>
               <Button
-                title="Bayar Sekarang"
-                icon="wallet"
-                onPress={() => void openGateway()}
+                title="Konfirmasi Pembayaran Diterima"
+                icon="check"
+                loading={confirming}
+                onPress={() => void handleConfirmPaid()}
               />
-              {Platform.OS !== 'web' ? (
-                <Button
-                  title="Buka di Browser"
-                  icon="arrowRight"
-                  variant="ghost"
-                  onPress={() => void openExternalGateway()}
-                />
+              {!isCash && paymentUrl ? (
+                <>
+                  <Button
+                    title="Buka Halaman Pembayaran"
+                    icon="wallet"
+                    variant="secondary"
+                    onPress={() => void openGateway()}
+                  />
+                  {Platform.OS !== 'web' ? (
+                    <Button
+                      title="Buka di Browser"
+                      icon="arrowRight"
+                      variant="ghost"
+                      onPress={() => void openExternalGateway()}
+                    />
+                  ) : null}
+                </>
               ) : null}
             </>
           ) : null}
@@ -262,6 +339,7 @@ export function PaymentScreen() {
             onPress={() => router.replace(`/pesanan/${pesananId}`)}
           />
         </Card>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

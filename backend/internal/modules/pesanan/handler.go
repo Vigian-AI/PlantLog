@@ -26,6 +26,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/pesanan", h.list)
 	mux.HandleFunc("GET /api/v1/pesanan/{id}", h.get)
 	mux.HandleFunc("POST /api/v1/pesanan/{id}/batal", h.cancel)
+	mux.HandleFunc("POST /api/v1/pesanan/{id}/konfirmasi-bayar", h.confirmPayment)
 	mux.HandleFunc("PUT /api/v1/pesanan/{id}/proses", h.process)
 	mux.HandleFunc("PUT /api/v1/pesanan/{id}/resi", h.inputResi)
 	mux.HandleFunc("POST /api/v1/pesanan/{id}/selesai", h.complete)
@@ -86,6 +87,19 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: map[string]string{"status": StatusDibatalkan}})
+}
+
+func (h *Handler) confirmPayment(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.requireActor(w, r)
+	if !ok {
+		return
+	}
+	order, err := h.service.ConfirmPayment(r.Context(), actor, r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
 }
 
 func (h *Handler) process(w http.ResponseWriter, r *http.Request) {

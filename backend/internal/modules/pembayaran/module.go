@@ -19,6 +19,7 @@ type OrderStatusUpdater interface {
 type ServiceInterface interface {
 	CreatePayment(ctx context.Context, input CreateTransactionInput) (Payment, error)
 	GetByOrderID(ctx context.Context, orderID string) (Payment, error)
+	ConfirmManualPayment(ctx context.Context, orderID string) (Payment, error)
 }
 
 type Module struct {

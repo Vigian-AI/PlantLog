@@ -1,0 +1,60 @@
+package toko
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"plantlog/backend/internal/modules/pesanan"
+	"plantlog/backend/internal/platform/httpx"
+)
+
+type Handler struct {
+	service *Service
+	auth    pesanan.ActorResolver
+}
+
+func NewHandler(service *Service, auth pesanan.ActorResolver) *Handler {
+	return &Handler{service: service, auth: auth}
+}
+
+func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/toko", h.get)
+	mux.HandleFunc("PUT /api/v1/toko", h.update)
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	profile, err := h.service.GetProfile(r.Context())
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: profile})
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.auth.ResolveActor(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "Login diperlukan")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req UpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "Format JSON tidak valid")
+		return
+	}
+	profile, err := h.service.UpdateProfile(r.Context(), actor, req)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrValidation):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrForbidden):
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.WriteError(w, http.StatusBadGateway, "Gagal menyimpan profil toko")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: profile})
+}

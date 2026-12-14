@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -34,6 +35,20 @@ func (s *Service) SetOrderUpdater(updater OrderStatusUpdater) {
 }
 
 func (s *Service) CreatePayment(ctx context.Context, input CreateTransactionInput) (Payment, error) {
+	metode := strings.ToLower(strings.TrimSpace(input.Metode))
+	if metode == MethodTunai {
+		payment := Payment{
+			PesananID: input.PesananID,
+			Gateway:   "manual",
+			Referensi: input.OrderCode,
+			Metode:    MethodTunai,
+			Status:    StatusPending,
+			Jumlah:    input.Amount,
+		}
+		return s.repo.Create(ctx, payment)
+	}
+
+	input.Metode = metode
 	tx, err := s.provider.CreateTransaction(ctx, input)
 	if err != nil {
 		return Payment{}, fmt.Errorf("buat transaksi gateway: %w", err)
@@ -43,6 +58,7 @@ func (s *Service) CreatePayment(ctx context.Context, input CreateTransactionInpu
 		PesananID:  input.PesananID,
 		Gateway:    tx.Gateway,
 		Referensi:  tx.Referensi,
+		Metode:     metode,
 		Status:     StatusPending,
 		Jumlah:     input.Amount,
 		PaymentURL: tx.PaymentURL,
@@ -52,6 +68,41 @@ func (s *Service) CreatePayment(ctx context.Context, input CreateTransactionInpu
 
 func (s *Service) GetByOrderID(ctx context.Context, orderID string) (Payment, error) {
 	return s.repo.FindByOrderID(ctx, orderID)
+}
+
+// ConfirmManualPayment marks a pending payment (tunai, tf, qris) as paid by the seller.
+func (s *Service) ConfirmManualPayment(ctx context.Context, orderID string) (Payment, error) {
+	existing, err := s.repo.FindByOrderID(ctx, orderID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if existing.Status == StatusPaid {
+		return existing, nil
+	}
+
+	now := time.Now().UTC()
+	metode := existing.Metode
+	if metode == "" {
+		metode = MethodTunai
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"confirmed_by": "penjual",
+		"metode":       metode,
+		"confirmed_at": now.Format(time.RFC3339),
+	})
+
+	updated, err := s.repo.UpdateWebhookResult(ctx, existing.ID, StatusPaid, metode, payload, &now)
+	if err != nil {
+		return Payment{}, err
+	}
+
+	if s.orderUpdater != nil {
+		if err := s.orderUpdater.MarkOrderPaid(ctx, existing.PesananID); err != nil {
+			return Payment{}, fmt.Errorf("perbarui status pesanan: %w", err)
+		}
+	}
+
+	return updated, nil
 }
 
 func (s *Service) HandleWebhook(ctx context.Context, rawBody []byte) (Payment, error) {

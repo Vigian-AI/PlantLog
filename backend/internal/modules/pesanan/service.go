@@ -46,6 +46,17 @@ func PackingFee(opsi string) (string, float64) {
 	}
 }
 
+// NormalizePaymentMethod validates the requested payment method.
+func NormalizePaymentMethod(method string) (string, error) {
+	normalized := strings.ToLower(strings.TrimSpace(method))
+	switch normalized {
+	case "", pembayaran.MethodTunai, pembayaran.MethodTF, pembayaran.MethodQRIS:
+		return normalized, nil
+	default:
+		return "", fmt.Errorf("%w: metode pembayaran tidak valid", ErrValidation)
+	}
+}
+
 func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutRequest) (CheckoutResponse, error) {
 	if len(req.Items) == 0 {
 		return CheckoutResponse{}, fmt.Errorf("%w: minimal satu tanaman harus dipilih", ErrValidation)
@@ -55,13 +66,42 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 			return CheckoutResponse{}, fmt.Errorf("%w: item dan jumlah harus valid", ErrValidation)
 		}
 	}
+
+	kurir := strings.TrimSpace(req.Kurir)
+	layanan := strings.TrimSpace(req.Layanan)
+	estimasiHari := strings.TrimSpace(req.EstimasiHari)
+	ongkir := req.Ongkir
+	isSelfPickup := strings.EqualFold(kurir, KurirAmbilSendiri)
+
+	if isSelfPickup {
+		kurir = KurirAmbilSendiri
+		if layanan == "" {
+			layanan = "Ambil di Toko"
+		}
+		if estimasiHari == "" {
+			estimasiHari = "Siap hari ini"
+		}
+		ongkir = 0
+		if strings.TrimSpace(req.AlamatKirim.AlamatLengkap) == "" {
+			req.AlamatKirim.AlamatLengkap = "Ambil di Toko (PlantLog Nursery)"
+		}
+		if strings.TrimSpace(req.AlamatKirim.Label) == "" {
+			req.AlamatKirim.Label = "Ambil Sendiri"
+		}
+	}
+
 	if strings.TrimSpace(req.AlamatKirim.Penerima) == "" ||
 		strings.TrimSpace(req.AlamatKirim.NoHP) == "" ||
 		strings.TrimSpace(req.AlamatKirim.AlamatLengkap) == "" {
 		return CheckoutResponse{}, fmt.Errorf("%w: alamat pengiriman wajib lengkap", ErrValidation)
 	}
-	if req.Ongkir < 0 {
+	if ongkir < 0 {
 		return CheckoutResponse{}, fmt.Errorf("%w: ongkir tidak valid", ErrValidation)
+	}
+
+	metodePembayaran, err := NormalizePaymentMethod(req.MetodePembayaran)
+	if err != nil {
+		return CheckoutResponse{}, err
 	}
 
 	alamatJSON, err := json.Marshal(req.AlamatKirim)
@@ -77,12 +117,12 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		Kode:         kode,
 		PembeliID:    actor.UserID,
 		AlamatKirim:  alamatJSON,
-		Kurir:        strings.TrimSpace(req.Kurir),
-		Layanan:      strings.TrimSpace(req.Layanan),
-		EstimasiHari: strings.TrimSpace(req.EstimasiHari),
+		Kurir:        kurir,
+		Layanan:      layanan,
+		EstimasiHari: estimasiHari,
 		OpsiPacking:  opsiPacking,
 		BiayaPacking: biayaPacking,
-		Ongkir:       req.Ongkir,
+		Ongkir:       ongkir,
 		ExpiresAt:    expiresAt,
 		Items:        req.Items,
 	})
@@ -94,6 +134,7 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		PesananID: order.ID,
 		OrderCode: order.Kode,
 		Amount:    order.Total,
+		Metode:    metodePembayaran,
 		Customer: pembayaran.CustomerInfo{
 			Name:  actor.Name,
 			Email: actor.Email,
@@ -185,13 +226,36 @@ func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID st
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PembeliID != actor.UserID {
+	if order.PembeliID != actor.UserID && actor.Role != "penjual" {
 		return Order{}, ErrForbidden
 	}
-	if order.Status != StatusDikirim {
+	isSelfPickup := strings.EqualFold(order.Kurir, KurirAmbilSendiri)
+	canCompletePickup := isSelfPickup && (order.Status == StatusDibayar || order.Status == StatusDiproses)
+	if order.Status != StatusDikirim && !canCompletePickup {
 		return Order{}, ErrInvalidState
 	}
 	return s.repo.UpdateStatus(ctx, orderID, StatusSelesai, nil)
+}
+
+// ConfirmPayment allows a seller to confirm payment received (tunai, tf, or qris).
+func (s *Service) ConfirmPayment(ctx context.Context, actor UserActor, orderID string) (Order, error) {
+	if actor.Role != "penjual" {
+		return Order{}, ErrForbidden
+	}
+	order, err := s.repo.FindByID(ctx, orderID)
+	if err != nil {
+		return Order{}, err
+	}
+	if order.Status == StatusDibayar || order.Status == StatusDiproses || order.Status == StatusDikirim || order.Status == StatusSelesai {
+		return order, nil
+	}
+	if order.Status != StatusMenungguBayar {
+		return Order{}, ErrInvalidState
+	}
+	if _, err := s.paymentService.ConfirmManualPayment(ctx, orderID); err != nil {
+		return Order{}, err
+	}
+	return s.repo.FindByID(ctx, orderID)
 }
 
 func (s *Service) SubmitClaim(ctx context.Context, actor UserActor, orderID string, req ClaimRequest) (WarrantyClaim, error) {

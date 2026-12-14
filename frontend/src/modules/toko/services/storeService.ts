@@ -1,0 +1,58 @@
+import { apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import type { StoreProfile, UpdateStorePayload } from '../types';
+
+let localStoreProfile: StoreProfile = {
+  nama_toko: 'PlantLog Nursery',
+  alamat_toko: 'Jl. Cempaka No. 14',
+  no_hp: '0812-3456-7890',
+  jam_buka: '08:00 - 17:00 WIB',
+  rekening_bank: 'BCA 1234567890 a.n. PlantLog Nursery',
+  qris_info: 'PlantLog Nursery QRIS',
+  aktif_ambil_sendiri: true,
+  catatan_pickup: 'Tunjukkan kode pesanan saat mengambil tanaman di kasir.',
+};
+
+export async function getStoreProfile(token?: string): Promise<StoreProfile> {
+  if (!getApiUrl()) {
+    return { ...localStoreProfile };
+  }
+  try {
+    return await apiRequest<StoreProfile>('/toko', { method: 'GET', token });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return { ...localStoreProfile };
+    }
+    throw err;
+  }
+}
+
+export async function updateStoreProfile(
+  payload: UpdateStorePayload,
+  token?: string,
+): Promise<StoreProfile> {
+  if (!getApiUrl()) {
+    localStoreProfile = {
+      ...localStoreProfile,
+      ...payload,
+      updated_at: new Date().toISOString(),
+    };
+    return { ...localStoreProfile };
+  }
+  try {
+    return await apiRequest<StoreProfile>('/toko', {
+      method: 'PUT',
+      body: payload,
+      token,
+    });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      localStoreProfile = {
+        ...localStoreProfile,
+        ...payload,
+        updated_at: new Date().toISOString(),
+      };
+      return { ...localStoreProfile };
+    }
+    throw err;
+  }
+}

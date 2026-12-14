@@ -10,6 +10,10 @@ const (
 	StatusPaid    = "paid"
 	StatusFailed  = "failed"
 	StatusExpired = "expired"
+
+	MethodTunai = "tunai"
+	MethodTF    = "tf"
+	MethodQRIS  = "qris"
 )
 
 type Payment struct {
@@ -30,6 +34,7 @@ type CreateTransactionInput struct {
 	PesananID string
 	OrderCode string
 	Amount    float64
+	Metode    string
 	Customer  CustomerInfo
 }
 

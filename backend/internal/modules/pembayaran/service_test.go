@@ -140,3 +140,52 @@ func TestWebhookAmountMismatch(t *testing.T) {
 		t.Fatalf("expected ErrAmountMismatch, got %v", err)
 	}
 }
+
+func TestCreatePaymentTunaiTFAndQRIS(t *testing.T) {
+	repo := &memoryPaymentRepo{}
+	svc := NewService(repo, NewMidtransProvider("", false), &stubOrderUpdater{})
+
+	cash, err := svc.CreatePayment(context.Background(), CreateTransactionInput{
+		PesananID: "order-cash",
+		OrderCode: "PL-CASH-1",
+		Amount:    85000,
+		Metode:    MethodTunai,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error creating tunai payment: %v", err)
+	}
+	if cash.Gateway != "manual" || cash.Metode != MethodTunai || cash.PaymentURL != "" {
+		t.Fatalf("unexpected tunai payment: %+v", cash)
+	}
+
+	for _, method := range []string{MethodTF, MethodQRIS} {
+		p, err := svc.CreatePayment(context.Background(), CreateTransactionInput{
+			PesananID: "order-" + method,
+			OrderCode: "PL-" + method,
+			Amount:    120000,
+			Metode:    method,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error creating %s payment: %v", method, err)
+		}
+		if p.Gateway != "midtrans" || p.Metode != method || p.PaymentURL == "" {
+			t.Fatalf("unexpected %s payment: %+v", method, p)
+		}
+	}
+
+	updater := &stubOrderUpdater{}
+	svcWithUpdater := NewService(repo, NewMidtransProvider("", false), updater)
+	_, _ = svcWithUpdater.CreatePayment(context.Background(), CreateTransactionInput{
+		PesananID: "order-cash-confirm",
+		OrderCode: "PL-CASH-2",
+		Amount:    50000,
+		Metode:    MethodTunai,
+	})
+	confirmed, err := svcWithUpdater.ConfirmManualPayment(context.Background(), "order-cash-confirm")
+	if err != nil {
+		t.Fatalf("unexpected error confirming manual payment: %v", err)
+	}
+	if confirmed.Status != StatusPaid || updater.called != 1 {
+		t.Fatalf("expected paid status and order updater called once, got status=%s updater=%d", confirmed.Status, updater.called)
+	}
+}

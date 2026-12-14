@@ -1,50 +1,111 @@
-import { apiRequest, getApiUrl } from '../../../core/api/client';
+import { apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
 import type { CheckoutPayload, CheckoutResult, Order, OrderTracking, WarrantyClaim } from '../types';
+import {
+  confirmPreviewPayment,
+  createPreviewOrder,
+  getPreviewOrder,
+  listPreviewOrders,
+  updatePreviewOrder,
+} from './previewStore';
+
+async function withPreviewFallback<T>(remote: () => Promise<T>, fallback: () => T): Promise<T> {
+  if (!getApiUrl()) {
+    return fallback();
+  }
+  try {
+    return await remote();
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return fallback();
+    }
+    throw err;
+  }
+}
 
 export function createOrder(payload: CheckoutPayload, token?: string): Promise<CheckoutResult> {
-  return apiRequest<CheckoutResult>('/pesanan', {
-    method: 'POST',
-    body: payload,
-    token,
-  });
+  return withPreviewFallback(
+    () =>
+      apiRequest<CheckoutResult>('/pesanan', {
+        method: 'POST',
+        body: payload,
+        token,
+      }),
+    () => createPreviewOrder(payload),
+  );
 }
 
 export function listOrders(scope: 'pembeli' | 'toko' = 'pembeli', token?: string): Promise<Order[]> {
   const query = scope === 'toko' ? '?scope=toko' : '';
-  return apiRequest<Order[]>(`/pesanan${query}`, { method: 'GET', token });
+  return withPreviewFallback(
+    () => apiRequest<Order[]>(`/pesanan${query}`, { method: 'GET', token }),
+    () => listPreviewOrders(),
+  );
 }
 
 export function getOrderDetail(id: string, token?: string): Promise<Order> {
-  return apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}`, { method: 'GET', token });
+  return withPreviewFallback(
+    () => apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}`, { method: 'GET', token }),
+    () => getPreviewOrder(id),
+  );
 }
 
 export function cancelOrder(id: string, token?: string): Promise<{ status: string }> {
-  return apiRequest<{ status: string }>(`/pesanan/${encodeURIComponent(id)}/batal`, {
-    method: 'POST',
-    token,
-  });
+  return withPreviewFallback(
+    () =>
+      apiRequest<{ status: string }>(`/pesanan/${encodeURIComponent(id)}/batal`, {
+        method: 'POST',
+        token,
+      }),
+    () => {
+      updatePreviewOrder(id, { status: 'dibatalkan' });
+      return { status: 'dibatalkan' };
+    },
+  );
+}
+
+export function confirmOrderPayment(id: string, token?: string): Promise<Order> {
+  return withPreviewFallback(
+    () =>
+      apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/konfirmasi-bayar`, {
+        method: 'POST',
+        token,
+      }),
+    () => confirmPreviewPayment(id),
+  );
 }
 
 export function processOrder(id: string, token?: string): Promise<Order> {
-  return apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/proses`, {
-    method: 'PUT',
-    token,
-  });
+  return withPreviewFallback(
+    () =>
+      apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/proses`, {
+        method: 'PUT',
+        token,
+      }),
+    () => updatePreviewOrder(id, { status: 'diproses' }),
+  );
 }
 
 export function inputOrderResi(id: string, noResi: string, token?: string): Promise<Order> {
-  return apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/resi`, {
-    method: 'PUT',
-    body: { no_resi: noResi },
-    token,
-  });
+  return withPreviewFallback(
+    () =>
+      apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/resi`, {
+        method: 'PUT',
+        body: { no_resi: noResi },
+        token,
+      }),
+    () => updatePreviewOrder(id, { status: 'dikirim', no_resi: noResi }),
+  );
 }
 
 export function completeOrder(id: string, token?: string): Promise<Order> {
-  return apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/selesai`, {
-    method: 'POST',
-    token,
-  });
+  return withPreviewFallback(
+    () =>
+      apiRequest<Order>(`/pesanan/${encodeURIComponent(id)}/selesai`, {
+        method: 'POST',
+        token,
+      }),
+    () => updatePreviewOrder(id, { status: 'selesai' }),
+  );
 }
 
 export function submitWarrantyClaim(

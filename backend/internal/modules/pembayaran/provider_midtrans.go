@@ -58,6 +58,12 @@ func (m *MidtransProvider) CreateTransaction(ctx context.Context, input CreateTr
 			"phone":      input.Customer.Phone,
 		},
 	}
+	switch input.Metode {
+	case MethodQRIS:
+		reqBody["enabled_payments"] = []string{"other_qris", "qris", "gopay", "shopeepay"}
+	case MethodTF:
+		reqBody["enabled_payments"] = []string{"bank_transfer", "bca_va", "bni_va", "bri_va", "permata_va", "echannel"}
+	}
 	encoded, err := json.Marshal(reqBody)
 	if err != nil {
 		return GatewayTransaction{}, fmt.Errorf("encode midtrans payload: %w", err)
