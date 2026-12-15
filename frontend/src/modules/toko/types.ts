@@ -9,6 +9,9 @@ export type StoreProfile = {
   qris_info: string;
   aktif_ambil_sendiri: boolean;
   catatan_pickup: string;
+  kurir_aktif?: string[];
+  packing_aktif?: string[];
+  estimasi_proses?: string;
   updated_at?: string;
 };
 

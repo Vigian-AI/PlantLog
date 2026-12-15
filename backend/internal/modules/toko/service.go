@@ -32,6 +32,9 @@ func defaultProfile() Profile {
 		QRISInfo:          "PlantLog Nursery QRIS",
 		AktifAmbilSendiri: true,
 		CatatanPickup:     "Tunjukkan kode pesanan saat mengambil tanaman di kasir.",
+		KurirAktif:        []string{"jne", "sicepat", "jnt"},
+		PackingAktif:      []string{"standar", "kardus", "kayu"},
+		EstimasiProses:    "1-2 hari kerja",
 	}
 }
 
@@ -97,6 +100,19 @@ func (s *Service) UpdateProfile(ctx context.Context, actor pesanan.UserActor, re
 		return Profile{}, fmt.Errorf("%w: nama toko, alamat, dan nomor HP wajib diisi", ErrValidation)
 	}
 
+	kurir := req.KurirAktif
+	if len(kurir) == 0 {
+		kurir = []string{"jne", "sicepat", "jnt"}
+	}
+	packing := req.PackingAktif
+	if len(packing) == 0 {
+		packing = []string{"standar", "kardus", "kayu"}
+	}
+	estimasi := strings.TrimSpace(req.EstimasiProses)
+	if estimasi == "" {
+		estimasi = "1-2 hari kerja"
+	}
+
 	return s.repo.Upsert(ctx, Profile{
 		PemilikID:         actor.UserID,
 		NamaToko:          nama,
@@ -107,5 +123,8 @@ func (s *Service) UpdateProfile(ctx context.Context, actor pesanan.UserActor, re
 		QRISInfo:          strings.TrimSpace(req.QRISInfo),
 		AktifAmbilSendiri: req.AktifAmbilSendiri,
 		CatatanPickup:     strings.TrimSpace(req.CatatanPickup),
+		KurirAktif:        kurir,
+		PackingAktif:      packing,
+		EstimasiProses:    estimasi,
 	})
 }

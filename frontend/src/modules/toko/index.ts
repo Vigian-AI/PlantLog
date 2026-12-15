@@ -6,5 +6,6 @@ export { KanalPembayaranScreen } from './screens/KanalPembayaranScreen';
 export { LaporanPenjualanScreen } from './screens/LaporanPenjualanScreen';
 export { ManajemenProdukScreen } from './screens/ManajemenProdukScreen';
 export { PengambilanTokoScreen } from './screens/PengambilanTokoScreen';
+export { PengirimanTokoScreen } from './screens/PengirimanTokoScreen';
 export { TokoScreen } from './screens/TokoScreen';
 export type { StoreProfile, UpdateStorePayload } from './types';

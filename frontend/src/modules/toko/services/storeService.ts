@@ -10,6 +10,9 @@ let localStoreProfile: StoreProfile = {
   qris_info: 'PlantLog Nursery QRIS',
   aktif_ambil_sendiri: true,
   catatan_pickup: 'Tunjukkan kode pesanan saat mengambil tanaman di kasir.',
+  kurir_aktif: ['jne', 'sicepat', 'jnt'],
+  packing_aktif: ['standar', 'kardus', 'kayu'],
+  estimasi_proses: '1-2 hari kerja',
 };
 
 export async function getStoreProfile(token?: string): Promise<StoreProfile> {

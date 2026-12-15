@@ -29,7 +29,7 @@ func NewSupabaseRepository(client *supabase.Client) *SupabaseRepository {
 	return &SupabaseRepository{client: client}
 }
 
-const profileSelect = "id,pemilik_id,nama_toko,alamat_toko,no_hp,jam_buka,rekening_bank,qris_info,aktif_ambil_sendiri,catatan_pickup,updated_at"
+const profileSelect = "id,pemilik_id,nama_toko,alamat_toko,no_hp,jam_buka,rekening_bank,qris_info,aktif_ambil_sendiri,catatan_pickup,kurir_aktif,packing_aktif,estimasi_proses,updated_at"
 
 func (r *SupabaseRepository) GetPrimary(ctx context.Context) (Profile, error) {
 	query := url.Values{
@@ -112,6 +112,9 @@ func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profi
 		"qris_info":           profile.QRISInfo,
 		"aktif_ambil_sendiri": profile.AktifAmbilSendiri,
 		"catatan_pickup":      profile.CatatanPickup,
+		"kurir_aktif":         profile.KurirAktif,
+		"packing_aktif":       profile.PackingAktif,
+		"estimasi_proses":     profile.EstimasiProses,
 		"updated_at":          time.Now().UTC(),
 	}
 	encoded, err := json.Marshal(payload)

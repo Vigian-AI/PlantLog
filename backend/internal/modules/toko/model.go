@@ -13,6 +13,9 @@ type Profile struct {
 	QRISInfo          string    `json:"qris_info"`
 	AktifAmbilSendiri bool      `json:"aktif_ambil_sendiri"`
 	CatatanPickup     string    `json:"catatan_pickup"`
+	KurirAktif        []string  `json:"kurir_aktif,omitempty"`
+	PackingAktif      []string  `json:"packing_aktif,omitempty"`
+	EstimasiProses    string    `json:"estimasi_proses,omitempty"`
 	UpdatedAt         time.Time `json:"updated_at,omitempty"`
 }
 
@@ -23,6 +26,9 @@ type UpdateRequest struct {
 	JamBuka           string `json:"jam_buka"`
 	RekeningBank      string `json:"rekening_bank"`
 	QRISInfo          string `json:"qris_info"`
-	AktifAmbilSendiri bool   `json:"aktif_ambil_sendiri"`
-	CatatanPickup     string `json:"catatan_pickup"`
+	AktifAmbilSendiri bool     `json:"aktif_ambil_sendiri"`
+	CatatanPickup     string   `json:"catatan_pickup"`
+	KurirAktif        []string `json:"kurir_aktif,omitempty"`
+	PackingAktif      []string `json:"packing_aktif,omitempty"`
+	EstimasiProses    string   `json:"estimasi_proses,omitempty"`
 }

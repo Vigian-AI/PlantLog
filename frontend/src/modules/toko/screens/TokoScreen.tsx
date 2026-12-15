@@ -124,6 +124,12 @@ export function TokoScreen() {
       route: '/profile/toko',
     },
     {
+      title: 'Pengaturan Pengiriman',
+      desc: 'Pilih kurir aktif, opsi packing & estimasi',
+      icon: 'truck',
+      route: '/toko/pengiriman',
+    },
+    {
       title: 'Kanal Pembayaran',
       desc: 'Rekening bank transfer & info QRIS',
       icon: 'bank',
