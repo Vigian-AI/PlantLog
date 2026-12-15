@@ -18,6 +18,7 @@ Thumbs.db
 *.out
 backend/bin/
 backend/tmp/
+backend/api
 
 # Frontend (Node / Expo / React Native)
 node_modules/
