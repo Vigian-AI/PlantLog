@@ -21,6 +21,7 @@ func NewHandler(service *Service, auth pesanan.ActorResolver) *Handler {
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/toko", h.get)
 	mux.HandleFunc("GET /api/v1/toko/saya", h.getMine)
+	mux.HandleFunc("GET /api/v1/toko/{pemilikId}", h.getByOwner)
 	mux.HandleFunc("POST /api/v1/toko/buka", h.openStore)
 	mux.HandleFunc("PUT /api/v1/toko", h.update)
 }
@@ -47,6 +48,24 @@ func (h *Handler) getMine(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko Anda")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, profile, nil)
+}
+
+func (h *Handler) getByOwner(w http.ResponseWriter, r *http.Request) {
+	ownerID := r.PathValue("pemilikId")
+	if ownerID == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "ID pemilik toko tidak valid")
+		return
+	}
+	profile, err := h.service.GetPublicByOwner(r.Context(), ownerID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "Toko tidak ditemukan")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat etalase toko")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, profile, nil)

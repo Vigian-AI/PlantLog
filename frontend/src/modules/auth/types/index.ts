@@ -1,6 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 
 export type UserRole = 'pembeli' | 'penjual';
+export type AppMode = 'personal' | 'toko';
 
 export type Profile = {
   id: string;
@@ -56,6 +57,8 @@ export type AuthContextValue = {
   isAuthenticated: boolean;
   isSeller: boolean;
   hasStore: boolean;
+  appMode: AppMode;
+  isAppModeReady: boolean;
   isPreviewMode: boolean;
   isLoading: boolean;
   isProfileLoading: boolean;
@@ -66,6 +69,7 @@ export type AuthContextValue = {
   }>;
   signOut: () => Promise<void>;
   enterPreviewMode: (role: UserRole) => void;
+  setAppMode: (mode: AppMode) => Promise<void>;
   activateStore: () => Promise<void>;
   updateProfile: (payload: UpdateProfilePayload) => Promise<Profile>;
   refreshProfile: () => Promise<void>;

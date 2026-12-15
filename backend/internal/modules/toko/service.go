@@ -50,6 +50,10 @@ func (s *Service) GetMyProfile(ctx context.Context, actor pesanan.UserActor) (Pr
 	return s.repo.GetByOwner(ctx, actor.UserID)
 }
 
+func (s *Service) GetPublicByOwner(ctx context.Context, ownerID string) (Profile, error) {
+	return s.repo.GetByOwner(ctx, ownerID)
+}
+
 func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req UpdateRequest) (Profile, error) {
 	nama := strings.TrimSpace(req.NamaToko)
 	alamat := strings.TrimSpace(req.AlamatToko)

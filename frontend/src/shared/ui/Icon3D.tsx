@@ -40,7 +40,16 @@ export type Icon3DName =
   | 'send'
   | 'gallery'
   | 'alert'
-  | 'arrowRight';
+  | 'arrowRight'
+  | 'cart'
+  | 'cartPlus'
+  | 'chat'
+  | 'star'
+  | 'filter'
+  | 'chevronDown'
+  | 'dots'
+  | 'ticket'
+  | 'grid';
 
 export function Icon3D({ name, size = 32 }: { name: Icon3DName; size?: number }) {
   const rawId = useId().replace(/:/g, '');
@@ -640,6 +649,146 @@ export function Icon3D({ name, size = 32 }: { name: Icon3DName; size?: number })
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+        </Svg>
+      );
+
+    case 'cart':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Defs>
+            <LinearGradient id={g('cart')} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#5D875E" />
+              <Stop offset="1" stopColor="#2F4D32" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M10 14 H18 L24 41 H49 L54 21 H20"
+            fill="none"
+            stroke="#1C2A22"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path d="M21 23 H51 L47 39 H25 Z" fill={`url(#${g('cart')})`} opacity={0.9} />
+          <Circle cx="26" cy="50" r="4.2" fill="#A8532C" />
+          <Circle cx="46" cy="50" r="4.2" fill="#A8532C" />
+        </Svg>
+      );
+
+    case 'cartPlus':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Path
+            d="M10 15 H18 L24 41 H47 L52 24"
+            fill="none"
+            stroke="#1C2A22"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Circle cx="46" cy="17" r="10" fill="#4A6B4C" />
+          <Path d="M46 12 V22 M41 17 H51" stroke="#FBF7EC" strokeWidth="3" strokeLinecap="round" />
+          <Circle cx="26" cy="50" r="4" fill="#A8532C" />
+          <Circle cx="45" cy="50" r="4" fill="#A8532C" />
+        </Svg>
+      );
+
+    case 'chat':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Defs>
+            <LinearGradient id={g('ch')} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#6D9B6E" />
+              <Stop offset="1" stopColor="#3B5B3E" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M12 14 H52 C55 14 57 16 57 19 V41 C57 44 55 46 52 46 H26 L14 54 V46 H12 C9 46 7 44 7 41 V19 C7 16 9 14 12 14 Z"
+            fill={`url(#${g('ch')})`}
+          />
+          <Circle cx="23" cy="30" r="3" fill="#FBF7EC" />
+          <Circle cx="32" cy="30" r="3" fill="#FBF7EC" />
+          <Circle cx="41" cy="30" r="3" fill="#FBF7EC" />
+        </Svg>
+      );
+
+    case 'star':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Defs>
+            <LinearGradient id={g('st')} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#E5A24E" />
+              <Stop offset="1" stopColor="#A8532C" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M32 8 L39.2 22.8 L55.5 25.1 L43.7 36.5 L46.5 52.8 L32 45.1 L17.5 52.8 L20.3 36.5 L8.5 25.1 L24.8 22.8 Z"
+            fill={`url(#${g('st')})`}
+          />
+        </Svg>
+      );
+
+    case 'filter':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Path d="M12 18 H52" stroke="#1C2A22" strokeWidth="4.2" strokeLinecap="round" />
+          <Path d="M18 32 H46" stroke="#4A6B4C" strokeWidth="4.2" strokeLinecap="round" />
+          <Path d="M26 46 H38" stroke="#A8532C" strokeWidth="4.2" strokeLinecap="round" />
+          <Circle cx="23" cy="18" r="4.5" fill="#FBF7EC" stroke="#1C2A22" strokeWidth="3" />
+          <Circle cx="40" cy="32" r="4.5" fill="#FBF7EC" stroke="#4A6B4C" strokeWidth="3" />
+        </Svg>
+      );
+
+    case 'chevronDown':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Path
+            d="M18 25 L32 39 L46 25"
+            fill="none"
+            stroke="#1C2A22"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+
+    case 'dots':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Circle cx="16" cy="32" r="4.5" fill="#1C2A22" />
+          <Circle cx="32" cy="32" r="4.5" fill="#1C2A22" />
+          <Circle cx="48" cy="32" r="4.5" fill="#1C2A22" />
+        </Svg>
+      );
+
+    case 'ticket':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Defs>
+            <LinearGradient id={g('tk')} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#DF8352" />
+              <Stop offset="1" stopColor="#A8532C" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M10 18 H54 V27 C50.5 27 48 29.2 48 32 C48 34.8 50.5 37 54 37 V46 H10 V37 C13.5 37 16 34.8 16 32 C16 29.2 13.5 27 10 27 Z"
+            fill={`url(#${g('tk')})`}
+          />
+          <Path d="M26 22 V42" stroke="#FBF7EC" strokeWidth="2.5" strokeDasharray="4 4" />
+          <Circle cx="39" cy="27" r="2.8" fill="#FBF7EC" />
+          <Circle cx="45" cy="37" r="2.8" fill="#FBF7EC" />
+          <Path d="M37 38 L47 26" stroke="#FBF7EC" strokeWidth="2.8" strokeLinecap="round" />
+        </Svg>
+      );
+
+    case 'grid':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 64 64">
+          <Rect x="11" y="11" width="18" height="18" rx="5" fill="#4A6B4C" />
+          <Rect x="35" y="11" width="18" height="18" rx="5" fill="#1C2A22" />
+          <Rect x="11" y="35" width="18" height="18" rx="5" fill="#A8532C" />
+          <Rect x="35" y="35" width="18" height="18" rx="5" fill="#51624F" />
         </Svg>
       );
   }

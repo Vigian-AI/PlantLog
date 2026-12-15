@@ -11,7 +11,7 @@ import { openStore } from '../services/storeService';
 export function BukaTokoScreen() {
   const { colors } = useThemeColors();
   const { isTablet } = useResponsive();
-  const { session, profile, activateStore } = useAuth();
+  const { session, profile, activateStore, setAppMode } = useAuth();
   const token = session?.access_token;
 
   const [namaToko, setNamaToko] = useState(
@@ -45,6 +45,7 @@ export function BukaTokoScreen() {
         token,
       );
       await activateStore();
+      await setAppMode('toko');
       router.replace('/toko');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengaktifkan toko.');

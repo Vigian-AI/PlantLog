@@ -1,50 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
-import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
-import { getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { useAuth } from '../../auth';
+import { getStoreProfile } from '../services/storeService';
+import type { StoreProfile } from '../types';
 
 export function TokoScreen() {
   const router = useRouter();
-  const { isTablet, isWideTablet } = useResponsive();
-
-  const [namaToko, setNamaToko] = useState('PlantLog Nursery');
-  const [alamatToko, setAlamatToko] = useState('Jl. Cempaka No. 14');
-  const [noHp, setNoHp] = useState('0812-3456-7890');
-  const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
-  const [rekeningBank, setRekeningBank] = useState('BCA 1234567890 a.n. PlantLog Nursery');
-  const [qrisInfo, setQrisInfo] = useState('PlantLog Nursery QRIS');
-  const [aktifAmbilSendiri, setAktifAmbilSendiri] = useState(true);
-  const [catatanPickup, setCatatanPickup] = useState(
-    'Tunjukkan kode pesanan saat mengambil tanaman di kasir.',
-  );
-
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const { setAppMode, hasStore } = useAuth();
+  const { isTablet } = useResponsive();
+  const [store, setStore] = useState<StoreProfile | null>(null);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
 
   const loadProfile = useCallback(async () => {
-    setLoading(true);
     setError('');
     try {
       const data = await getStoreProfile();
-      setNamaToko(data.nama_toko);
-      setAlamatToko(data.alamat_toko);
-      setNoHp(data.no_hp);
-      setJamBuka(data.jam_buka ?? '');
-      setRekeningBank(data.rekening_bank ?? '');
-      setQrisInfo(data.qris_info ?? '');
-      setAktifAmbilSendiri(data.aktif_ambil_sendiri);
-      setCatatanPickup(data.catatan_pickup ?? '');
+      setStore(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat profil toko.');
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -52,289 +29,245 @@ export function TokoScreen() {
     void loadProfile();
   }, [loadProfile]);
 
-  const handleSave = async () => {
-    if (!namaToko.trim() || !alamatToko.trim() || !noHp.trim()) {
-      setError('Nama toko, alamat toko, dan nomor HP wajib diisi.');
-      return;
-    }
-    setSaving(true);
-    setError('');
-    setMessage('');
-    try {
-      await updateStoreProfile({
-        nama_toko: namaToko.trim(),
-        alamat_toko: alamatToko.trim(),
-        no_hp: noHp.trim(),
-        jam_buka: jamBuka.trim(),
-        rekening_bank: rekeningBank.trim(),
-        qris_info: qrisInfo.trim(),
-        aktif_ambil_sendiri: aktifAmbilSendiri,
-        catatan_pickup: catatanPickup.trim(),
-      });
-      setMessage('Pengaturan toko berhasil disimpan.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan toko.');
-    } finally {
-      setSaving(false);
-    }
+  const handleSwitchToPersonal = async () => {
+    await setAppMode('personal');
+    router.replace('/');
   };
 
-  const identityCard = (
-    <Card className="gap-3">
-      <View className="flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="store" size={24} />
-          <Text className="font-bold text-sm text-ink">Identitas & Lokasi Toko</Text>
+  if (!hasStore) {
+    return (
+      <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+        <View className="mx-auto w-full max-w-xl flex-1 items-center justify-center gap-4 p-6">
+          <Icon3D name="store" size={56} />
+          <Text className="text-center font-display text-2xl text-ink dark:text-ink-dark">
+            Anda Belum Membuka Toko
+          </Text>
+          <Text className="text-center font-body text-sm text-moss dark:text-moss-dark">
+            Aktifkan toko gratis untuk mulai menjual tanaman Anda sambil tetap bisa berbelanja dari toko lain.
+          </Text>
+          <Button
+            title="Buka Toko Sekarang"
+            icon="store"
+            onPress={() => router.replace('/toko/buka')}
+          />
+          <Button
+            title="Kembali ke Katalog"
+            variant="ghost"
+            onPress={() => router.replace('/')}
+          />
         </View>
-        <Badge tone="moss">Aktif</Badge>
-      </View>
+      </SafeAreaView>
+    );
+  }
 
-      <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-        <Icon3D name="store" size={18} />
-        <TextInput
-          value={namaToko}
-          onChangeText={setNamaToko}
-          placeholder="Nama toko / nursery"
-          placeholderTextColor={colors.muted}
-          className="h-10 flex-1 font-body text-sm text-ink"
-        />
-      </View>
+  const operationalMenus: {
+    title: string;
+    desc: string;
+    icon: Icon3DName;
+    route: string;
+  }[] = [
+    {
+      title: 'Pesanan Masuk',
+      desc: 'Konfirmasi bayar, proses & input resi',
+      icon: 'receipt',
+      route: '/pesanan',
+    },
+    {
+      title: 'Produk Saya',
+      desc: 'Kelola stok pot, harga & foto katalog',
+      icon: 'plant',
+      route: '/toko/produk',
+    },
+    {
+      title: 'Tambah Produk',
+      desc: 'Unggah spesimen baru ke etalase toko',
+      icon: 'camera',
+      route: '/tanaman/tambah',
+    },
+    {
+      title: 'Jurnal Kebun',
+      desc: 'Catat perkembangan & perawatan tanaman',
+      icon: 'book',
+      route: '/jurnal',
+    },
+    {
+      title: 'Dompet Penjualan',
+      desc: 'Saldo masuk Tunai, TF, QRIS & penarikan',
+      icon: 'wallet',
+      route: '/toko/dompet',
+    },
+    {
+      title: 'Laporan Penjualan',
+      desc: 'Omzet, statistik pengiriman & terlaris',
+      icon: 'star',
+      route: '/toko/laporan',
+    },
+  ];
 
-      <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-        <Icon3D name="phone" size={18} />
-        <TextInput
-          value={noHp}
-          onChangeText={setNoHp}
-          keyboardType="phone-pad"
-          placeholder="Nomor HP / WhatsApp toko"
-          placeholderTextColor={colors.muted}
-          className="h-10 flex-1 font-body text-sm text-ink"
-        />
-      </View>
+  const settingMenus: {
+    title: string;
+    desc: string;
+    icon: Icon3DName;
+    route: string;
+  }[] = [
+    {
+      title: 'Identitas Toko',
+      desc: 'Nama toko, nomor HP, & jam operasional',
+      icon: 'store',
+      route: '/toko/identitas',
+    },
+    {
+      title: 'Alamat Asal Pengiriman',
+      desc: 'Titik asal untuk hitung ongkir kurir',
+      icon: 'location',
+      route: '/profile/toko',
+    },
+    {
+      title: 'Kanal Pembayaran',
+      desc: 'Rekening bank transfer & info QRIS',
+      icon: 'bank',
+      route: '/toko/pembayaran',
+    },
+    {
+      title: 'Opsi Ambil Sendiri',
+      desc: 'Aktifkan pickup di kebun & catatan kasir',
+      icon: 'box',
+      route: '/toko/pengambilan',
+    },
+  ];
 
-      <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-        <Icon3D name="alarm" size={18} />
-        <TextInput
-          value={jamBuka}
-          onChangeText={setJamBuka}
-          placeholder="Jam operasional (mis. 08:00 - 17:00)"
-          placeholderTextColor={colors.muted}
-          className="h-10 flex-1 font-body text-sm text-ink"
-        />
-      </View>
-
-      <View className="flex-row items-start gap-2 rounded border border-border bg-canvas px-3 py-2">
-        <View style={{ marginTop: 4 }}>
-          <Icon3D name="location" size={18} />
+  const heroCard = (
+    <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
+      <View pointerEvents="none" className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-leaf/25" />
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1 flex-row items-center gap-3.5">
+          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-paper/15">
+            <Icon3D name="store" size={32} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Badge tone="moss">MODE TOKO AKTIF</Badge>
+            <Text numberOfLines={1} className="font-display text-xl text-paper">
+              {store?.nama_toko ?? 'Toko PlantLog'}
+            </Text>
+            <Text numberOfLines={1} className="font-body text-xs text-paper/75">
+              {store?.alamat_toko ?? 'Alamat kebun belum diatur'}
+            </Text>
+          </View>
         </View>
-        <TextInput
-          value={alamatToko}
-          onChangeText={setAlamatToko}
-          multiline
-          placeholder="Alamat lengkap toko (titik pengambilan & asal kirim)"
-          placeholderTextColor={colors.muted}
-          className="min-h-[60px] flex-1 font-body text-sm text-ink"
-        />
       </View>
-    </Card>
+
+      <View className="mt-4 flex-row gap-2.5 border-t border-paper/15 pt-4">
+        <Pressable
+          onPress={() => void handleSwitchToPersonal()}
+          className="flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-paper px-3 py-2.5 active:opacity-85"
+        >
+          <Icon3D name="person" size={18} />
+          <Text className="font-bold text-xs text-ink">Mode Personal (Belanja)</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/toko/produk')}
+          className="flex-row items-center justify-center gap-1.5 rounded-xl border border-paper/25 bg-paper/10 px-3.5 py-2.5 active:opacity-85"
+        >
+          <Icon3D name="plant" size={18} />
+          <Text className="font-bold text-xs text-paper">Produk</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 
-  const pickupCard = (
-    <Card className="gap-3">
-      <View className="flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="truck" size={22} />
-          <Text className="font-bold text-sm text-ink">Pengambilan di Toko</Text>
-        </View>
-        <Switch
-          value={aktifAmbilSendiri}
-          onValueChange={setAktifAmbilSendiri}
-          trackColor={{ false: colors.muted, true: colors.leaf }}
-        />
-      </View>
-
-      <Text className="font-body text-xs text-muted">
-        {aktifAmbilSendiri
-          ? 'Opsi Ambil Sendiri (tanpa ongkir) aktif saat mencatat pesanan.'
-          : 'Opsi Ambil Sendiri sedang dinonaktifkan.'}
+  const operationalCard = (
+    <Card className="gap-3 rounded-2xl">
+      <Text className="font-display text-lg text-ink dark:text-ink-dark">
+        Operasional Toko
       </Text>
-
-      <TextInput
-        value={catatanPickup}
-        onChangeText={setCatatanPickup}
-        multiline
-        placeholder="Instruksi pengambilan pesanan di toko..."
-        placeholderTextColor={colors.muted}
-        className="min-h-[64px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink"
-      />
-    </Card>
-  );
-
-  const paymentAndActionsCard = (
-    <View className="gap-3">
-      <Card className="gap-3">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="wallet" size={22} />
-          <Text className="font-bold text-sm text-ink">Kanal Pembayaran Toko</Text>
-        </View>
-
-        <View className="flex-row gap-2">
-          {['Tunai', 'TF', 'QRIS'].map((method) => (
-            <View
-              key={method}
-              className="flex-1 items-center rounded border border-leaf/30 bg-leaf/5 py-2"
-            >
-              <Text className="font-mono text-xs text-moss">{method}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-          <Icon3D name="bank" size={18} />
-          <TextInput
-            value={rekeningBank}
-            onChangeText={setRekeningBank}
-            placeholder="Rekening Transfer Bank (TF)"
-            placeholderTextColor={colors.muted}
-            className="h-10 flex-1 font-body text-sm text-ink"
-          />
-        </View>
-
-        <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-          <Icon3D name="qr" size={18} />
-          <TextInput
-            value={qrisInfo}
-            onChangeText={setQrisInfo}
-            placeholder="Nama Merchant / Info QRIS"
-            placeholderTextColor={colors.muted}
-            className="h-10 flex-1 font-body text-sm text-ink"
-          />
-        </View>
-
-        <Button
-          title="Simpan Pengaturan Toko"
-          icon="check"
-          loading={saving || loading}
-          onPress={() => void handleSave()}
-        />
-      </Card>
-
-      <Card className="gap-2.5">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="store" size={22} />
-          <Text className="font-bold text-sm text-ink">Manajemen & Keuangan Toko</Text>
-        </View>
-        {[
-          {
-            title: 'Dompet Penjualan',
-            desc: 'Saldo masuk Tunai, TF, QRIS & catat penarikan',
-            icon: 'wallet' as const,
-            route: '/toko/dompet' as const,
-          },
-          {
-            title: 'Laporan Penjualan',
-            desc: 'Omzet, statistik pengiriman & produk terlaris',
-            icon: 'receipt' as const,
-            route: '/toko/laporan' as const,
-          },
-          {
-            title: 'Manajemen Produk',
-            desc: 'Atur stok pot, ubah harga & kelola katalog',
-            icon: 'plant' as const,
-            route: '/toko/produk' as const,
-          },
-        ].map((menu) => (
+      <View className={isTablet ? 'flex-row flex-wrap gap-3' : 'gap-2.5'}>
+        {operationalMenus.map((menu) => (
           <Pressable
             key={menu.route}
-            onPress={() => router.push(menu.route)}
-            className="flex-row items-center gap-3 rounded border border-line bg-canvas p-3 active:opacity-85"
+            onPress={() => router.push(menu.route as never)}
+            style={isTablet ? { width: '48%' } : undefined}
+            className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
           >
             <Icon3D name={menu.icon} size={26} />
             <View className="flex-1 gap-0.5">
-              <Text className="font-bold text-sm text-ink">{menu.title}</Text>
-              <Text className="font-body text-xs text-muted">{menu.desc}</Text>
+              <Text className="font-bold text-sm text-ink dark:text-ink-dark">{menu.title}</Text>
+              <Text className="font-body text-xs text-muted dark:text-muted-dark">{menu.desc}</Text>
             </View>
             <Icon3D name="arrowRight" size={18} />
           </Pressable>
         ))}
-      </Card>
+      </View>
+    </Card>
+  );
 
-      <Card className="gap-2.5">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="receipt" size={20} />
-          <Text className="font-bold text-sm text-ink">Pintasan Operasional</Text>
-        </View>
-        <Button
-          title="Kelola Pesanan Toko"
-          icon="receipt"
-          variant="secondary"
-          onPress={() => router.push('/pesanan')}
-        />
-        <Button
-          title="Buka Jurnal Produk"
-          icon="book"
-          variant="ghost"
-          onPress={() => router.push('/jurnal')}
-        />
-      </Card>
-    </View>
+  const settingsCard = (
+    <Card className="gap-2.5 rounded-2xl">
+      <Text className="font-display text-lg text-ink dark:text-ink-dark">
+        Pengaturan Toko
+      </Text>
+      {settingMenus.map((menu) => (
+        <Pressable
+          key={menu.route}
+          onPress={() => router.push(menu.route as never)}
+          className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
+        >
+          <Icon3D name={menu.icon} size={24} />
+          <View className="flex-1 gap-0.5">
+            <Text className="font-bold text-sm text-ink dark:text-ink-dark">{menu.title}</Text>
+            <Text className="font-body text-xs text-muted dark:text-muted-dark">{menu.desc}</Text>
+          </View>
+          <Icon3D name="arrowRight" size={18} />
+        </Pressable>
+      ))}
+    </Card>
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark" edges={['top', 'left', 'right']}>
+      <View className="mx-auto w-full max-w-6xl flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => goBack(router, '/')}
-          className="h-9 w-9 items-center justify-center"
+          accessibilityLabel="Kembali ke Mode Personal"
+          onPress={() => void handleSwitchToPersonal()}
+          className="h-10 w-10 items-center justify-center rounded-full border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
         >
-          <Icon3D name="back" size={32} />
+          <Icon3D name="back" size={24} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Pengaturan Toko</Text>
+        <Text className="font-display text-lg text-ink dark:text-ink-dark">Toko Saya</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
           onPress={() => void loadProfile()}
-          className="h-9 w-9 items-center justify-center"
+          className="h-10 w-10 items-center justify-center rounded-full border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
         >
-          <Icon3D name="refresh" size={28} />
+          <Icon3D name="refresh" size={22} />
         </Pressable>
       </View>
 
       <ScrollView
         className="flex-1"
         contentContainerClassName={
-          isTablet ? 'mx-auto w-full max-w-6xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+          isTablet ? 'mx-auto w-full max-w-6xl gap-5 p-6 pb-10' : 'gap-4 p-4 pb-8'
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded-xl border border-rust/40 bg-paper p-3">
             <Icon3D name="alert" size={20} />
             <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
           </View>
         ) : null}
 
-        {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
-            <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
-          </View>
-        ) : null}
+        {heroCard}
 
         {isTablet ? (
           <View className="flex-row items-start gap-5">
-            <View className="flex-1 gap-4">
-              {identityCard}
-              {pickupCard}
-            </View>
-            <View style={{ width: isWideTablet ? 400 : 340 }}>{paymentAndActionsCard}</View>
+            <View className="flex-[1.3]">{operationalCard}</View>
+            <View className="flex-1">{settingsCard}</View>
           </View>
         ) : (
           <>
-            {identityCard}
-            {pickupCard}
-            {paymentAndActionsCard}
+            {operationalCard}
+            {settingsCard}
           </>
         )}
       </ScrollView>

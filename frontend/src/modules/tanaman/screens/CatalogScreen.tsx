@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   FlatList,
@@ -19,17 +18,21 @@ import { useAuth } from '../../auth';
 import { rupiah } from '../../../shared/lib';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
-import { Button, Icon3D } from '../../../shared/ui';
-import { ProductThumb } from '../../pesanan/components/ProductThumb';
+import { Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useCart } from '../../pesanan/services/cartStore';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
 
-const categories: { label: string; value: Difficulty | 'semua' }[] = [
-  { label: 'Semua', value: 'semua' },
-  { label: 'Mudah dirawat', value: 'mudah' },
-  { label: 'Sedang', value: 'sedang' },
-  { label: 'Sulit', value: 'sulit' },
+const categoryTiles: {
+  label: string;
+  value: Difficulty | 'semua' | 'wishlist';
+  icon: Icon3DName;
+}[] = [
+  { label: 'Semua', value: 'semua', icon: 'grid' },
+  { label: 'Mudah', value: 'mudah', icon: 'plant' },
+  { label: 'Sedang', value: 'sedang', icon: 'star' },
+  { label: 'Sulit', value: 'sulit', icon: 'flash' },
+  { label: 'Wishlist', value: 'wishlist', icon: 'heart' },
 ];
 
 function PlantCard({
@@ -39,6 +42,7 @@ function PlantCard({
   isFavorite,
   onToggleFavorite,
   onOpenDetail,
+  onOpenStore,
   onAddOrder,
 }: {
   plant: Plant;
@@ -47,17 +51,18 @@ function PlantCard({
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
   onOpenDetail: (plant: Plant) => void;
+  onOpenStore: (plant: Plant) => void;
   onAddOrder: (plant: Plant) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const photoCount = getPlantPhotos(plant).length;
 
   return (
-    <View className="overflow-hidden rounded border border-line bg-paper dark:border-line-dark dark:bg-paper-dark">
+    <View className="overflow-hidden rounded-2xl border border-line bg-paper dark:border-line-dark dark:bg-paper-dark">
       <Pressable onPress={() => onOpenDetail(plant)}>
         <View
           className="relative w-full overflow-hidden bg-image-fallback dark:bg-image-fallback-dark"
-          style={{ aspectRatio: 3 / 4 }}
+          style={{ aspectRatio: 4 / 3 }}
         >
           {plant.foto_tanaman && !imageFailed ? (
             <Image
@@ -72,63 +77,77 @@ function PlantCard({
               <Icon3D name="plant" size={48} />
             </View>
           )}
-          {photoCount > 1 ? (
-            <View className="absolute bottom-2 right-2 rounded bg-ink/80 px-2 py-0.5">
-              <Text className="font-mono text-xs text-paper">{photoCount} Foto</Text>
-            </View>
-          ) : null}
+          <View className="absolute left-2.5 top-2.5 rounded-full bg-rust px-2.5 py-0.5">
+            <Text className="font-mono text-[10px] uppercase text-paper">
+              {plant.stok_pot > 0 ? `Stok ${plant.stok_pot}` : 'Habis'}
+            </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isFavorite ? 'Hapus dari wishlist' : 'Tambah ke wishlist'}
             onPress={() => onToggleFavorite(plant.id)}
-            className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-paper/95 dark:bg-paper-dark/95"
+            className="absolute right-2.5 top-2.5 h-9 w-9 items-center justify-center rounded-full bg-paper/95 dark:bg-paper-dark/95"
           >
-            <Icon3D name={isFavorite ? 'heart' : 'heartMuted'} size={20} />
+            <Icon3D name={isFavorite ? 'heart' : 'heartMuted'} size={18} />
           </Pressable>
+          {photoCount > 1 ? (
+            <View className="absolute bottom-2 right-2 rounded-full bg-ink/80 px-2 py-0.5">
+              <Text className="font-mono text-[10px] text-paper">{photoCount} Foto</Text>
+            </View>
+          ) : null}
         </View>
       </Pressable>
+
       <View className="gap-1.5 p-3">
         <Pressable onPress={() => onOpenDetail(plant)}>
-          <Text className="min-h-10 font-display text-base leading-5 text-ink">
+          <Text numberOfLines={2} className="min-h-10 font-display text-[15px] leading-5 text-ink dark:text-ink-dark">
             {plant.nama_tanaman}
           </Text>
-          <Text className="font-mono text-xs uppercase tracking-wider text-muted">
-            {plant.nama_toko
-              ? plant.nama_toko
-              : plant.kode_spesimen
-                ? `PL · ${plant.kode_spesimen}`
-                : 'TANAMAN PILIHAN'}
-          </Text>
         </Pressable>
-        <View className="mt-1 flex-row items-center justify-between">
-          <Text className="font-bold text-base text-rust dark:text-rust-dark">{rupiah(plant.harga)}</Text>
-          <Text className="font-mono text-xs text-moss dark:text-moss-dark">
-            {plant.stok_pot > 0 ? `STOK ${plant.stok_pot}` : 'HABIS'}
-          </Text>
-        </View>
+
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            isOwnPlant
-              ? `${plant.nama_tanaman} milik toko Anda`
-              : `Tambah ${plant.nama_tanaman} ke pesanan`
-          }
-          disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
-          onPress={() => onAddOrder(plant)}
-          className={`mt-2 h-10 items-center justify-center rounded ${
-            isOwnPlant ? 'bg-border dark:bg-border-dark' : qtyInCart > 0 ? 'bg-leaf' : 'bg-ink'
-          } ${isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-60' : 'active:opacity-85'}`}
+          onPress={() => onOpenStore(plant)}
+          className="flex-row items-center gap-1 self-start active:opacity-75"
         >
-          <Text className={`font-medium text-sm ${isOwnPlant ? 'text-muted dark:text-muted-dark' : 'text-paper'}`}>
-            {isOwnPlant
-              ? 'Produk Toko Anda'
-              : plant.stok_pot <= 0
-                ? 'Stok Habis'
-                : qtyInCart > 0
-                  ? `+ Pesanan (${qtyInCart})`
-                  : '+ Pesanan'}
+          <Icon3D name="store" size={13} />
+          <Text numberOfLines={1} className="font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
+            {plant.nama_toko || 'PlantLog Nursery'}
           </Text>
         </Pressable>
+
+        <View className="mt-1 flex-row items-center justify-between gap-2">
+          <Text className="font-bold text-base text-rust dark:text-rust-dark">
+            {rupiah(plant.harga)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              isOwnPlant
+                ? `${plant.nama_tanaman} milik toko Anda`
+                : `Tambah ${plant.nama_tanaman} ke keranjang`
+            }
+            disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
+            onPress={() => onAddOrder(plant)}
+            className={`h-9 flex-row items-center gap-1 rounded-xl px-2.5 ${
+              isOwnPlant
+                ? 'bg-border dark:bg-border-dark'
+                : qtyInCart > 0
+                  ? 'bg-leaf'
+                  : 'bg-ink'
+            } ${isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-65' : 'active:opacity-85'}`}
+          >
+            {!isOwnPlant ? <Icon3D name="cartPlus" size={16} /> : null}
+            <Text className={`font-medium text-xs ${isOwnPlant ? 'text-muted dark:text-muted-dark' : 'text-paper'}`}>
+              {isOwnPlant
+                ? 'Toko Anda'
+                : plant.stok_pot <= 0
+                  ? 'Habis'
+                  : qtyInCart > 0
+                    ? `(${qtyInCart})`
+                    : 'Tambah'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -137,42 +156,45 @@ function PlantCard({
 export default function App() {
   const router = useRouter();
   const { colors } = useThemeColors();
-  const { isAuthenticated, hasStore, user, signOut } = useAuth();
+  const {
+    isAuthenticated,
+    hasStore,
+    appMode,
+    isAppModeReady,
+    setAppMode,
+    profile,
+    user,
+  } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 4 : isTablet ? 3 : 2;
-  const {
-    items: cartItems,
-    totalCount,
-    subtotal,
-    addToCart,
-    updateCartQty,
-    clearCart,
-  } = useCart();
+  const { items: cartItems, totalCount, addToCart } = useCart();
   const localCatalog = useLocalCatalog();
+
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<Difficulty | 'semua'>('semua');
-  const [showWishlist, setShowWishlist] = useState(false);
+  const [selectedTab, setSelectedTab] = useState<Difficulty | 'semua' | 'wishlist'>('semua');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [remotePlants, setRemotePlants] = useState<Plant[] | null>(null);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
 
+  // Mode Toko ala DANA Bisnis: saat buka app / login kembali dengan mode 'toko', langsung arahkan ke /toko
+  useEffect(() => {
+    if (isAppModeReady && isAuthenticated && hasStore && appMode === 'toko') {
+      router.replace('/toko');
+    }
+  }, [appMode, hasStore, isAppModeReady, isAuthenticated, router]);
+
   useEffect(() => {
     if (!apiUrl) {
       return;
     }
-
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       setLoading(true);
       setError('');
       fetchCatalog(apiUrl, search, controller.signal)
         .then((items) => {
-          if (items.length === 0 && !search.trim()) {
-            setRemotePlants(null);
-          } else {
-            setRemotePlants(items);
-          }
+          setRemotePlants(items.length === 0 && !search.trim() ? null : items);
         })
         .catch(() => {
           if (!controller.signal.aborted) {
@@ -193,15 +215,15 @@ export default function App() {
     };
   }, [search]);
 
-  const plants = remotePlants ?? localCatalog;
+  const plants = remotePlants ?? (localCatalog.length > 0 ? localCatalog : previewPlants);
 
   const visiblePlants = useMemo(() => {
-    const matching = plants.filter(
-      (plant) =>
-        (!showWishlist || favorites.includes(plant.id)) &&
-        (selectedCategory === 'semua' ||
-          plant.tingkat_kesulitan === selectedCategory),
-    );
+    const matching = plants.filter((plant) => {
+      if (selectedTab === 'wishlist') {
+        return favorites.includes(plant.id);
+      }
+      return selectedTab === 'semua' || plant.tingkat_kesulitan === selectedTab;
+    });
     if (search.trim()) {
       const needle = search.trim().toLocaleLowerCase('id-ID');
       return matching.filter((plant) =>
@@ -209,7 +231,7 @@ export default function App() {
       );
     }
     return matching;
-  }, [favorites, plants, search, selectedCategory, showWishlist]);
+  }, [favorites, plants, search, selectedTab]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((current) =>
@@ -217,172 +239,202 @@ export default function App() {
     );
   };
 
+  const displayName =
+    profile?.nama ?? user?.email?.split('@')[0] ?? 'Kolektor PlantLog';
+
+  const handleOpenMyStore = async () => {
+    if (hasStore) {
+      await setAppMode('toko');
+      router.push('/toko');
+    } else {
+      router.push('/toko/buka');
+    }
+  };
+
   return (
     <SafeAreaView
       className="flex-1 bg-canvas dark:bg-canvas-dark"
       edges={['top', 'left', 'right']}
     >
-      <View className={`w-full max-w-6xl self-center flex-row items-center justify-between pb-3 pt-2 ${isTablet ? 'px-6' : 'px-[18px]'}`}>
-        <View>
-          <Text className="font-display text-[30px] tracking-tight text-ink dark:text-ink-dark">PlantLog</Text>
-          <Text className="font-mono text-xs tracking-wider text-muted dark:text-muted-dark">
-            KATALOG TOKO · JL. CEMPAKA 14
+      {/* Header Marketplace (Referensi Screen 1) */}
+      <View
+        className={`mx-auto w-full max-w-6xl flex-row items-center justify-between pb-3 pt-2 ${
+          isTablet ? 'px-6' : 'px-4'
+        }`}
+      >
+        <View className="flex-1 pr-3">
+          <Text className="font-mono text-[11px] uppercase tracking-wider text-muted dark:text-muted-dark">
+            Selamat datang,
+          </Text>
+          <Text numberOfLines={1} className="font-display text-2xl tracking-tight text-ink dark:text-ink-dark">
+            {displayName}
           </Text>
         </View>
         <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={hasStore ? 'Tambah Produk' : 'Buka Toko'}
-            className="h-10 flex-row items-center gap-1 rounded border border-ink bg-ink px-3.5"
-            onPress={() => router.push(hasStore ? '/tanaman/tambah' : '/toko/buka')}
-          >
-            <Text className="font-medium text-sm text-paper">
-              {hasStore ? '+ Produk' : 'Buka Toko'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Pesanan Toko"
-            className="h-11 w-11 items-center justify-center"
-            onPress={() => router.push('/pesanan')}
-          >
-            <Icon3D name="receipt" size={24} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Wishlist"
-            className="h-10 w-10 items-center justify-center"
-            onPress={() => setShowWishlist((prev) => !prev)}
-          >
-            <Icon3D name={showWishlist ? 'heart' : 'heartMuted'} size={24} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
             accessibilityLabel="Notifikasi"
-            className="h-10 w-10 items-center justify-center"
+            onPress={() => router.push('/notifikasi')}
+            className="h-11 w-11 items-center justify-center rounded-full border border-line bg-paper dark:border-line-dark dark:bg-paper-dark"
           >
-            <Icon3D name="bell" size={24} />
+            <Icon3D name="bell" size={22} />
           </Pressable>
-          {isAuthenticated ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Keluar (${user?.email ?? 'akun'})`}
-              onPress={() => void signOut()}
-              className="h-10 flex-row items-center gap-1 rounded-full border border-border bg-paper px-3 active:opacity-75 dark:border-border-dark dark:bg-paper-dark"
-            >
-              <Ionicons name="log-out-outline" size={15} color={colors.rust} />
-              <Text className="font-mono text-[9px] uppercase tracking-wider text-ink dark:text-ink-dark">
-                Keluar
-              </Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Masuk"
-              onPress={() => router.push('/(auth)/login')}
-              className="h-10 flex-row items-center gap-1 rounded-full bg-ink px-3 active:opacity-75 dark:bg-leaf-dark"
-            >
-              <Ionicons name="log-in-outline" size={15} color={colors.canvas} />
-              <Text className="font-mono text-[9px] uppercase tracking-wider text-canvas dark:text-canvas-dark">
-                Masuk
-              </Text>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Keranjang Belanja"
+            onPress={() => router.push('/checkout')}
+            className="relative h-11 w-11 items-center justify-center rounded-full border border-line bg-paper dark:border-line-dark dark:bg-paper-dark"
+          >
+            <Icon3D name="cart" size={22} />
+            {totalCount > 0 ? (
+              <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full bg-rust px-1">
+                <Text className="font-mono text-[10px] text-paper">{totalCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
       </View>
 
-      <View className={isTablet ? 'min-h-0 w-full max-w-7xl flex-1 flex-row self-center' : 'min-h-0 flex-1'}>
-        <FlatList
-          key={`catalog-${numColumns}`}
-          className="min-h-0 flex-1"
-          contentContainerStyle={{ paddingHorizontal: isTablet ? 17 : 13, paddingBottom: 18 }}
-          data={visiblePlants}
+      <FlatList
+        key={`catalog-${numColumns}`}
+        className="mx-auto min-h-0 w-full max-w-6xl flex-1"
+        contentContainerStyle={{
+          paddingHorizontal: isTablet ? 20 : 12,
+          paddingBottom: 24,
+        }}
+        data={visiblePlants}
         keyExtractor={(item) => item.id}
         numColumns={numColumns}
         ListHeaderComponent={
-          <View className="pb-3">
-            <View className="mb-3 h-12 flex-row items-center gap-2 rounded border border-border bg-paper px-3 dark:border-border-dark dark:bg-paper-dark">
-              <Icon3D name="search" size={22} />
+          <View className="px-1 pb-3">
+            {/* Search Pill */}
+            <View className="mb-4 h-12 flex-row items-center gap-2.5 rounded-full border border-border bg-paper px-4 dark:border-border-dark dark:bg-paper-dark">
+              <Icon3D name="search" size={20} />
               <TextInput
                 accessibilityLabel="Cari tanaman"
-                className="flex-1 font-body text-[15px] text-ink dark:text-ink-dark"
-                placeholder="Cari nama tanaman..."
+                className="flex-1 font-body text-sm text-ink dark:text-ink-dark"
+                placeholder="Cari tanaman atau spesimen..."
                 placeholderTextColor={colors.muted}
                 value={search}
                 onChangeText={setSearch}
                 returnKeyType="search"
               />
-              {search.length > 0 && (
+              {search.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Hapus pencarian"
                   onPress={() => setSearch('')}
-                  className="h-10 w-10 items-center justify-center"
+                  className="h-9 w-9 items-center justify-center"
                 >
-                  <Icon3D name="close" size={20} />
+                  <Icon3D name="close" size={18} />
                 </Pressable>
-              )}
+              ) : null}
             </View>
+
+            {/* Horizontal Promo & Mode Toko Banners */}
             <ScrollView
-              className="mb-4"
-              contentContainerStyle={{ gap: 8, paddingRight: 18 }}
               horizontal
               showsHorizontalScrollIndicator={false}
+              className="mb-4"
+              contentContainerStyle={{ gap: 12 }}
             >
-              {categories.map((category) => {
-                const active = selectedCategory === category.value;
+              <View className="relative w-72 overflow-hidden rounded-3xl bg-ink p-4 dark:bg-paper-dark">
+                <View pointerEvents="none" className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-leaf/30" />
+                <Text className="font-display text-lg text-paper">
+                  Koleksi Spesimen Pilihan
+                </Text>
+                <Text className="mt-1 font-body text-xs text-paper/75">
+                  Belanja lintas toko tanaman hias dalam satu keranjang.
+                </Text>
+                <View className="mt-3 flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() => setSelectedTab('semua')}
+                    className="rounded-full bg-paper px-3.5 py-1.5"
+                  >
+                    <Text className="font-bold text-xs text-ink">Jelajahi</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View className="relative w-72 overflow-hidden rounded-3xl bg-leaf p-4">
+                <View pointerEvents="none" className="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-paper/15" />
+                <Text className="font-display text-lg text-paper">
+                  {hasStore ? 'Kelola Toko Anda' : 'Punya Kebun Tanaman?'}
+                </Text>
+                <Text className="mt-1 font-body text-xs text-paper/85">
+                  {hasStore
+                    ? 'Masuk ke Mode Toko untuk kelola produk & pesanan.'
+                    : 'Aktifkan toko gratis tanpa kehilangan akun personal.'}
+                </Text>
+                <View className="mt-3 flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() => void handleOpenMyStore()}
+                    className="rounded-full bg-ink px-3.5 py-1.5"
+                  >
+                    <Text className="font-bold text-xs text-paper">
+                      {hasStore ? 'Mode Toko' : 'Buka Toko'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Strip Kategori Ikon */}
+            <View className="mb-4 flex-row justify-between gap-2">
+              {categoryTiles.map((cat) => {
+                const active = selectedTab === cat.value;
                 return (
                   <Pressable
-                    key={category.value}
+                    key={cat.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    onPress={() => setSelectedCategory(category.value)}
-                    className={`min-h-11 justify-center rounded-full px-3 ${
-                      active
-                        ? 'bg-ink dark:bg-leaf-dark'
-                        : 'border border-border bg-paper dark:border-border-dark dark:bg-paper-dark'
-                    }`}
+                    onPress={() => setSelectedTab(cat.value)}
+                    className="flex-1 items-center gap-1.5"
                   >
-                    <Text
-                      className={`font-mono text-xs ${
+                    <View
+                      className={`h-12 w-12 items-center justify-center rounded-2xl border ${
                         active
-                          ? 'text-canvas dark:text-canvas-dark'
+                          ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                          : 'border-line bg-paper dark:border-line-dark dark:bg-paper-dark'
+                      }`}
+                    >
+                      <Icon3D name={cat.icon} size={22} />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      className={`font-mono text-[10px] ${
+                        active
+                          ? 'font-bold text-ink dark:text-ink-dark'
                           : 'text-moss dark:text-moss-dark'
                       }`}
                     >
-                      {category.label}
+                      {cat.label}
                     </Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
-            <View className="mb-3 flex-row items-end justify-between gap-2">
-              <View className="flex-1">
-                <Text numberOfLines={1} className="font-display text-xl text-ink dark:text-ink-dark">
-                  {showWishlist ? 'Wishlist' : 'Stok Tanaman Toko'}
+            </View>
+
+            {/* Section Header */}
+            <View className="mb-2 flex-row items-end justify-between">
+              <View>
+                <Text className="font-display text-xl text-ink dark:text-ink-dark">
+                  {selectedTab === 'wishlist' ? 'Wishlist Saya' : 'Tanaman Pilihan'}
                 </Text>
-                <Text numberOfLines={1} className="font-mono text-xs tracking-wider text-muted dark:text-muted-dark">
-                  PILIH TANAMAN UNTUK CATAT PESANAN
+                <Text className="font-mono text-[10px] uppercase tracking-wider text-muted dark:text-muted-dark">
+                  MARKETPLACE MULTI-TOKO
                 </Text>
               </View>
-              <Text className="shrink-0 whitespace-nowrap font-mono text-xs text-moss dark:text-moss-dark">
+              <Text className="font-mono text-xs text-moss dark:text-moss-dark">
                 {visiblePlants.length.toString().padStart(2, '0')} SPESIMEN
               </Text>
             </View>
-            {apiUrl ? (
-              error ? (
-                <View className="mb-3 rounded border border-rust/30 bg-paper px-3 py-2 dark:border-rust-dark/40 dark:bg-paper-dark">
-                  <Text className="font-body text-sm text-rust dark:text-rust-dark">{error}</Text>
-                </View>
-              ) : null
-            ) : (
-              <View className="mb-3 flex-row items-center gap-2 rounded border border-border bg-paper px-3 py-2 dark:border-border-dark dark:bg-paper-dark">
-                <View className="h-2 w-2 rounded-full bg-rust dark:bg-rust-dark" />
-                <Text className="font-mono text-xs text-moss dark:text-moss-dark">
-                  PRATINJAU · API BELUM TERHUBUNG
-                </Text>
+
+            {error ? (
+              <View className="mb-2 rounded-xl border border-rust/30 bg-paper px-3 py-2">
+                <Text className="font-body text-xs text-rust">{error}</Text>
               </View>
-            )}
+            ) : null}
           </View>
         }
         renderItem={({ item }) => {
@@ -402,6 +454,12 @@ export default function App() {
                     params: { id: plant.id },
                   })
                 }
+                onOpenStore={(plant) =>
+                  router.push({
+                    pathname: '/toko/etalase/[pemilikId]',
+                    params: { pemilikId: plant.penjual_id || 'plantlog-official' },
+                  })
+                }
                 onAddOrder={(plant) => addToCart(plant, user?.id)}
               />
             </View>
@@ -411,18 +469,20 @@ export default function App() {
           loading ? (
             <View className="items-center py-12">
               <ActivityIndicator color={colors.leaf} />
-              <Text className="mt-3 font-body text-[14px] text-moss dark:text-moss-dark">Memuat katalog...</Text>
+              <Text className="mt-3 font-body text-sm text-moss dark:text-moss-dark">
+                Memuat katalog...
+              </Text>
             </View>
           ) : (
             <View className="items-center py-12">
               <Icon3D name="plant" size={48} />
-              <Text className="mt-3 font-display text-[18px] text-ink dark:text-ink-dark">
-                {showWishlist ? 'Wishlist masih kosong' : 'Belum ada tanaman'}
+              <Text className="mt-3 font-display text-lg text-ink dark:text-ink-dark">
+                {selectedTab === 'wishlist' ? 'Wishlist masih kosong' : 'Belum ada tanaman'}
               </Text>
-              <Text className="mt-1 text-center font-body text-[13px] text-muted dark:text-muted-dark">
-                {showWishlist
-                  ? 'Simpan tanaman favorit dengan ikon hati.'
-                  : 'Coba kata kunci lain atau periksa koneksi katalog.'}
+              <Text className="mt-1 text-center font-body text-xs text-muted dark:text-muted-dark">
+                {selectedTab === 'wishlist'
+                  ? 'Tap ikon hati pada tanaman untuk menyimpannya di wishlist.'
+                  : 'Coba kata kunci lain atau pilih kategori lainnya.'}
               </Text>
             </View>
           )
@@ -430,159 +490,46 @@ export default function App() {
         showsVerticalScrollIndicator={false}
       />
 
-        {isTablet ? (
-          <View
-            style={{ width: isWideTablet ? 360 : 300 }}
-            className="min-h-0 border-l border-line bg-paper dark:border-line-dark dark:bg-paper-dark"
-          >
-            <View className="flex-row items-center justify-between border-b border-line px-4 py-3.5 dark:border-line-dark">
-              <View>
-                <Text className="font-display text-lg text-ink dark:text-ink-dark">Ringkasan Pesanan</Text>
-                <Text className="font-mono text-xs text-muted dark:text-muted-dark">
-                  {totalCount} TANAMAN DIPILIH
-                </Text>
-              </View>
-              {cartItems.length > 0 ? (
-                <Pressable onPress={clearCart} className="rounded bg-canvas px-3 py-1.5 dark:bg-canvas-dark">
-                  <Text className="font-mono text-xs text-rust">Kosongkan</Text>
-                </Pressable>
-              ) : null}
-            </View>
-
-            <ScrollView
-              className="min-h-0 flex-1"
-              contentContainerClassName="gap-3 p-4"
-              showsVerticalScrollIndicator={false}
-            >
-              {cartItems.length === 0 ? (
-                <View className="items-center gap-2 py-12">
-                  <Icon3D name="receipt" size={42} />
-                  <Text className="font-display text-base text-ink dark:text-ink-dark">Belum ada item</Text>
-                  <Text className="text-center font-body text-sm text-muted dark:text-muted-dark">
-                    Tap "+ Pesanan" pada katalog di sebelah kiri untuk menambahkan satu atau lebih tanaman.
-                  </Text>
-                </View>
-              ) : (
-                cartItems.map((c) => (
-                  <View
-                    key={c.tanaman_id}
-                    className="flex-row items-center gap-3 rounded border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark"
-                  >
-                    <ProductThumb
-                      fotoTanaman={c.foto_tanaman}
-                      tanamanId={c.tanaman_id}
-                      namaTanaman={c.nama_tanaman}
-                      width={44}
-                    />
-                    <View className="flex-1 gap-0.5">
-                      <Text className="font-medium text-sm text-ink dark:text-ink-dark" numberOfLines={2}>
-                        {c.nama_tanaman}
-                      </Text>
-                      <Text className="font-mono text-sm text-rust">
-                        {rupiah(c.harga * c.jumlah)}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center gap-1.5">
-                      <Pressable
-                        onPress={() => updateCartQty(c.tanaman_id, -1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-paper dark:border-border-dark dark:bg-paper-dark"
-                      >
-                        <Text className="font-bold text-base text-ink dark:text-ink-dark">-</Text>
-                      </Pressable>
-                      <Text className="w-6 text-center font-mono text-sm text-ink dark:text-ink-dark">
-                        {c.jumlah}
-                      </Text>
-                      <Pressable
-                        onPress={() => updateCartQty(c.tanaman_id, 1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-paper dark:border-border-dark dark:bg-paper-dark"
-                      >
-                        <Text className="font-bold text-base text-ink dark:text-ink-dark">+</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            <View className="gap-3 border-t border-line bg-paper p-4 dark:border-line-dark dark:bg-paper-dark">
-              <View className="flex-row items-center justify-between">
-                <Text className="font-body text-sm text-muted dark:text-muted-dark">Subtotal</Text>
-                <Text className="font-bold text-xl text-rust">{rupiah(subtotal)}</Text>
-              </View>
-              <Button
-                title="Lanjut Catat Pesanan"
-                icon="arrowRight"
-                disabled={cartItems.length === 0}
-                onPress={() => router.push('/checkout')}
-              />
-            </View>
-          </View>
-        ) : null}
-      </View>
-
-      {!isTablet && totalCount > 0 ? (
-        <View className="flex-row items-center justify-between border-t border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
-          <View>
-            <Text className="font-mono text-xs text-muted dark:text-muted-dark">{totalCount} TANAMAN DIPILIH</Text>
-            <Text className="font-bold text-lg text-rust">{rupiah(subtotal)}</Text>
-          </View>
-          <View className="flex-row items-center gap-2">
-            <Pressable
-              onPress={clearCart}
-              className="rounded border border-border bg-canvas px-3 py-2.5 dark:border-border-dark dark:bg-canvas-dark"
-            >
-              <Text className="font-mono text-xs text-rust">Reset</Text>
-            </Pressable>
-            <View className="w-40">
-              <Button
-                title="Catat Pesanan"
-                icon="arrowRight"
-                onPress={() => router.push('/checkout')}
-              />
-            </View>
-          </View>
-        </View>
-      ) : null}
-
+      {/* Bottom Navigation Bar (5 Item) */}
       <View className="border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
-        <View className="w-full max-w-xl flex-row justify-around self-center">
-        {[
-          { label: 'Katalog', icon: 'plant' as const, active: !showWishlist },
-          { label: 'Pesanan', icon: 'receipt' as const, active: false },
-          { label: 'Jurnal', icon: 'book' as const, active: false },
-          { label: 'Toko', icon: 'store' as const, active: false },
-          { label: 'Profil', icon: 'person' as const, active: false },
-        ].map((item) => (
-          <Pressable
-            key={item.label}
-            accessibilityRole="button"
-            accessibilityLabel={item.label}
-            accessibilityState={{ selected: item.active }}
-            className="min-w-[60px] items-center justify-center gap-1 px-2 py-1"
-            onPress={() => {
-              if (item.label === 'Katalog') {
-                setShowWishlist(false);
-              } else if (item.label === 'Pesanan') {
-                router.push('/pesanan');
-              } else if (item.label === 'Jurnal') {
-                router.push('/jurnal');
-              } else if (item.label === 'Toko') {
-                router.push(hasStore ? '/toko' : '/toko/buka');
-              } else if (item.label === 'Profil') {
-                router.push('/profile');
-              }
-            }}
-          >
-            <Icon3D name={item.icon} size={26} />
-            <Text
-              className={`font-mono text-xs ${
-                item.active ? 'text-ink dark:text-ink-dark' : 'text-muted dark:text-muted-dark'
-              }`}
+        <View className="mx-auto w-full max-w-xl flex-row justify-around">
+          {[
+            { label: 'Katalog', icon: 'plant' as const, active: true },
+            { label: 'Pesanan', icon: 'receipt' as const, active: false },
+            { label: 'Toko', icon: 'store' as const, active: false },
+            { label: 'Notifikasi', icon: 'bell' as const, active: false },
+            { label: 'Profil', icon: 'person' as const, active: false },
+          ].map((item) => (
+            <Pressable
+              key={item.label}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              accessibilityState={{ selected: item.active }}
+              className="min-w-[58px] items-center justify-center gap-1 px-2 py-1"
+              onPress={() => {
+                if (item.label === 'Pesanan') {
+                  router.push('/pesanan');
+                } else if (item.label === 'Toko') {
+                  void handleOpenMyStore();
+                } else if (item.label === 'Notifikasi') {
+                  router.push('/notifikasi');
+                } else if (item.label === 'Profil') {
+                  router.push('/profile');
+                }
+              }}
             >
-              {item.label}
-            </Text>
-          </Pressable>
-        ))}
+              <Icon3D name={item.icon} size={24} />
+              <Text
+                className={`font-mono text-[10px] ${
+                  item.active
+                    ? 'font-bold text-ink dark:text-ink-dark'
+                    : 'text-muted dark:text-muted-dark'
+                }`}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
       </View>
     </SafeAreaView>

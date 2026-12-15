@@ -57,6 +57,22 @@ export async function updateStoreProfile(
   }
 }
 
+export async function getPublicStoreProfile(pemilikId: string): Promise<StoreProfile> {
+  if (!getApiUrl()) {
+    return { ...localStoreProfile, pemilik_id: pemilikId };
+  }
+  try {
+    return await apiRequest<StoreProfile>(`/toko/${encodeURIComponent(pemilikId)}`, {
+      method: 'GET',
+    });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return { ...localStoreProfile, pemilik_id: pemilikId };
+    }
+    throw err;
+  }
+}
+
 export async function openStore(
   payload: UpdateStorePayload,
   token?: string,

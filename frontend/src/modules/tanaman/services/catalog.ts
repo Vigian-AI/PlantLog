@@ -30,12 +30,14 @@ export async function fetchCatalog(
   _apiUrl: string,
   search: string,
   signal: AbortSignal,
+  penjualId?: string,
 ): Promise<Plant[]> {
   const data = await api.get<Plant[]>('/tanaman', {
     signal,
     skipAuth: true,
     query: {
       search,
+      penjual_id: penjualId,
       page: 1,
       limit: 50,
     },

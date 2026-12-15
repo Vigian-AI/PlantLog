@@ -8,6 +8,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { useCart } from '../../pesanan/services/cartStore';
 import { getPlantPhotos, updatePlantPhotos, useLocalCatalog } from '../services/catalog';
 import type { Difficulty } from '../types';
@@ -22,6 +23,7 @@ export function PlantDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const plantId = id ?? '';
+  const { user } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const catalog = useLocalCatalog();
   const { items: cartItems, addToCart } = useCart();
@@ -30,6 +32,7 @@ export function PlantDetailScreen() {
     () => catalog.find((p) => p.id === plantId) ?? null,
     [catalog, plantId],
   );
+  const isOwnPlant = Boolean(user?.id && plant?.penjual_id && plant.penjual_id === user.id);
   const photos = useMemo(() => (plant ? getPlantPhotos(plant) : []), [plant]);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -248,22 +251,34 @@ export function PlantDetailScreen() {
         </View>
       </Card>
 
-      <Card className="gap-2.5">
-        <Button
-          title={
-            plant.stok_pot <= 0
-              ? 'Stok Habis'
-              : qtyInCart > 0
-                ? `+ Pesanan (${qtyInCart} di ringkasan)`
-                : '+ Tambah ke Pesanan'
+      <Card className="flex-row items-center justify-between gap-3">
+        <View className="flex-row items-center gap-3">
+          <View className="h-11 w-11 items-center justify-center rounded-2xl bg-canvas">
+            <Icon3D name="store" size={24} />
+          </View>
+          <View>
+            <Text className="font-bold text-sm text-ink">
+              {plant.nama_toko || 'PlantLog Nursery'}
+            </Text>
+            <Text className="font-mono text-[10px] text-muted">
+              {isOwnPlant ? 'TOKO ANDA SENDIRI' : 'ETALASE PENJUAL'}
+            </Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/toko/etalase/[pemilikId]',
+              params: { pemilikId: plant.penjual_id || 'plantlog-official' },
+            })
           }
-          icon="receipt"
-          disabled={plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
-          onPress={() => {
-            addToCart(plant);
-            setMessage(`${plant.nama_tanaman} ditambahkan ke pesanan.`);
-          }}
-        />
+          className="rounded-xl border border-ink px-3 py-2 active:opacity-80"
+        >
+          <Text className="font-bold text-xs text-ink">Kunjungi Toko</Text>
+        </Pressable>
+      </Card>
+
+      <Card className="gap-2.5">
         <Button
           title="Lihat Jurnal Produk"
           icon="book"
@@ -296,9 +311,16 @@ export function PlantDetailScreen() {
           <Icon3D name="back" size={32} />
         </Pressable>
         <Text className="flex-1 text-center font-display text-lg text-ink" numberOfLines={1}>
-          Detail Produk
+          Detail Tanaman
         </Text>
-        <View className="h-9 w-9" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Keranjang"
+          onPress={() => router.push('/checkout')}
+          className="h-9 w-9 items-center justify-center"
+        >
+          <Icon3D name="cart" size={22} />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -337,6 +359,59 @@ export function PlantDetailScreen() {
           infoCard
         )}
       </ScrollView>
+
+      {plant ? (
+        <View className="border-t border-line bg-paper px-4 py-3">
+          <View className="mx-auto w-full max-w-5xl flex-row items-center gap-2.5">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kunjungi Toko"
+              onPress={() =>
+                router.push({
+                  pathname: '/toko/etalase/[pemilikId]',
+                  params: { pemilikId: plant.penjual_id || 'plantlog-official' },
+                })
+              }
+              className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-canvas"
+            >
+              <Icon3D name="chat" size={22} />
+            </Pressable>
+            <View className="flex-1">
+              <Button
+                title={
+                  isOwnPlant
+                    ? 'Produk Toko Anda'
+                    : plant.stok_pot <= 0
+                      ? 'Stok Habis'
+                      : qtyInCart > 0
+                        ? `Keranjang (${qtyInCart})`
+                        : '+ Keranjang'
+                }
+                variant="secondary"
+                disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
+                onPress={() => {
+                  const res = addToCart(plant, user?.id);
+                  if (res.added) {
+                    setMessage(`${plant.nama_tanaman} ditambahkan ke keranjang.`);
+                  }
+                }}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                title="Beli Sekarang"
+                disabled={isOwnPlant || plant.stok_pot <= 0}
+                onPress={() => {
+                  if (qtyInCart === 0) {
+                    addToCart(plant, user?.id);
+                  }
+                  router.push('/checkout');
+                }}
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }

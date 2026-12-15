@@ -16,6 +16,7 @@ import {
   setUnauthorizedHandler,
 } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
+import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import {
   fetchMe,
   signInWithEmail,
@@ -23,7 +24,15 @@ import {
   signUpWithEmail,
   updateMe,
 } from '../services/auth';
-import type { AuthContextValue, Profile, UpdateProfilePayload, UserRole } from '../types';
+import type {
+  AppMode,
+  AuthContextValue,
+  Profile,
+  UpdateProfilePayload,
+  UserRole,
+} from '../types';
+
+const APP_MODE_STORAGE_KEY = 'plantlog_app_mode';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -34,7 +43,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [appMode, setAppModeState] = useState<AppMode>('personal');
+  const [isAppModeReady, setIsAppModeReady] = useState(false);
   const sessionRef = useRef<Session | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    asyncStorageAdapter
+      .getItem(APP_MODE_STORAGE_KEY)
+      .then((saved) => {
+        if (active && (saved === 'toko' || saved === 'personal')) {
+          setAppModeState(saved);
+        }
+      })
+      .finally(() => {
+        if (active) setIsAppModeReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setAppMode = useCallback(async (mode: AppMode) => {
+    setAppModeState(mode);
+    await asyncStorageAdapter.setItem(APP_MODE_STORAGE_KEY, mode);
+  }, []);
 
   useEffect(() => {
     sessionRef.current = session;
@@ -238,6 +271,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const value = useMemo<AuthContextValue>(() => {
     const role = profile?.peran ?? null;
     const hasStore = role === 'penjual';
+    const effectiveMode: AppMode = hasStore ? appMode : 'personal';
     return {
       session,
       user: session?.user ?? null,
@@ -246,6 +280,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isAuthenticated: Boolean(session) || isPreviewMode,
       isSeller: hasStore,
       hasStore,
+      appMode: effectiveMode,
+      isAppModeReady,
       isPreviewMode,
       isLoading,
       isProfileLoading,
@@ -254,13 +290,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signUp,
       signOut,
       enterPreviewMode,
+      setAppMode,
       activateStore,
       updateProfile,
       refreshProfile,
     };
   }, [
     activateStore,
+    appMode,
     enterPreviewMode,
+    isAppModeReady,
     isLoading,
     isPreviewMode,
     isProfileLoading,
@@ -268,6 +307,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     profileError,
     refreshProfile,
     session,
+    setAppMode,
     signIn,
     signOut,
     signUp,

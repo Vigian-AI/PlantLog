@@ -73,6 +73,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if search != "" {
 		query.Set("nama_tanaman", "ilike.*"+search+"*")
 	}
+	penjualID := strings.TrimSpace(r.URL.Query().Get("penjual_id"))
+	if penjualID != "" {
+		query.Set("penjual_id", "eq."+penjualID)
+	}
 
 	body, headers, err := h.supabase.Get(r.Context(), "tanaman", query, "")
 	if err != nil {
