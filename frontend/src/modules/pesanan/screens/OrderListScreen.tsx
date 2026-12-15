@@ -7,6 +7,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { TokoBottomNav } from '../../toko/components/TokoBottomNav';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { ProductThumb } from '../components/ProductThumb';
 import { listOrders } from '../services/orderService';
@@ -27,12 +28,18 @@ const statusTabs: {
   { key: 'dibatalkan', label: 'Dibatalkan', icon: 'close' },
 ];
 
-export function OrderListScreen() {
+export function OrderListScreen({
+  initialScope = 'pembeli',
+  showTokoNav = false,
+}: {
+  initialScope?: 'pembeli' | 'toko';
+  showTokoNav?: boolean;
+} = {}) {
   const router = useRouter();
   const { hasStore, session } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 3 : isTablet ? 2 : 1;
-  const [scope, setScope] = useState<'pembeli' | 'toko'>('pembeli');
+  const [scope, setScope] = useState<'pembeli' | 'toko'>(initialScope);
   const [activeTab, setActiveTab] = useState<StatusTab>('semua');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,7 +116,7 @@ export function OrderListScreen() {
         </Pressable>
       </View>
 
-      {hasStore ? (
+      {hasStore && !showTokoNav ? (
         <View className="border-b border-line bg-paper px-4 py-2">
           <View className="mx-auto w-full max-w-md flex-row gap-2 rounded-lg bg-canvas p-1">
             {([
@@ -261,6 +268,7 @@ export function OrderListScreen() {
           </Pressable>
         )}
       />
+      {showTokoNav ? <TokoBottomNav active="pesanan" /> : null}
     </SafeAreaView>
   );
 }

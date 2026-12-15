@@ -7,6 +7,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { TokoBottomNav } from '../components/TokoBottomNav';
 import { ProductThumb } from '../../pesanan/components/ProductThumb';
 import { deletePlant, updatePlant, useLocalCatalog } from '../../tanaman/services/catalog';
 import type { Difficulty, Plant } from '../../tanaman/types';
@@ -331,6 +332,7 @@ export function ManajemenProdukScreen() {
           </>
         )}
       </ScrollView>
+      <TokoBottomNav active="produk" />
     </SafeAreaView>
   );
 }

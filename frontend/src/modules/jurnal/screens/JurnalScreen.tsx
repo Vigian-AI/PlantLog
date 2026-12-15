@@ -6,6 +6,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Card, Icon3D } from '../../../shared/ui';
+import { TokoBottomNav } from '../../toko/components/TokoBottomNav';
 import type { Plant } from '../../tanaman/types';
 import { listJournalEntries, listMonitorablePlants } from '../services/journalService';
 import type { JournalActivity, JournalEntry } from '../types';
@@ -221,6 +222,7 @@ export function JurnalScreen() {
           );
         }}
       />
+      <TokoBottomNav active="jurnal" />
     </SafeAreaView>
   );
 }

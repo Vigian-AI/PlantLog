@@ -7,6 +7,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { TokoBottomNav } from '../components/TokoBottomNav';
 import { fetchPaymentStatus } from '../../pembayaran/services/paymentService';
 import type { Payment } from '../../pembayaran/types';
 import { listOrders } from '../../pesanan/services/orderService';
@@ -313,6 +314,7 @@ export function DompetPenjualanScreen() {
           </>
         )}
       </ScrollView>
+      <TokoBottomNav active="dompet" />
     </SafeAreaView>
   );
 }

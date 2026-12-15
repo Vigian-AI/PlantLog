@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { TokoBottomNav } from '../components/TokoBottomNav';
 import { getStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
@@ -70,7 +71,7 @@ export function TokoScreen() {
       title: 'Pesanan Masuk',
       desc: 'Konfirmasi bayar, proses & input resi',
       icon: 'receipt',
-      route: '/pesanan',
+      route: '/toko/pesanan',
     },
     {
       title: 'Produk Saya',
@@ -271,6 +272,7 @@ export function TokoScreen() {
           </>
         )}
       </ScrollView>
+      <TokoBottomNav active="beranda" />
     </SafeAreaView>
   );
 }
