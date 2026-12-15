@@ -20,6 +20,7 @@ func NewHandler(service *Service, auth pesanan.ActorResolver) *Handler {
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/toko", h.get)
+	mux.HandleFunc("GET /api/v1/toko/daftar", h.listPublic)
 	mux.HandleFunc("GET /api/v1/toko/saya", h.getMine)
 	mux.HandleFunc("GET /api/v1/toko/{pemilikId}", h.getByOwner)
 	mux.HandleFunc("POST /api/v1/toko/buka", h.openStore)
@@ -33,6 +34,15 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, profile, nil)
+}
+
+func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
+	stores, err := h.service.SearchStores(r.Context(), r.URL.Query().Get("search"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat daftar toko")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, stores, nil)
 }
 
 func (h *Handler) getMine(w http.ResponseWriter, r *http.Request) {

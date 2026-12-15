@@ -26,6 +26,13 @@ func (s *stubRepo) GetByOwner(_ context.Context, ownerID string) (Profile, error
 	return *s.profile, nil
 }
 
+func (s *stubRepo) ListPublic(_ context.Context, _ string) ([]Profile, error) {
+	if s.profile == nil {
+		return []Profile{}, nil
+	}
+	return []Profile{*s.profile}, nil
+}
+
 func (s *stubRepo) PromoteUserToSeller(_ context.Context, _ string) error {
 	return nil
 }

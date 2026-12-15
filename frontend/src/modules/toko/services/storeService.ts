@@ -73,6 +73,22 @@ export async function getPublicStoreProfile(pemilikId: string): Promise<StorePro
   }
 }
 
+export async function searchStores(search: string): Promise<StoreProfile[]> {
+  const q = search.trim();
+  if (!getApiUrl()) {
+    return [];
+  }
+  try {
+    const query = q ? `?search=${encodeURIComponent(q)}` : '';
+    return await apiRequest<StoreProfile[]>(`/toko/daftar${query}`, { method: 'GET' });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return [];
+    }
+    throw err;
+  }
+}
+
 export async function openStore(
   payload: UpdateStorePayload,
   token?: string,

@@ -16,6 +16,7 @@ var ErrNotFound = errors.New("profil toko belum diatur")
 type Repository interface {
 	GetPrimary(ctx context.Context) (Profile, error)
 	GetByOwner(ctx context.Context, ownerID string) (Profile, error)
+	ListPublic(ctx context.Context, search string) ([]Profile, error)
 	Upsert(ctx context.Context, profile Profile) (Profile, error)
 	PromoteUserToSeller(ctx context.Context, userID string) error
 }
@@ -68,6 +69,26 @@ func (r *SupabaseRepository) GetByOwner(ctx context.Context, ownerID string) (Pr
 		return Profile{}, ErrNotFound
 	}
 	return rows[0], nil
+}
+
+func (r *SupabaseRepository) ListPublic(ctx context.Context, search string) ([]Profile, error) {
+	query := url.Values{
+		"select": {profileSelect},
+		"order":  {"updated_at.desc"},
+		"limit":  {"30"},
+	}
+	if search != "" {
+		query.Set("or", "(nama_toko.ilike.*"+search+"*,alamat_toko.ilike.*"+search+"*)")
+	}
+	body, _, err := r.client.Get(ctx, "toko_profil", query, "")
+	if err != nil {
+		return nil, err
+	}
+	var rows []Profile
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *SupabaseRepository) PromoteUserToSeller(ctx context.Context, userID string) error {

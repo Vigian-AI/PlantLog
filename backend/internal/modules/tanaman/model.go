@@ -17,6 +17,8 @@ type Plant struct {
 	KebutuhanCahaya    string  `json:"kebutuhan_cahaya,omitempty"`
 	FrekuensiSiramHari int     `json:"frekuensi_siram_hari,omitempty"`
 	Aktif              *bool   `json:"aktif,omitempty"`
+	Unggulan           bool    `json:"unggulan,omitempty"`
+	UrutanUnggulan     int     `json:"urutan_unggulan,omitempty"`
 }
 
 type Profile struct {

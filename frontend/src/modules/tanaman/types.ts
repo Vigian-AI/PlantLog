@@ -12,6 +12,8 @@ export type Plant = {
   deskripsi?: string;
   tingkat_kesulitan?: Difficulty;
   kode_spesimen?: string;
+  unggulan?: boolean;
+  urutan_unggulan?: number;
 };
 
 export type CreatePlantPayload = {

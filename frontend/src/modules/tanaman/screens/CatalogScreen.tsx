@@ -15,6 +15,8 @@ import { previewPlants } from '../data/previewPlants';
 import { fetchCatalog, getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import type { Difficulty, Plant } from '../types';
 import { useAuth } from '../../auth';
+import { searchStores } from '../../toko/services/storeService';
+import type { StoreProfile } from '../../toko/types';
 import { rupiah } from '../../../shared/lib';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
@@ -77,9 +79,13 @@ function PlantCard({
               <Icon3D name="plant" size={48} />
             </View>
           )}
-          <View className="absolute left-2.5 top-2.5 rounded-full bg-rust px-2.5 py-0.5">
+          <View className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-0.5 ${plant.unggulan ? 'bg-ink' : 'bg-rust'}`}>
             <Text className="font-mono text-[10px] uppercase text-paper">
-              {plant.stok_pot > 0 ? `Stok ${plant.stok_pot}` : 'Habis'}
+              {plant.unggulan
+                ? 'Pilihan'
+                : plant.stok_pot > 0
+                  ? `Stok ${plant.stok_pot}`
+                  : 'Habis'}
             </Text>
           </View>
           <Pressable
@@ -173,6 +179,7 @@ export default function App() {
   const [selectedTab, setSelectedTab] = useState<Difficulty | 'semua' | 'wishlist'>('semua');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [remotePlants, setRemotePlants] = useState<Plant[] | null>(null);
+  const [matchedStores, setMatchedStores] = useState<StoreProfile[]>([]);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
 
@@ -191,13 +198,18 @@ export default function App() {
     const timeout = setTimeout(() => {
       setLoading(true);
       setError('');
-      fetchCatalog(apiUrl, search, controller.signal)
-        .then((items) => {
+      Promise.all([
+        fetchCatalog(apiUrl, search, controller.signal),
+        search.trim() ? searchStores(search).catch(() => []) : Promise.resolve([]),
+      ])
+        .then(([items, stores]) => {
           setRemotePlants(items.length === 0 && !search.trim() ? null : items);
+          setMatchedStores(stores);
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setRemotePlants(null);
+            setMatchedStores([]);
             setError('');
           }
         })
@@ -223,14 +235,39 @@ export default function App() {
       }
       return selectedTab === 'semua' || plant.tingkat_kesulitan === selectedTab;
     });
-    if (search.trim()) {
-      const needle = search.trim().toLocaleLowerCase('id-ID');
-      return matching.filter((plant) =>
-        plant.nama_tanaman.toLocaleLowerCase('id-ID').includes(needle),
-      );
-    }
-    return matching;
+    const filtered = search.trim()
+      ? matching.filter((plant) => {
+          const needle = search.trim().toLocaleLowerCase('id-ID');
+          return (
+            plant.nama_tanaman.toLocaleLowerCase('id-ID').includes(needle) ||
+            (plant.nama_toko ?? '').toLocaleLowerCase('id-ID').includes(needle)
+          );
+        })
+      : matching;
+    return [...filtered].sort((a, b) => {
+      const featDiff = (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0);
+      if (featDiff !== 0) return featDiff;
+      return (a.urutan_unggulan ?? 999) - (b.urutan_unggulan ?? 999);
+    });
   }, [favorites, plants, search, selectedTab]);
+
+  const storeSearchResults = useMemo(() => {
+    if (!search.trim()) return [];
+    if (matchedStores.length > 0) return matchedStores;
+    const needle = search.trim().toLocaleLowerCase('id-ID');
+    const seen = new Set<string>();
+    const localStores: { pemilik_id: string; nama_toko: string }[] = [];
+    for (const p of plants) {
+      if (p.nama_toko && p.nama_toko.toLocaleLowerCase('id-ID').includes(needle)) {
+        const ownerId = p.penjual_id || 'plantlog-official';
+        if (!seen.has(ownerId)) {
+          seen.add(ownerId);
+          localStores.push({ pemilik_id: ownerId, nama_toko: p.nama_toko });
+        }
+      }
+    }
+    return localStores;
+  }, [matchedStores, plants, search]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((current) =>
@@ -310,9 +347,9 @@ export default function App() {
             <View className="mb-4 h-12 flex-row items-center gap-2.5 rounded-full border border-border bg-paper px-4 dark:border-border-dark dark:bg-paper-dark">
               <Icon3D name="search" size={20} />
               <TextInput
-                accessibilityLabel="Cari tanaman"
+                accessibilityLabel="Cari tanaman atau toko"
                 className="flex-1 font-body text-sm text-ink dark:text-ink-dark"
-                placeholder="Cari tanaman atau spesimen..."
+                placeholder="Cari tanaman atau nama toko..."
                 placeholderTextColor={colors.muted}
                 value={search}
                 onChangeText={setSearch}
@@ -490,6 +527,38 @@ export default function App() {
                 })}
               </View>
             )}
+
+            {storeSearchResults.length > 0 ? (
+              <View className="mb-4 gap-2">
+                <Text className="font-mono text-[10px] uppercase tracking-wider text-muted dark:text-muted-dark">
+                  TOKO DITEMUKAN ({storeSearchResults.length})
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                  {storeSearchResults.map((st, idx) => (
+                    <Pressable
+                      key={st.pemilik_id || `store-${idx}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/toko/etalase/[pemilikId]',
+                          params: { pemilikId: st.pemilik_id || 'plantlog-official' },
+                        })
+                      }
+                      className="flex-row items-center gap-2 rounded-2xl border border-line bg-paper px-3.5 py-2.5 active:opacity-80 dark:border-line-dark dark:bg-paper-dark"
+                    >
+                      <Icon3D name="store" size={20} />
+                      <View>
+                        <Text className="font-bold text-xs text-ink dark:text-ink-dark">
+                          {st.nama_toko}
+                        </Text>
+                        <Text className="font-mono text-[10px] text-leaf dark:text-leaf-dark">
+                          Kunjungi Toko →
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
             {/* Section Header */}
             <View className="mb-2 flex-row items-end justify-between">

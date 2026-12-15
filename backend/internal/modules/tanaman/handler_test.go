@@ -69,7 +69,7 @@ func TestListAppliesFiltersAndReturnsPaginationMetadata(t *testing.T) {
 		if r.Header.Get("Prefer") != "count=exact" {
 			t.Errorf("exact count was not requested")
 		}
-		if r.URL.Query().Get("nama_tanaman") != "ilike.*monstera*" ||
+		if r.URL.Query().Get("or") != "(nama_tanaman.ilike.*monstera*,nama_toko.ilike.*monstera*)" ||
 			r.URL.Query().Get("offset") != "2" ||
 			r.URL.Query().Get("limit") != "2" ||
 			r.URL.Query().Get("order") != "harga.desc" {
@@ -140,7 +140,7 @@ func TestCreateRequiresSellerRole(t *testing.T) {
 }
 
 func TestPlantOrderRejectsUnknownSort(t *testing.T) {
-	if got := plantOrder("not-a-sort"); got != "nama_tanaman.asc" {
+	if got := plantOrder("not-a-sort"); got != "unggulan.desc,urutan_unggulan.asc,created_at.desc" {
 		t.Fatalf("unexpected default sort %q", got)
 	}
 	if got := plantOrder("harga_asc"); got != "harga.asc" {

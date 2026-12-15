@@ -13,7 +13,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
 
 type Handler struct {
 	supabase *supabase.Client
@@ -71,7 +71,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if search != "" {
-		query.Set("nama_tanaman", "ilike.*"+search+"*")
+		query.Set("or", "(nama_tanaman.ilike.*"+search+"*,nama_toko.ilike.*"+search+"*)")
 	}
 	penjualID := strings.TrimSpace(r.URL.Query().Get("penjual_id"))
 	if penjualID != "" {
@@ -261,10 +261,12 @@ func plantOrder(sort string) string {
 		return "harga.asc"
 	case "harga_desc":
 		return "harga.desc"
+	case "nama_asc":
+		return "nama_tanaman.asc"
 	case "nama_desc":
 		return "nama_tanaman.desc"
 	default:
-		return "nama_tanaman.asc"
+		return "unggulan.desc,urutan_unggulan.asc,created_at.desc"
 	}
 }
 
