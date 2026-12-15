@@ -64,6 +64,7 @@ export type AuthContextValue = {
   isProfileLoading: boolean;
   profileError: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signUp: (params: { nama: string; email: string; password: string }) => Promise<{
     needsEmailConfirmation: boolean;
   }>;

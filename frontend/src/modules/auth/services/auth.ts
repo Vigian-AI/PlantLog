@@ -1,3 +1,4 @@
+import { Linking, Platform } from 'react-native';
 import { api } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import type { Profile, UpdateProfilePayload } from '../types';
@@ -20,6 +21,27 @@ export async function signInWithEmail(email: string, password: string) {
     throw new Error(translateAuthError(error.message));
   }
   return data.session;
+}
+
+export async function signInWithGoogleOAuth() {
+  assertSupabaseConfigured();
+  const redirectTo =
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? window.location.origin
+      : 'plantlog://';
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      skipBrowserRedirect: Platform.OS !== 'web',
+    },
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+  if (Platform.OS !== 'web' && data?.url) {
+    await Linking.openURL(data.url);
+  }
 }
 
 export async function signUpWithEmail(params: {

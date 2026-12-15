@@ -174,7 +174,10 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
           variant="secondary"
           size="sm"
           icon="person-outline"
-          onPress={() => enterPreviewMode('pembeli')}
+          onPress={() => {
+            enterPreviewMode('pembeli');
+            router.replace('/');
+          }}
           className="flex-1"
         />
         <Button
@@ -182,7 +185,10 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
           variant="secondary"
           size="sm"
           icon="storefront-outline"
-          onPress={() => enterPreviewMode('penjual')}
+          onPress={() => {
+            enterPreviewMode('penjual');
+            router.replace('/toko');
+          }}
           className="flex-1"
         />
       </View>

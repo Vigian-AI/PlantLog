@@ -77,7 +77,7 @@ export async function openStore(
   payload: UpdateStorePayload,
   token?: string,
 ): Promise<StoreProfile> {
-  if (!getApiUrl()) {
+  if (!getApiUrl() || !token) {
     localStoreProfile = {
       ...localStoreProfile,
       ...payload,

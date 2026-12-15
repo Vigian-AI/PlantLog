@@ -20,6 +20,7 @@ import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import {
   fetchMe,
   signInWithEmail,
+  signInWithGoogleOAuth,
   signOutSession,
   signUpWithEmail,
   updateMe,
@@ -177,6 +178,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [loadProfile],
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    await signInWithGoogleOAuth();
+  }, []);
+
   const signUp = useCallback(
     async (params: { nama: string; email: string; password: string }) => {
       const result = await signUpWithEmail(params);
@@ -205,21 +210,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [isPreviewMode]);
 
-  const enterPreviewMode = useCallback((role: UserRole) => {
-    if (isSupabaseConfigured) {
-      return;
-    }
-    setIsPreviewMode(true);
-    setProfileError(null);
-    setProfile({
-      id: 'preview-user',
-      email: role === 'penjual' ? 'kebun@plantlog.id' : 'indah@plantlog.id',
-      nama: role === 'penjual' ? 'Indah (Admin Kebun)' : 'Indah Permata',
-      no_hp: '081234567890',
-      peran: role,
-      created_at: new Date().toISOString(),
-    });
-  }, []);
+  const enterPreviewMode = useCallback(
+    (role: UserRole) => {
+      if (isSupabaseConfigured) {
+        return;
+      }
+      setIsPreviewMode(true);
+      setProfileError(null);
+      setProfile({
+        id: 'preview-user',
+        email: role === 'penjual' ? 'kebun@plantlog.id' : 'indah@plantlog.id',
+        nama: role === 'penjual' ? 'Indah (Admin Kebun)' : 'Indah Permata',
+        no_hp: '081234567890',
+        peran: role,
+        created_at: new Date().toISOString(),
+      });
+      void setAppMode(role === 'penjual' ? 'toko' : 'personal');
+    },
+    [setAppMode],
+  );
 
   const updateProfile = useCallback(
     async (payload: UpdateProfilePayload) => {
@@ -287,6 +296,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isProfileLoading,
       profileError,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       enterPreviewMode,
@@ -309,6 +319,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     session,
     setAppMode,
     signIn,
+    signInWithGoogle,
     signOut,
     signUp,
     updateProfile,
