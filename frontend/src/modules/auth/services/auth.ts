@@ -1,0 +1,80 @@
+import { api } from '../../../core/api';
+import { isSupabaseConfigured, supabase } from '../../../core/supabase';
+import type { Profile, UpdateProfilePayload } from '../types';
+
+function assertSupabaseConfigured() {
+  if (!isSupabaseConfigured) {
+    throw new Error(
+      'Konfigurasi Supabase belum diisi. Atur EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di .env.',
+    );
+  }
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  assertSupabaseConfigured();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+  return data.session;
+}
+
+export async function signUpWithEmail(params: {
+  nama: string;
+  email: string;
+  password: string;
+}) {
+  assertSupabaseConfigured();
+  const { data, error } = await supabase.auth.signUp({
+    email: params.email.trim().toLowerCase(),
+    password: params.password,
+    options: {
+      data: {
+        nama: params.nama.trim(),
+      },
+    },
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+  return {
+    session: data.session,
+    needsEmailConfirmation: !data.session,
+  };
+}
+
+export async function signOutSession() {
+  if (!isSupabaseConfigured) return;
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function fetchMe(): Promise<Profile> {
+  return api.get<Profile>('/me');
+}
+
+export async function updateMe(payload: UpdateProfilePayload): Promise<Profile> {
+  return api.put<Profile>('/me', payload);
+}
+
+function translateAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return 'Email atau kata sandi tidak sesuai.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Email belum dikonfirmasi. Silakan cek kotak masuk email Anda.';
+  }
+  if (lower.includes('user already registered')) {
+    return 'Email sudah terdaftar. Silakan masuk dengan akun Anda.';
+  }
+  if (lower.includes('password should be at least')) {
+    return 'Kata sandi minimal 6 karakter.';
+  }
+  return message;
+}

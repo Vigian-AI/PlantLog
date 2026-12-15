@@ -47,7 +47,7 @@ func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, httpx.Response{Data: res})
+	httpx.WriteJSON(w, http.StatusCreated, res, nil)
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +61,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: orders})
+	httpx.WriteJSON(w, http.StatusOK, orders, nil)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +74,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
+	httpx.WriteJSON(w, http.StatusOK, order, nil)
 }
 
 func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +86,7 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: map[string]string{"status": StatusDibatalkan}})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": StatusDibatalkan}, nil)
 }
 
 func (h *Handler) confirmPayment(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +99,7 @@ func (h *Handler) confirmPayment(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
+	httpx.WriteJSON(w, http.StatusOK, order, nil)
 }
 
 func (h *Handler) process(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +112,7 @@ func (h *Handler) process(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
+	httpx.WriteJSON(w, http.StatusOK, order, nil)
 }
 
 func (h *Handler) inputResi(w http.ResponseWriter, r *http.Request) {
@@ -129,7 +129,7 @@ func (h *Handler) inputResi(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
+	httpx.WriteJSON(w, http.StatusOK, order, nil)
 }
 
 func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +142,7 @@ func (h *Handler) complete(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: order})
+	httpx.WriteJSON(w, http.StatusOK, order, nil)
 }
 
 func (h *Handler) claim(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +159,7 @@ func (h *Handler) claim(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, httpx.Response{Data: claim})
+	httpx.WriteJSON(w, http.StatusCreated, claim, nil)
 }
 
 func (h *Handler) requireActor(w http.ResponseWriter, r *http.Request) (UserActor, bool) {

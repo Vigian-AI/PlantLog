@@ -1,12 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import { api, apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
 import { previewPlants } from '../data/previewPlants';
 import type { CreatePlantPayload, Plant } from '../types';
-
-type CatalogResponse = {
-  data: Plant[];
-  error: { message?: string } | string | null;
-};
 
 let localCatalog: Plant[] = [...previewPlants];
 const catalogListeners = new Set<() => void>();
@@ -31,36 +26,25 @@ export function useLocalCatalog(): Plant[] {
     getLocalCatalog,
   );
 }
-
 export async function fetchCatalog(
-  apiUrl: string,
+  _apiUrl: string,
   search: string,
   signal: AbortSignal,
 ): Promise<Plant[]> {
-  const query = new URLSearchParams({ search, page: '1', limit: '50' });
-  const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/tanaman?${query}`, {
+  const data = await api.get<Plant[]>('/tanaman', {
     signal,
-    headers: { Accept: 'application/json' },
+    skipAuth: true,
+    query: {
+      search,
+      page: 1,
+      limit: 50,
+    },
   });
 
-  let payload: CatalogResponse;
-  try {
-    payload = (await response.json()) as CatalogResponse;
-  } catch {
-    throw new Error('Respons katalog dari server bukan JSON yang valid.');
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof payload.error === 'string'
-        ? payload.error
-        : payload.error?.message ?? 'Katalog gagal dimuat.';
-    throw new Error(message);
-  }
-  if (!Array.isArray(payload.data)) {
+  if (!Array.isArray(data)) {
     throw new Error('Format data katalog dari server tidak valid.');
   }
-  return payload.data;
+  return data;
 }
 
 export function getPlantPhotos(plant: Pick<Plant, 'foto_tanaman' | 'galeri_foto'>): string[] {

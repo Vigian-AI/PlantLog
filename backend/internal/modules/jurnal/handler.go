@@ -32,7 +32,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat jurnal kebun")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: entries})
+	httpx.WriteJSON(w, http.StatusOK, entries, nil)
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +49,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, httpx.Response{Data: entry})
+	httpx.WriteJSON(w, http.StatusCreated, entry, nil)
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +66,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: entry})
+	httpx.WriteJSON(w, http.StatusOK, entry, nil)
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: map[string]bool{"deleted": true}})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"deleted": true}, nil)
 }
 
 func (h *Handler) requireActor(w http.ResponseWriter, r *http.Request) (pesanan.UserActor, bool) {

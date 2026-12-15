@@ -29,7 +29,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: profile})
+	httpx.WriteJSON(w, http.StatusOK, profile, nil)
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -56,5 +56,5 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, httpx.Response{Data: profile})
+	httpx.WriteJSON(w, http.StatusOK, profile, nil)
 }
