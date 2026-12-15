@@ -1,3 +1,4 @@
+export { BukaTokoScreen } from './screens/BukaTokoScreen';
 export { DompetPenjualanScreen } from './screens/DompetPenjualanScreen';
 export { IdentitasTokoScreen } from './screens/IdentitasTokoScreen';
 export { KanalPembayaranScreen } from './screens/KanalPembayaranScreen';

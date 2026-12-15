@@ -46,9 +46,41 @@ func (s *Service) GetProfile(ctx context.Context) (Profile, error) {
 	return profile, nil
 }
 
+func (s *Service) GetMyProfile(ctx context.Context, actor pesanan.UserActor) (Profile, error) {
+	return s.repo.GetByOwner(ctx, actor.UserID)
+}
+
+func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req UpdateRequest) (Profile, error) {
+	nama := strings.TrimSpace(req.NamaToko)
+	alamat := strings.TrimSpace(req.AlamatToko)
+	noHP := strings.TrimSpace(req.NoHP)
+	if nama == "" || alamat == "" || noHP == "" {
+		return Profile{}, fmt.Errorf("%w: nama toko, alamat, dan nomor HP wajib diisi", ErrValidation)
+	}
+
+	profile, err := s.repo.Upsert(ctx, Profile{
+		PemilikID:         actor.UserID,
+		NamaToko:          nama,
+		AlamatToko:        alamat,
+		NoHP:              noHP,
+		JamBuka:           strings.TrimSpace(req.JamBuka),
+		RekeningBank:      strings.TrimSpace(req.RekeningBank),
+		QRISInfo:          strings.TrimSpace(req.QRISInfo),
+		AktifAmbilSendiri: req.AktifAmbilSendiri,
+		CatatanPickup:     strings.TrimSpace(req.CatatanPickup),
+	})
+	if err != nil {
+		return Profile{}, err
+	}
+	_ = s.repo.PromoteUserToSeller(ctx, actor.UserID)
+	return profile, nil
+}
+
 func (s *Service) UpdateProfile(ctx context.Context, actor pesanan.UserActor, req UpdateRequest) (Profile, error) {
 	if actor.Role != "penjual" {
-		return Profile{}, ErrForbidden
+		if _, err := s.repo.GetByOwner(ctx, actor.UserID); err != nil {
+			return Profile{}, ErrForbidden
+		}
 	}
 	nama := strings.TrimSpace(req.NamaToko)
 	alamat := strings.TrimSpace(req.AlamatToko)

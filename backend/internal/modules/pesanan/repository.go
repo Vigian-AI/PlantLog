@@ -34,9 +34,18 @@ type CheckoutDBParams struct {
 	Items        []CheckoutItemInput
 }
 
+type PlantOwnerInfo struct {
+	ID        string `json:"id"`
+	PenjualID string `json:"penjual_id"`
+	NamaToko  string `json:"nama_toko"`
+}
+
 type Repository interface {
 	CheckoutAtomic(ctx context.Context, params CheckoutDBParams) (Order, error)
+	FindPlantOwners(ctx context.Context, plantIDs []string) (map[string]PlantOwnerInfo, error)
+	SetOrderSeller(ctx context.Context, orderID, sellerID, namaToko string) error
 	ListByBuyer(ctx context.Context, buyerID string) ([]Order, error)
+	ListBySeller(ctx context.Context, sellerID string) ([]Order, error)
 	ListAll(ctx context.Context) ([]Order, error)
 	FindByID(ctx context.Context, id string) (Order, error)
 	FindItemsByOrderID(ctx context.Context, orderID string) ([]OrderItem, error)
@@ -108,12 +117,61 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 	}, nil
 }
 
-const orderSelect = "id,kode,pembeli_id,status,subtotal,biaya_packing,ongkir,total,alamat_kirim,kurir,layanan,estimasi_hari,opsi_packing,no_resi,expires_at,created_at"
+const orderSelect = "id,kode,pembeli_id,penjual_id,nama_toko,status,subtotal,biaya_packing,ongkir,total,alamat_kirim,kurir,layanan,estimasi_hari,opsi_packing,no_resi,expires_at,created_at"
+
+func (r *SupabaseRepository) FindPlantOwners(ctx context.Context, plantIDs []string) (map[string]PlantOwnerInfo, error) {
+	result := make(map[string]PlantOwnerInfo)
+	if len(plantIDs) == 0 {
+		return result, nil
+	}
+	query := url.Values{
+		"select": {"id,penjual_id,nama_toko"},
+		"id":     {"in.(" + strings.Join(plantIDs, ",") + ")"},
+	}
+	body, _, err := r.client.Get(ctx, "tanaman", query, "")
+	if err != nil {
+		return result, nil
+	}
+	var rows []PlantOwnerInfo
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return result, nil
+	}
+	for _, row := range rows {
+		result[row.ID] = row
+	}
+	return result, nil
+}
+
+func (r *SupabaseRepository) SetOrderSeller(ctx context.Context, orderID, sellerID, namaToko string) error {
+	if sellerID == "" {
+		return nil
+	}
+	payload, err := json.Marshal(map[string]any{
+		"penjual_id": sellerID,
+		"nama_toko":  namaToko,
+	})
+	if err != nil {
+		return err
+	}
+	query := url.Values{"id": {"eq." + orderID}}
+	_, err = r.client.Write(ctx, http.MethodPatch, "pesanan", query, payload, "return=minimal")
+	return err
+}
 
 func (r *SupabaseRepository) ListByBuyer(ctx context.Context, buyerID string) ([]Order, error) {
 	query := url.Values{
 		"select":     {orderSelect},
 		"pembeli_id": {"eq." + buyerID},
+		"order":      {"created_at.desc"},
+		"limit":      {"50"},
+	}
+	return r.list(ctx, query)
+}
+
+func (r *SupabaseRepository) ListBySeller(ctx context.Context, sellerID string) ([]Order, error) {
+	query := url.Values{
+		"select":     {orderSelect},
+		"penjual_id": {"eq." + sellerID},
 		"order":      {"created_at.desc"},
 		"limit":      {"50"},
 	}

@@ -15,7 +15,9 @@ var ErrNotFound = errors.New("profil toko belum diatur")
 
 type Repository interface {
 	GetPrimary(ctx context.Context) (Profile, error)
+	GetByOwner(ctx context.Context, ownerID string) (Profile, error)
 	Upsert(ctx context.Context, profile Profile) (Profile, error)
+	PromoteUserToSeller(ctx context.Context, userID string) error
 }
 
 type SupabaseRepository struct {
@@ -46,6 +48,36 @@ func (r *SupabaseRepository) GetPrimary(ctx context.Context) (Profile, error) {
 		return Profile{}, ErrNotFound
 	}
 	return rows[0], nil
+}
+
+func (r *SupabaseRepository) GetByOwner(ctx context.Context, ownerID string) (Profile, error) {
+	query := url.Values{
+		"select":     {profileSelect},
+		"pemilik_id": {"eq." + ownerID},
+		"limit":      {"1"},
+	}
+	body, _, err := r.client.Get(ctx, "toko_profil", query, "")
+	if err != nil {
+		return Profile{}, err
+	}
+	var rows []Profile
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return Profile{}, err
+	}
+	if len(rows) == 0 {
+		return Profile{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (r *SupabaseRepository) PromoteUserToSeller(ctx context.Context, userID string) error {
+	payload, err := json.Marshal(map[string]string{"peran": "penjual"})
+	if err != nil {
+		return err
+	}
+	query := url.Values{"id": {"eq." + userID}}
+	_, err = r.client.Write(ctx, http.MethodPatch, "profiles", query, payload, "return=minimal")
+	return err
 }
 
 func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profile, error) {

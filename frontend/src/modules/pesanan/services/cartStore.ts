@@ -3,12 +3,44 @@ import type { Plant } from '../../tanaman/types';
 
 export type CartItem = {
   tanaman_id: string;
+  penjual_id?: string;
+  nama_toko?: string;
   nama_tanaman: string;
   foto_tanaman?: string;
   harga: number;
   stok_pot: number;
   jumlah: number;
 };
+
+export type StoreCartGroup = {
+  storeKey: string;
+  penjual_id?: string;
+  nama_toko: string;
+  items: CartItem[];
+  subtotal: number;
+};
+
+export function groupCartByStore(items: CartItem[]): StoreCartGroup[] {
+  const map = new Map<string, StoreCartGroup>();
+  for (const item of items) {
+    const storeKey = item.penjual_id?.trim() || 'plantlog-official';
+    const existing = map.get(storeKey);
+    const lineTotal = item.harga * item.jumlah;
+    if (existing) {
+      existing.items.push(item);
+      existing.subtotal += lineTotal;
+    } else {
+      map.set(storeKey, {
+        storeKey,
+        penjual_id: item.penjual_id,
+        nama_toko: item.nama_toko?.trim() || 'PlantLog Nursery',
+        items: [item],
+        subtotal: lineTotal,
+      });
+    }
+  }
+  return Array.from(map.values());
+}
 
 let cartItems: CartItem[] = [];
 const listeners = new Set<() => void>();
@@ -23,23 +55,31 @@ export function getCartItems(): CartItem[] {
   return cartItems;
 }
 
-export function addToCart(plant: Plant) {
+export function addToCart(
+  plant: Plant,
+  currentUserId?: string,
+): { added: boolean; reason?: 'self_order' | 'out_of_stock' } {
+  if (currentUserId && plant.penjual_id && plant.penjual_id === currentUserId) {
+    return { added: false, reason: 'self_order' };
+  }
   const existing = cartItems.find((item) => item.tanaman_id === plant.id);
   if (existing) {
     if (existing.jumlah >= plant.stok_pot) {
-      return;
+      return { added: false, reason: 'out_of_stock' };
     }
     cartItems = cartItems.map((item) =>
       item.tanaman_id === plant.id ? { ...item, jumlah: item.jumlah + 1 } : item,
     );
   } else {
     if (plant.stok_pot <= 0) {
-      return;
+      return { added: false, reason: 'out_of_stock' };
     }
     cartItems = [
       ...cartItems,
       {
         tanaman_id: plant.id,
+        penjual_id: plant.penjual_id,
+        nama_toko: plant.nama_toko,
         nama_tanaman: plant.nama_tanaman,
         foto_tanaman: plant.foto_tanaman,
         harga: plant.harga,
@@ -49,6 +89,7 @@ export function addToCart(plant: Plant) {
     ];
   }
   emit();
+  return { added: true };
 }
 
 export function updateCartQty(tanamanId: string, delta: number) {

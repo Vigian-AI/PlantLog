@@ -19,6 +19,17 @@ func (s *stubRepo) GetPrimary(_ context.Context) (Profile, error) {
 	return *s.profile, nil
 }
 
+func (s *stubRepo) GetByOwner(_ context.Context, ownerID string) (Profile, error) {
+	if s.profile == nil || s.profile.PemilikID != ownerID {
+		return Profile{}, ErrNotFound
+	}
+	return *s.profile, nil
+}
+
+func (s *stubRepo) PromoteUserToSeller(_ context.Context, _ string) error {
+	return nil
+}
+
 func (s *stubRepo) Upsert(_ context.Context, profile Profile) (Profile, error) {
 	profile.ID = "toko-1"
 	s.profile = &profile
@@ -61,5 +72,18 @@ func TestTokoProfileDefaultsAndUpdateGuard(t *testing.T) {
 	}
 	if updated.NamaToko != "Kebun Cempaka" {
 		t.Fatalf("unexpected updated profile: %+v", updated)
+	}
+
+	// Buyer can open their own store via OpenStore
+	opened, err := svc.OpenStore(context.Background(), buyer, UpdateRequest{
+		NamaToko:   "Toko Pembeli",
+		AlamatToko: "Jl. Melati 10",
+		NoHP:       "0811111111",
+	})
+	if err != nil {
+		t.Fatalf("expected OpenStore to succeed for buyer, got %v", err)
+	}
+	if opened.PemilikID != "b-1" || opened.NamaToko != "Toko Pembeli" {
+		t.Fatalf("unexpected opened store: %+v", opened)
 	}
 }

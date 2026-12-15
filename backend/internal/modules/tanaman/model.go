@@ -2,6 +2,8 @@ package tanaman
 
 type Plant struct {
 	ID                 string  `json:"id,omitempty"`
+	PenjualID          string  `json:"penjual_id,omitempty"`
+	NamaToko           string  `json:"nama_toko,omitempty"`
 	NamaTanaman        string  `json:"nama_tanaman"`
 	Harga              float64 `json:"harga"`
 	StokPot            int     `json:"stok_pot"`

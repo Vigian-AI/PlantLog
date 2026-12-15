@@ -217,15 +217,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await loadProfile(sessionRef.current);
   }, [isPreviewMode, loadProfile]);
 
+  const activateStore = useCallback(async () => {
+    setProfile((prev) =>
+      prev
+        ? { ...prev, peran: 'penjual' }
+        : {
+            id: sessionRef.current?.user.id ?? 'preview-user',
+            email: sessionRef.current?.user.email ?? 'indah@plantlog.id',
+            nama: 'Pengguna PlantLog',
+            no_hp: null,
+            peran: 'penjual',
+            created_at: new Date().toISOString(),
+          },
+    );
+    if (!isPreviewMode) {
+      await loadProfile(sessionRef.current);
+    }
+  }, [isPreviewMode, loadProfile]);
+
   const value = useMemo<AuthContextValue>(() => {
     const role = profile?.peran ?? null;
+    const hasStore = role === 'penjual';
     return {
       session,
       user: session?.user ?? null,
       profile,
       role,
       isAuthenticated: Boolean(session) || isPreviewMode,
-      isSeller: role === 'penjual',
+      isSeller: hasStore,
+      hasStore,
       isPreviewMode,
       isLoading,
       isProfileLoading,
@@ -234,10 +254,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signUp,
       signOut,
       enterPreviewMode,
+      activateStore,
       updateProfile,
       refreshProfile,
     };
   }, [
+    activateStore,
     enterPreviewMode,
     isLoading,
     isPreviewMode,

@@ -6,6 +6,7 @@ import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { ProductThumb } from '../components/ProductThumb';
 import { listOrders } from '../services/orderService';
@@ -28,8 +29,10 @@ const statusTabs: {
 
 export function OrderListScreen() {
   const router = useRouter();
+  const { hasStore, session } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 3 : isTablet ? 2 : 1;
+  const [scope, setScope] = useState<'pembeli' | 'toko'>('pembeli');
   const [activeTab, setActiveTab] = useState<StatusTab>('semua');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
@@ -39,7 +42,7 @@ export function OrderListScreen() {
     setLoading(true);
     setError('');
     try {
-      const data = await listOrders('toko');
+      const data = await listOrders(scope, session?.access_token);
       setOrders(data);
     } catch (err) {
       setOrders([]);
@@ -47,11 +50,11 @@ export function OrderListScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [scope, session?.access_token]);
 
   useEffect(() => {
     let active = true;
-    listOrders('toko')
+    listOrders(scope, session?.access_token)
       .then((data) => {
         if (active) {
           setOrders(data);
@@ -67,7 +70,7 @@ export function OrderListScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [scope, session?.access_token]);
 
   const filteredOrders = useMemo(() => {
     if (activeTab === 'semua') {
@@ -93,7 +96,9 @@ export function OrderListScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Pesanan Toko</Text>
+        <Text className="font-display text-lg text-ink">
+          {scope === 'toko' ? 'Penjualan Toko' : 'Belanjaan Saya'}
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -103,6 +108,36 @@ export function OrderListScreen() {
           <Icon3D name="refresh" size={30} />
         </Pressable>
       </View>
+
+      {hasStore ? (
+        <View className="border-b border-line bg-paper px-4 py-2">
+          <View className="mx-auto w-full max-w-md flex-row gap-2 rounded-lg bg-canvas p-1">
+            {([
+              { key: 'pembeli', label: 'Belanjaan Saya' },
+              { key: 'toko', label: 'Penjualan Toko' },
+            ] as const).map((item) => {
+              const active = scope === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setScope(item.key)}
+                  className={`flex-1 items-center rounded-md py-2 ${
+                    active ? 'bg-ink' : 'bg-transparent'
+                  }`}
+                >
+                  <Text
+                    className={`font-mono text-xs ${
+                      active ? 'text-paper' : 'text-muted'
+                    }`}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
 
       <View className="border-b border-line bg-paper">
         <ScrollView

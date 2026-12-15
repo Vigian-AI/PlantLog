@@ -13,7 +13,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif"
 
 type Handler struct {
 	supabase *supabase.Client
@@ -111,13 +111,15 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSeller(w, r) {
+	userID, ok := h.requireSeller(w, r)
+	if !ok {
 		return
 	}
 	plant, ok := readPlant(w, r)
 	if !ok {
 		return
 	}
+	plant.PenjualID = userID
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -132,7 +134,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSeller(w, r) {
+	if _, ok := h.requireSeller(w, r); !ok {
 		return
 	}
 	plant, ok := readPlant(w, r)
@@ -158,7 +160,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSeller(w, r) {
+	if _, ok := h.requireSeller(w, r); !ok {
 		return
 	}
 	query := url.Values{"id": {"eq." + r.PathValue("id")}, "select": {"id"}}
@@ -179,34 +181,34 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, Response{Data: map[string]bool{"deactivated": true}, Meta: nil, Error: nil})
 }
 
-func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) bool {
+func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) (string, bool) {
 	token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if token == "" || token == r.Header.Get("Authorization") {
 		writeError(w, http.StatusUnauthorized, "Login diperlukan")
-		return false
+		return "", false
 	}
 
 	userID, err := h.supabase.UserID(r.Context(), token)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Sesi login tidak valid atau telah berakhir")
-		return false
+		return "", false
 	}
 	query := url.Values{"select": {"peran"}, "id": {"eq." + userID}, "limit": {"1"}}
 	body, _, err := h.supabase.Get(r.Context(), "profiles", query, "")
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "Gagal memverifikasi peran pengguna")
-		return false
+		return "", false
 	}
 	var profiles []Profile
 	if err := json.Unmarshal(body, &profiles); err != nil {
 		writeError(w, http.StatusBadGateway, "Respons profil Supabase tidak valid")
-		return false
+		return "", false
 	}
 	if len(profiles) == 0 || profiles[0].Peran != "penjual" {
 		writeError(w, http.StatusForbidden, "Akses khusus penjual")
-		return false
+		return "", false
 	}
-	return true
+	return userID, true
 }
 
 func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {

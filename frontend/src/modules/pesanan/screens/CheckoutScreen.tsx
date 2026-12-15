@@ -7,8 +7,9 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { ProductThumb } from '../components/ProductThumb';
-import { useCart, type CartItem } from '../services/cartStore';
+import { groupCartByStore, useCart, type CartItem } from '../services/cartStore';
 import { createOrder } from '../services/orderService';
 import type { PackingOption, PaymentMethod } from '../types';
 
@@ -112,6 +113,7 @@ const paymentOptions: {
 
 export function CheckoutScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const params = useLocalSearchParams<{
     tanamanId?: string;
@@ -152,6 +154,7 @@ export function CheckoutScreen() {
     ];
   }, [cartItems, params.fotoTanaman, params.harga, params.jumlah, params.namaTanaman, params.tanamanId]);
 
+  const storeGroups = useMemo(() => groupCartByStore(orderItems), [orderItems]);
   const subtotal = useMemo(
     () => orderItems.reduce((sum, item) => sum + item.harga * item.jumlah, 0),
     [orderItems],
@@ -167,11 +170,15 @@ export function CheckoutScreen() {
     () => paymentOptions.find((opt) => opt.value === paymentMethod) ?? paymentOptions[0],
     [paymentMethod],
   );
-  const estimatedTotal = subtotal + packingFee + shippingFee;
+  const estimatedTotal = subtotal + (packingFee + shippingFee) * Math.max(1, storeGroups.length);
 
   const handleCheckout = async () => {
     if (orderItems.length === 0) {
       setError('Pilih minimal satu tanaman dari katalog terlebih dahulu.');
+      return;
+    }
+    if (user?.id && orderItems.some((item) => item.penjual_id && item.penjual_id === user.id)) {
+      setError('Tidak dapat membeli tanaman dari toko Anda sendiri.');
       return;
     }
     if (!penerima.trim() || !noHp.trim() || (!isSelfPickup && !alamatLengkap.trim())) {
@@ -185,38 +192,47 @@ export function CheckoutScreen() {
     setSubmitting(true);
     setError('');
     try {
-      const result = await createOrder({
-        items: orderItems.map((item) => ({
-          tanaman_id: item.tanaman_id,
-          jumlah: item.jumlah,
-        })),
-        alamat_kirim: {
-          label: isSelfPickup ? 'Ambil Sendiri' : label.trim() || 'Rumah',
-          penerima: penerima.trim(),
-          no_hp: noHp.trim(),
-          alamat_lengkap: isSelfPickup
-            ? alamatLengkap.trim() || 'Ambil di Toko (PlantLog Nursery)'
-            : alamatLengkap.trim(),
-        },
-        kurir: courier.kurir,
-        layanan: courier.layanan,
-        estimasi_hari: courier.estimasi,
-        opsi_packing: packing,
-        ongkir: shippingFee,
-        metode_pembayaran: paymentMethod,
-      });
+      const results = [];
+      for (const group of storeGroups) {
+        const result = await createOrder({
+          items: group.items.map((item) => ({
+            tanaman_id: item.tanaman_id,
+            jumlah: item.jumlah,
+          })),
+          alamat_kirim: {
+            label: isSelfPickup ? 'Ambil Sendiri' : label.trim() || 'Rumah',
+            penerima: penerima.trim(),
+            no_hp: noHp.trim(),
+            alamat_lengkap: isSelfPickup
+              ? alamatLengkap.trim() || `Ambil di Toko (${group.nama_toko})`
+              : alamatLengkap.trim(),
+          },
+          kurir: courier.kurir,
+          layanan: courier.layanan,
+          estimasi_hari: courier.estimasi,
+          opsi_packing: packing,
+          ongkir: shippingFee,
+          metode_pembayaran: paymentMethod,
+        });
+        results.push(result);
+      }
 
       clearCart();
-      router.replace({
-        pathname: '/pembayaran/[pesananId]',
-        params: {
-          pesananId: result.pesanan.id,
-          paymentUrl: result.payment_url,
-          expiresAt: result.pesanan.expires_at,
-          total: String(result.pesanan.total),
-          metode: paymentMethod,
-        },
-      });
+      if (results.length === 1) {
+        const single = results[0];
+        router.replace({
+          pathname: '/pembayaran/[pesananId]',
+          params: {
+            pesananId: single.pesanan.id,
+            paymentUrl: single.payment_url,
+            expiresAt: single.pesanan.expires_at,
+            total: String(single.pesanan.total),
+            metode: paymentMethod,
+          },
+        });
+      } else {
+        router.replace('/pesanan');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout gagal diproses.');
     } finally {
@@ -246,47 +262,68 @@ export function CheckoutScreen() {
           Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
         </Text>
       ) : (
-        orderItems.map((item) => (
-          <View key={item.tanaman_id} className="flex-row items-center gap-3">
-            <ProductThumb
-              fotoTanaman={item.foto_tanaman}
-              tanamanId={item.tanaman_id}
-              namaTanaman={item.nama_tanaman}
-              width={46}
-            />
-            <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                {item.nama_tanaman}
-              </Text>
-              <Text className="font-bold text-sm text-rust">
-                {rupiah(item.harga * item.jumlah)}
-              </Text>
-            </View>
-            {cartItems.length > 0 ? (
-              <View className="flex-row items-center gap-1.5">
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">-</Text>
-                </Pressable>
-                <Text className="w-6 text-center font-mono text-sm text-ink">
-                  {item.jumlah}
+        <View className="gap-4">
+          {storeGroups.map((group, groupIdx) => (
+            <View
+              key={group.storeKey}
+              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
+            >
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <Icon3D name="store" size={16} />
+                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
+                    {group.nama_toko}
+                  </Text>
+                </View>
+                <Text className="font-mono text-xs text-muted">
+                  Subtotal {rupiah(group.subtotal)}
                 </Text>
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">+</Text>
-                </Pressable>
               </View>
-            ) : (
-              <View className="rounded bg-canvas px-2.5 py-1">
-                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-              </View>
-            )}
-          </View>
-        ))
+
+              {group.items.map((item) => (
+                <View key={item.tanaman_id} className="flex-row items-center gap-3">
+                  <ProductThumb
+                    fotoTanaman={item.foto_tanaman}
+                    tanamanId={item.tanaman_id}
+                    namaTanaman={item.nama_tanaman}
+                    width={46}
+                  />
+                  <View className="flex-1 gap-0.5">
+                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
+                      {item.nama_tanaman}
+                    </Text>
+                    <Text className="font-bold text-sm text-rust">
+                      {rupiah(item.harga * item.jumlah)}
+                    </Text>
+                  </View>
+                  {cartItems.length > 0 ? (
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, -1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">-</Text>
+                      </Pressable>
+                      <Text className="w-6 text-center font-mono text-sm text-ink">
+                        {item.jumlah}
+                      </Text>
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, 1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">+</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View className="rounded bg-canvas px-2.5 py-1">
+                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </Card>
   );
@@ -417,47 +454,68 @@ export function CheckoutScreen() {
           Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
         </Text>
       ) : (
-        orderItems.map((item) => (
-          <View key={item.tanaman_id} className="flex-row items-center gap-3">
-            <ProductThumb
-              fotoTanaman={item.foto_tanaman}
-              tanamanId={item.tanaman_id}
-              namaTanaman={item.nama_tanaman}
-              width={46}
-            />
-            <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                {item.nama_tanaman}
-              </Text>
-              <Text className="font-bold text-sm text-rust">
-                {rupiah(item.harga * item.jumlah)}
-              </Text>
-            </View>
-            {cartItems.length > 0 ? (
-              <View className="flex-row items-center gap-1.5">
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">-</Text>
-                </Pressable>
-                <Text className="w-6 text-center font-mono text-sm text-ink">
-                  {item.jumlah}
+        <View className="gap-4">
+          {storeGroups.map((group, groupIdx) => (
+            <View
+              key={group.storeKey}
+              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
+            >
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <Icon3D name="store" size={16} />
+                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
+                    {group.nama_toko}
+                  </Text>
+                </View>
+                <Text className="font-mono text-xs text-muted">
+                  Subtotal {rupiah(group.subtotal)}
                 </Text>
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">+</Text>
-                </Pressable>
               </View>
-            ) : (
-              <View className="rounded bg-canvas px-2.5 py-1">
-                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-              </View>
-            )}
-          </View>
-        ))
+
+              {group.items.map((item) => (
+                <View key={item.tanaman_id} className="flex-row items-center gap-3">
+                  <ProductThumb
+                    fotoTanaman={item.foto_tanaman}
+                    tanamanId={item.tanaman_id}
+                    namaTanaman={item.nama_tanaman}
+                    width={46}
+                  />
+                  <View className="flex-1 gap-0.5">
+                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
+                      {item.nama_tanaman}
+                    </Text>
+                    <Text className="font-bold text-sm text-rust">
+                      {rupiah(item.harga * item.jumlah)}
+                    </Text>
+                  </View>
+                  {cartItems.length > 0 ? (
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, -1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">-</Text>
+                      </Pressable>
+                      <Text className="w-6 text-center font-mono text-sm text-ink">
+                        {item.jumlah}
+                      </Text>
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, 1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">+</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View className="rounded bg-canvas px-2.5 py-1">
+                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </Card>
   );
@@ -526,47 +584,68 @@ export function CheckoutScreen() {
           Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
         </Text>
       ) : (
-        orderItems.map((item) => (
-          <View key={item.tanaman_id} className="flex-row items-center gap-3">
-            <ProductThumb
-              fotoTanaman={item.foto_tanaman}
-              tanamanId={item.tanaman_id}
-              namaTanaman={item.nama_tanaman}
-              width={46}
-            />
-            <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                {item.nama_tanaman}
-              </Text>
-              <Text className="font-bold text-sm text-rust">
-                {rupiah(item.harga * item.jumlah)}
-              </Text>
-            </View>
-            {cartItems.length > 0 ? (
-              <View className="flex-row items-center gap-1.5">
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">-</Text>
-                </Pressable>
-                <Text className="w-6 text-center font-mono text-sm text-ink">
-                  {item.jumlah}
+        <View className="gap-4">
+          {storeGroups.map((group, groupIdx) => (
+            <View
+              key={group.storeKey}
+              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
+            >
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <Icon3D name="store" size={16} />
+                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
+                    {group.nama_toko}
+                  </Text>
+                </View>
+                <Text className="font-mono text-xs text-muted">
+                  Subtotal {rupiah(group.subtotal)}
                 </Text>
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">+</Text>
-                </Pressable>
               </View>
-            ) : (
-              <View className="rounded bg-canvas px-2.5 py-1">
-                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-              </View>
-            )}
-          </View>
-        ))
+
+              {group.items.map((item) => (
+                <View key={item.tanaman_id} className="flex-row items-center gap-3">
+                  <ProductThumb
+                    fotoTanaman={item.foto_tanaman}
+                    tanamanId={item.tanaman_id}
+                    namaTanaman={item.nama_tanaman}
+                    width={46}
+                  />
+                  <View className="flex-1 gap-0.5">
+                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
+                      {item.nama_tanaman}
+                    </Text>
+                    <Text className="font-bold text-sm text-rust">
+                      {rupiah(item.harga * item.jumlah)}
+                    </Text>
+                  </View>
+                  {cartItems.length > 0 ? (
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, -1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">-</Text>
+                      </Pressable>
+                      <Text className="w-6 text-center font-mono text-sm text-ink">
+                        {item.jumlah}
+                      </Text>
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, 1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">+</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View className="rounded bg-canvas px-2.5 py-1">
+                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </Card>
   );
@@ -631,47 +710,68 @@ export function CheckoutScreen() {
           Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
         </Text>
       ) : (
-        orderItems.map((item) => (
-          <View key={item.tanaman_id} className="flex-row items-center gap-3">
-            <ProductThumb
-              fotoTanaman={item.foto_tanaman}
-              tanamanId={item.tanaman_id}
-              namaTanaman={item.nama_tanaman}
-              width={46}
-            />
-            <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                {item.nama_tanaman}
-              </Text>
-              <Text className="font-bold text-sm text-rust">
-                {rupiah(item.harga * item.jumlah)}
-              </Text>
-            </View>
-            {cartItems.length > 0 ? (
-              <View className="flex-row items-center gap-1.5">
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">-</Text>
-                </Pressable>
-                <Text className="w-6 text-center font-mono text-sm text-ink">
-                  {item.jumlah}
+        <View className="gap-4">
+          {storeGroups.map((group, groupIdx) => (
+            <View
+              key={group.storeKey}
+              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
+            >
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <Icon3D name="store" size={16} />
+                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
+                    {group.nama_toko}
+                  </Text>
+                </View>
+                <Text className="font-mono text-xs text-muted">
+                  Subtotal {rupiah(group.subtotal)}
                 </Text>
-                <Pressable
-                  onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                >
-                  <Text className="font-bold text-base text-ink">+</Text>
-                </Pressable>
               </View>
-            ) : (
-              <View className="rounded bg-canvas px-2.5 py-1">
-                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-              </View>
-            )}
-          </View>
-        ))
+
+              {group.items.map((item) => (
+                <View key={item.tanaman_id} className="flex-row items-center gap-3">
+                  <ProductThumb
+                    fotoTanaman={item.foto_tanaman}
+                    tanamanId={item.tanaman_id}
+                    namaTanaman={item.nama_tanaman}
+                    width={46}
+                  />
+                  <View className="flex-1 gap-0.5">
+                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
+                      {item.nama_tanaman}
+                    </Text>
+                    <Text className="font-bold text-sm text-rust">
+                      {rupiah(item.harga * item.jumlah)}
+                    </Text>
+                  </View>
+                  {cartItems.length > 0 ? (
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, -1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">-</Text>
+                      </Pressable>
+                      <Text className="w-6 text-center font-mono text-sm text-ink">
+                        {item.jumlah}
+                      </Text>
+                      <Pressable
+                        onPress={() => updateCartQty(item.tanaman_id, 1)}
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                      >
+                        <Text className="font-bold text-base text-ink">+</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View className="rounded bg-canvas px-2.5 py-1">
+                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </Card>
   );

@@ -55,6 +55,7 @@ export type AuthContextValue = {
   role: UserRole | null;
   isAuthenticated: boolean;
   isSeller: boolean;
+  hasStore: boolean;
   isPreviewMode: boolean;
   isLoading: boolean;
   isProfileLoading: boolean;
@@ -65,6 +66,7 @@ export type AuthContextValue = {
   }>;
   signOut: () => Promise<void>;
   enterPreviewMode: (role: UserRole) => void;
+  activateStore: () => Promise<void>;
   updateProfile: (payload: UpdateProfilePayload) => Promise<Profile>;
   refreshProfile: () => Promise<void>;
 };

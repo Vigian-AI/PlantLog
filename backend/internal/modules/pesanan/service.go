@@ -61,9 +61,32 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	if len(req.Items) == 0 {
 		return CheckoutResponse{}, fmt.Errorf("%w: minimal satu tanaman harus dipilih", ErrValidation)
 	}
+	plantIDs := make([]string, 0, len(req.Items))
 	for _, item := range req.Items {
 		if strings.TrimSpace(item.TanamanID) == "" || item.Jumlah <= 0 {
 			return CheckoutResponse{}, fmt.Errorf("%w: item dan jumlah harus valid", ErrValidation)
+		}
+		plantIDs = append(plantIDs, item.TanamanID)
+	}
+
+	owners, err := s.repo.FindPlantOwners(ctx, plantIDs)
+	if err != nil {
+		return CheckoutResponse{}, err
+	}
+	var sellerID, namaToko string
+	for _, item := range req.Items {
+		info, ok := owners[item.TanamanID]
+		if !ok || info.PenjualID == "" {
+			continue
+		}
+		if info.PenjualID == actor.UserID {
+			return CheckoutResponse{}, fmt.Errorf("%w: tidak dapat membeli tanaman dari toko Anda sendiri", ErrValidation)
+		}
+		if sellerID == "" {
+			sellerID = info.PenjualID
+			namaToko = info.NamaToko
+		} else if sellerID != info.PenjualID {
+			return CheckoutResponse{}, fmt.Errorf("%w: item dari toko berbeda harus dipisah per pesanan", ErrValidation)
 		}
 	}
 
@@ -129,6 +152,11 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	if err != nil {
 		return CheckoutResponse{}, err
 	}
+	if sellerID != "" {
+		_ = s.repo.SetOrderSeller(ctx, order.ID, sellerID, namaToko)
+		order.PenjualID = sellerID
+		order.NamaToko = namaToko
+	}
 
 	payment, err := s.paymentService.CreatePayment(ctx, pembayaran.CreateTransactionInput{
 		PesananID: order.ID,
@@ -159,7 +187,7 @@ func (s *Service) ListOrders(ctx context.Context, actor UserActor, scope string)
 		if actor.Role != "penjual" {
 			return nil, ErrForbidden
 		}
-		return s.repo.ListAll(ctx)
+		return s.repo.ListBySeller(ctx, actor.UserID)
 	}
 	return s.repo.ListByBuyer(ctx, actor.UserID)
 }
@@ -169,7 +197,9 @@ func (s *Service) GetOrder(ctx context.Context, actor UserActor, orderID string)
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PembeliID != actor.UserID && actor.Role != "penjual" {
+	isBuyer := order.PembeliID == actor.UserID
+	isOrderSeller := actor.Role == "penjual" && (order.PenjualID == "" || order.PenjualID == actor.UserID)
+	if !isBuyer && !isOrderSeller {
 		return Order{}, ErrForbidden
 	}
 	return order, nil
@@ -197,6 +227,9 @@ func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID str
 	if err != nil {
 		return Order{}, err
 	}
+	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+		return Order{}, ErrForbidden
+	}
 	if order.Status != StatusDibayar {
 		return Order{}, ErrInvalidState
 	}
@@ -214,6 +247,9 @@ func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noRes
 	order, err := s.repo.FindByID(ctx, orderID)
 	if err != nil {
 		return Order{}, err
+	}
+	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+		return Order{}, ErrForbidden
 	}
 	if order.Status != StatusDiproses && order.Status != StatusDibayar {
 		return Order{}, ErrInvalidState
@@ -245,6 +281,9 @@ func (s *Service) ConfirmPayment(ctx context.Context, actor UserActor, orderID s
 	order, err := s.repo.FindByID(ctx, orderID)
 	if err != nil {
 		return Order{}, err
+	}
+	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+		return Order{}, ErrForbidden
 	}
 	if order.Status == StatusDibayar || order.Status == StatusDiproses || order.Status == StatusDikirim || order.Status == StatusSelesai {
 		return order, nil

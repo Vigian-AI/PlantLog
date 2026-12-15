@@ -20,6 +20,8 @@ func NewHandler(service *Service, auth pesanan.ActorResolver) *Handler {
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/toko", h.get)
+	mux.HandleFunc("GET /api/v1/toko/saya", h.getMine)
+	mux.HandleFunc("POST /api/v1/toko/buka", h.openStore)
 	mux.HandleFunc("PUT /api/v1/toko", h.update)
 }
 
@@ -30,6 +32,48 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, profile, nil)
+}
+
+func (h *Handler) getMine(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.auth.ResolveActor(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "Login diperlukan")
+		return
+	}
+	profile, err := h.service.GetMyProfile(r.Context(), actor)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "Anda belum membuka toko")
+			return
+		}
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko Anda")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, profile, nil)
+}
+
+func (h *Handler) openStore(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.auth.ResolveActor(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "Login diperlukan")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req UpdateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "Format JSON tidak valid")
+		return
+	}
+	profile, err := h.service.OpenStore(r.Context(), actor, req)
+	if err != nil {
+		if errors.Is(err, ErrValidation) {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal membuka toko")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, profile, nil)
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {

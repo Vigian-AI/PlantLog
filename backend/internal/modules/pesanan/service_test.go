@@ -12,6 +12,7 @@ import (
 type stubOrderRepo struct {
 	lastCheckout CheckoutDBParams
 	order        Order
+	plantOwners  map[string]PlantOwnerInfo
 	cancelled    bool
 	released     int
 }
@@ -36,7 +37,24 @@ func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParam
 	return s.order, nil
 }
 
+func (s *stubOrderRepo) FindPlantOwners(_ context.Context, _ []string) (map[string]PlantOwnerInfo, error) {
+	if s.plantOwners == nil {
+		return map[string]PlantOwnerInfo{}, nil
+	}
+	return s.plantOwners, nil
+}
+
+func (s *stubOrderRepo) SetOrderSeller(_ context.Context, _, sellerID, namaToko string) error {
+	s.order.PenjualID = sellerID
+	s.order.NamaToko = namaToko
+	return nil
+}
+
 func (s *stubOrderRepo) ListByBuyer(_ context.Context, _ string) ([]Order, error) {
+	return []Order{s.order}, nil
+}
+
+func (s *stubOrderRepo) ListBySeller(_ context.Context, _ string) ([]Order, error) {
 	return []Order{s.order}, nil
 }
 
@@ -275,5 +293,41 @@ func TestCheckoutSelfPickupZeroShippingAndPaymentMethods(t *testing.T) {
 	}
 	if completed.Status != StatusSelesai {
 		t.Fatalf("expected status selesai, got %s", completed.Status)
+	}
+}
+
+func TestCheckoutBlocksSelfOrderAndMixedStores(t *testing.T) {
+	repo := &stubOrderRepo{
+		plantOwners: map[string]PlantOwnerInfo{
+			"plant-own":   {ID: "plant-own", PenjualID: "user-1", NamaToko: "Toko Saya"},
+			"plant-other": {ID: "plant-other", PenjualID: "seller-2", NamaToko: "Toko Lain"},
+		},
+	}
+	svc := NewService(repo, &stubPaymentSvc{}, 30)
+	actor := UserActor{UserID: "user-1", Role: "penjual", Name: "Budi"}
+
+	baseReq := CheckoutRequest{
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Budi",
+			NoHP:          "08123",
+			AlamatLengkap: "Jl. Kenanga 1",
+		},
+		Kurir: "jne",
+	}
+
+	selfReq := baseReq
+	selfReq.Items = []CheckoutItemInput{{TanamanID: "plant-own", Jumlah: 1}}
+	if _, err := svc.Checkout(context.Background(), actor, selfReq); !errors.Is(err, ErrValidation) {
+		t.Fatalf("expected ErrValidation for self-order, got %v", err)
+	}
+
+	repo.plantOwners["plant-store-a"] = PlantOwnerInfo{ID: "plant-store-a", PenjualID: "seller-a", NamaToko: "Toko A"}
+	mixedReq := baseReq
+	mixedReq.Items = []CheckoutItemInput{
+		{TanamanID: "plant-store-a", Jumlah: 1},
+		{TanamanID: "plant-other", Jumlah: 1},
+	}
+	if _, err := svc.Checkout(context.Background(), actor, mixedReq); !errors.Is(err, ErrValidation) {
+		t.Fatalf("expected ErrValidation for mixed stores in single checkout, got %v", err)
 	}
 }

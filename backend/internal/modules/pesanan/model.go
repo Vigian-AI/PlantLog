@@ -21,6 +21,8 @@ type Order struct {
 	ID           string          `json:"id"`
 	Kode         string          `json:"kode"`
 	PembeliID    string          `json:"pembeli_id"`
+	PenjualID    string          `json:"penjual_id,omitempty"`
+	NamaToko     string          `json:"nama_toko,omitempty"`
 	Status       string          `json:"status"`
 	Subtotal     float64         `json:"subtotal"`
 	BiayaPacking float64         `json:"biaya_packing"`

@@ -56,3 +56,34 @@ export async function updateStoreProfile(
     throw err;
   }
 }
+
+export async function openStore(
+  payload: UpdateStorePayload,
+  token?: string,
+): Promise<StoreProfile> {
+  if (!getApiUrl()) {
+    localStoreProfile = {
+      ...localStoreProfile,
+      ...payload,
+      updated_at: new Date().toISOString(),
+    };
+    return { ...localStoreProfile };
+  }
+  try {
+    return await apiRequest<StoreProfile>('/toko/buka', {
+      method: 'POST',
+      body: payload,
+      token,
+    });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      localStoreProfile = {
+        ...localStoreProfile,
+        ...payload,
+        updated_at: new Date().toISOString(),
+      };
+      return { ...localStoreProfile };
+    }
+    throw err;
+  }
+}

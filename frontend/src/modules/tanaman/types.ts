@@ -2,6 +2,8 @@ export type Difficulty = 'mudah' | 'sedang' | 'sulit';
 
 export type Plant = {
   id: string;
+  penjual_id?: string;
+  nama_toko?: string;
   nama_tanaman: string;
   harga: number;
   stok_pot: number;

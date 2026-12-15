@@ -36,6 +36,7 @@ export function ProfileScreen() {
     isLoading,
     isProfileLoading,
     isSeller,
+    hasStore,
     profile,
     profileError,
     user,
@@ -250,11 +251,11 @@ export function ProfileScreen() {
               </Text>
               <View className="mt-1 flex-row items-center gap-2">
                 <Badge
-                  tone={isSeller ? 'rust' : 'primary'}
+                  tone={hasStore ? 'rust' : 'primary'}
                   className="border-paper/20 bg-paper/15"
                   textClassName="text-paper"
                 >
-                  {isSeller ? 'Penjual · Admin' : 'Pembeli · Kolektor'}
+                  {hasStore ? 'Pembeli · Toko Aktif' : 'Pembeli'}
                 </Badge>
               </View>
             </View>
@@ -274,7 +275,7 @@ export function ProfileScreen() {
                 Status Akun
               </Text>
               <Text className="mt-0.5 font-display text-[17px] text-paper">
-                {isSeller ? 'Toko Aktif' : 'Terverifikasi'}
+                {hasStore ? 'Toko Aktif' : 'Belum Buka Toko'}
               </Text>
             </View>
           </View>
@@ -338,10 +339,53 @@ export function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
 
-          {isSeller ? (
+          {hasStore ? (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/toko')}
+                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
+              >
+                <View className="flex-row items-center gap-3.5">
+                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-rust/15 dark:bg-rust-dark/20">
+                    <Ionicons name="storefront-outline" size={20} color={colors.rust} />
+                  </View>
+                  <View>
+                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
+                      Dashboard Toko Saya
+                    </Text>
+                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
+                      Kelola produk, pesanan masuk, dompet & laporan
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/profile/toko')}
+                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
+              >
+                <View className="flex-row items-center gap-3.5">
+                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-rust/15 dark:bg-rust-dark/20">
+                    <Ionicons name="navigate-outline" size={20} color={colors.rust} />
+                  </View>
+                  <View>
+                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
+                      Pengaturan Alamat Toko
+                    </Text>
+                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
+                      Alamat asal pengiriman untuk hitung ongkir
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+            </>
+          ) : (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/profile/toko')}
+              onPress={() => router.push('/toko/buka')}
               className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
             >
               <View className="flex-row items-center gap-3.5">
@@ -350,16 +394,16 @@ export function ProfileScreen() {
                 </View>
                 <View>
                   <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                    Pengaturan Alamat Toko
+                    Buka Toko Sekarang
                   </Text>
                   <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                    Alamat asal pengiriman untuk hitung ongkir
+                    Mulai jual tanaman Anda sambil tetap bisa berbelanja
                   </Text>
                 </View>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </Pressable>
-          ) : null}
+          )}
         </Card>
   );
 

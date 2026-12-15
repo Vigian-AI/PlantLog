@@ -35,6 +35,7 @@ const categories: { label: string; value: Difficulty | 'semua' }[] = [
 function PlantCard({
   plant,
   qtyInCart,
+  isOwnPlant,
   isFavorite,
   onToggleFavorite,
   onOpenDetail,
@@ -42,6 +43,7 @@ function PlantCard({
 }: {
   plant: Plant;
   qtyInCart: number;
+  isOwnPlant: boolean;
   isFavorite: boolean;
   onToggleFavorite: (id: string) => void;
   onOpenDetail: (plant: Plant) => void;
@@ -91,9 +93,11 @@ function PlantCard({
             {plant.nama_tanaman}
           </Text>
           <Text className="font-mono text-xs uppercase tracking-wider text-muted">
-            {plant.kode_spesimen
-              ? `PL · ${plant.kode_spesimen}`
-              : 'TANAMAN PILIHAN'}
+            {plant.nama_toko
+              ? plant.nama_toko
+              : plant.kode_spesimen
+                ? `PL · ${plant.kode_spesimen}`
+                : 'TANAMAN PILIHAN'}
           </Text>
         </Pressable>
         <View className="mt-1 flex-row items-center justify-between">
@@ -104,19 +108,25 @@ function PlantCard({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Tambah ${plant.nama_tanaman} ke pesanan`}
-          disabled={plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
+          accessibilityLabel={
+            isOwnPlant
+              ? `${plant.nama_tanaman} milik toko Anda`
+              : `Tambah ${plant.nama_tanaman} ke pesanan`
+          }
+          disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
           onPress={() => onAddOrder(plant)}
           className={`mt-2 h-10 items-center justify-center rounded ${
-            qtyInCart > 0 ? 'bg-leaf' : 'bg-ink'
-          } ${plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-40' : 'active:opacity-85'}`}
+            isOwnPlant ? 'bg-border dark:bg-border-dark' : qtyInCart > 0 ? 'bg-leaf' : 'bg-ink'
+          } ${isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-60' : 'active:opacity-85'}`}
         >
-          <Text className="font-medium text-sm text-paper">
-            {plant.stok_pot <= 0
-              ? 'Stok Habis'
-              : qtyInCart > 0
-                ? `+ Pesanan (${qtyInCart})`
-                : '+ Pesanan'}
+          <Text className={`font-medium text-sm ${isOwnPlant ? 'text-muted dark:text-muted-dark' : 'text-paper'}`}>
+            {isOwnPlant
+              ? 'Produk Toko Anda'
+              : plant.stok_pot <= 0
+                ? 'Stok Habis'
+                : qtyInCart > 0
+                  ? `+ Pesanan (${qtyInCart})`
+                  : '+ Pesanan'}
           </Text>
         </Pressable>
       </View>
@@ -127,7 +137,7 @@ function PlantCard({
 export default function App() {
   const router = useRouter();
   const { colors } = useThemeColors();
-  const { isAuthenticated, user, signOut } = useAuth();
+  const { isAuthenticated, hasStore, user, signOut } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 4 : isTablet ? 3 : 2;
   const {
@@ -222,11 +232,13 @@ export default function App() {
         <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tambah Produk"
+            accessibilityLabel={hasStore ? 'Tambah Produk' : 'Buka Toko'}
             className="h-10 flex-row items-center gap-1 rounded border border-ink bg-ink px-3.5"
-            onPress={() => router.push('/tanaman/tambah')}
+            onPress={() => router.push(hasStore ? '/tanaman/tambah' : '/toko/buka')}
           >
-            <Text className="font-medium text-sm text-paper">+ Produk</Text>
+            <Text className="font-medium text-sm text-paper">
+              {hasStore ? '+ Produk' : 'Buka Toko'}
+            </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -381,6 +393,7 @@ export default function App() {
               <PlantCard
                 plant={item}
                 qtyInCart={qtyInCart}
+                isOwnPlant={Boolean(user?.id && item.penjual_id && item.penjual_id === user.id)}
                 isFavorite={favorites.includes(item.id)}
                 onToggleFavorite={toggleFavorite}
                 onOpenDetail={(plant) =>
@@ -389,7 +402,7 @@ export default function App() {
                     params: { id: plant.id },
                   })
                 }
-                onAddOrder={(plant) => addToCart(plant)}
+                onAddOrder={(plant) => addToCart(plant, user?.id)}
               />
             </View>
           );
@@ -554,7 +567,7 @@ export default function App() {
               } else if (item.label === 'Jurnal') {
                 router.push('/jurnal');
               } else if (item.label === 'Toko') {
-                router.push('/toko');
+                router.push(hasStore ? '/toko' : '/toko/buka');
               } else if (item.label === 'Profil') {
                 router.push('/profile');
               }
