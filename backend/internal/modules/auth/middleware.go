@@ -155,19 +155,15 @@ func (g *Guard) Authenticate(next http.Handler) http.Handler {
 		}
 
 		profile, err := g.repo.GetByID(r.Context(), userID)
-		if errors.Is(err, ErrProfileNotFound) {
-			httpx.WriteError(w, http.StatusUnauthorized, "Profil pengguna belum terdaftar")
-			return
-		}
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, "Gagal memverifikasi peran pengguna")
-			return
+		role := RolePembeli
+		if err == nil && profile.Peran != "" {
+			role = profile.Peran
 		}
 
 		identity := Identity{
-			UserID: profile.ID,
+			UserID: userID,
 			Email:  email,
-			Role:   profile.Peran,
+			Role:   role,
 		}
 		next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), identity)))
 	})

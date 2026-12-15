@@ -44,7 +44,8 @@ func (a *SupabaseActorResolver) ResolveActor(r *http.Request) (pesanan.UserActor
 	}
 	body, _, err := a.client.Get(r.Context(), "profiles", query, "")
 	if err != nil {
-		return pesanan.UserActor{}, false
+		// User token is already verified; fall back to default buyer actor if profiles lookup fails.
+		return pesanan.UserActor{UserID: userID, Role: "pembeli"}, true
 	}
 
 	var profiles []struct {

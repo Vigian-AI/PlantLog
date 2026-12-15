@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"plantlog/backend/internal/platform/httpx"
 )
@@ -23,12 +24,21 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	profile, err := h.service.GetMe(r.Context(), identity)
-	if errors.Is(err, ErrProfileNotFound) {
-		httpx.WriteError(w, http.StatusNotFound, "Profil pengguna tidak ditemukan")
-		return
-	}
 	if err != nil {
-		httpx.WriteError(w, http.StatusBadGateway, "Gagal mengambil profil pengguna")
+		fallbackName := "Pengguna PlantLog"
+		if parts := strings.Split(identity.Email, "@"); len(parts) > 0 && strings.TrimSpace(parts[0]) != "" {
+			fallbackName = parts[0]
+		}
+		role := identity.Role
+		if role == "" {
+			role = RolePembeli
+		}
+		httpx.WriteJSON(w, http.StatusOK, Profile{
+			ID:    identity.UserID,
+			Email: identity.Email,
+			Nama:  fallbackName,
+			Peran: role,
+		}, nil)
 		return
 	}
 
