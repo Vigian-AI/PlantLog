@@ -59,10 +59,14 @@ Pada versi 4.0, konsep diubah menjadi **Unified User Marketplace (seperti Shopee
 2. Mengisi formulir identitas toko: Nama Toko, Alamat Kebun/Toko, Nomor HP, dan Jam Operasional.
 3. Submit -> memanggil `POST /api/v1/toko/buka` -> profil toko dibuat dan status toko pengguna langsung aktif tanpa perlu login ulang.
 
-### 4.3. Operasional Penjual (Toko Saya)
-1. Pengguna membuka tab **Toko** -> masuk ke **Dashboard Toko**:
+### 4.3. Operasional Penjual & Mode Toko (ala DANA Bisnis)
+1. Pengguna membuka tab **Toko** atau mengaktifkan toggle **Mode Toko** -> masuk ke **Dashboard Toko** (`/toko`):
    - Melihat ringkasan pesanan masuk yang perlu diproses/dikirim, jumlah produk aktif, dan saldo dompet.
-2. Mengakses menu operasional:
+2. Pilihan mode (`personal` vs `toko`) disimpan di **local storage** perangkat (`AsyncStorage` / `localStorage`).
+3. Ketika pengguna membuka ulang aplikasi atau **login kembali**:
+   - Jika preferensi di local storage adalah `toko` dan akun memiliki toko aktif (`hasStore === true`), aplikasi **langsung mengarahkan ke workspace Toko** (`/toko`), bukan ke Katalog Personal.
+   - Pengguna tetap dapat berpindah kembali ke **Mode Personal** kapan saja melalui switcher di Dashboard Toko / Profil.
+4. Di dalam Mode Toko, pengguna mengakses menu operasional:
    - **Produk Saya**: tambah/ubah/nonaktifkan tanaman milik tokonya (`penjual_id = user.id`).
    - **Pesanan Masuk**: daftar pesanan di mana `penjual_id = user.id` (konfirmasi pembayaran manual, proses pesanan, input resi, atau serahkan pesanan Ambil Sendiri).
    - **Jurnal Kebun**: mencatat perkembangan/perawatan tanaman milik tokonya.
@@ -94,9 +98,11 @@ Pada versi 4.0, konsep diubah menjadi **Unified User Marketplace (seperti Shopee
   - **Penjualan Toko (`scope=toko`)**: tampil jika `hasStore == true`, menampilkan pesanan di mana `penjual_id == user.id`.
 - **FR-4.2:** Aksi status divalidasi per peran pada pesanan tersebut (pembeli: batal, selesaikan dikirim, klaim garansi; penjual: konfirmasi bayar, proses, input resi).
 
-### FR-5: Buka Toko & Kepemilikan Data
+### FR-5: Buka Toko, Mode Toko Persisten (ala DANA Bisnis), & Kepemilikan Data
 - **FR-5.1:** `POST /api/v1/toko/buka` dapat dipanggil oleh setiap user terautentikasi.
 - **FR-5.2:** Setiap produk (`tanaman`), jurnal (`jurnal_tanaman`), dan profil toko (`toko_profil`) terikat ke ID pemiliknya dan hanya boleh diubah/dihapus oleh pemiliknya.
+- **FR-5.3:** Tersedia pengaturan mode (`personal` | `toko`) yang disimpan di **local storage** (`AsyncStorage` di native, `localStorage` di web).
+- **FR-5.4:** Saat sesi dipulihkan atau pengguna **login kembali** dan mode tersimpan adalah `toko` (dengan `hasStore === true`), aplikasi otomatis menavigasi ke halaman **Toko** (`/toko`) alih-alih ke Katalog Personal; jika `hasStore === false`, mode otomatis di-reset ke `personal`.
 
 ---
 

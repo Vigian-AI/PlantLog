@@ -20,6 +20,7 @@
 - **Multi-toko dengan akun terpadu (Unified User):** satu akun pengguna dapat membeli dari berbagai toko sekaligus membuka 1 toko sendiri via **"Buka Toko"**.
 - **Checkout multi-toko ala Shopee:** keranjang dapat berisi produk dari beberapa toko; saat checkout, pesanan dipecah otomatis per toko (masing-masing dengan subtotal, kurir, packing, dan status pengiriman sendiri).
 - **Anti self-order:** pengguna tidak dapat membeli atau checkout produk dari tokonya sendiri.
+- **Mode Toko ala DANA Bisnis (persisten di local storage):** pengguna yang memiliki toko dapat beralih antara **Mode Personal** dan **Mode Toko**. Preferensi mode disimpan di local storage sehingga saat membuka ulang aplikasi atau login kembali dalam mode toko, pengguna langsung diarahkan ke workspace **Toko Saya**.
 - Pembayaran memakai **mode sandbox** (Midtrans) serta dukungan konfirmasi manual (`tunai`, `tf`, `qris`) selama pengembangan.
 - Setiap toko mengatur alamat asal pengirimannya sendiri (`is_toko = true` / `toko_profil`).
 

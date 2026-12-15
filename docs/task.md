@@ -55,9 +55,10 @@ Dokumen ini disusun berdasarkan perbandingan antara spesifikasi di [`docs/brief.
 - [ ] **Pemisahan `PlantDetailScreen.tsx`**:
   - [ ] Fokus pada tampilan pembeli (galeri, harga, stok, kartu **Kunjungi Toko**, deskripsi, `+ Keranjang` / `Beli Sekarang`).
   - [ ] Pindahkan aksi edit/hapus/kelola foto produk khusus ke halaman **Manajemen Produk** penjual (`/toko/produk`).
-- [ ] **Transformasi `TokoScreen.tsx` menjadi Dashboard Penjual (Seller Hub)**:
+- **Transformasi `TokoScreen.tsx` menjadi Dashboard Penjual (Seller Hub) & Mode DANA Bisnis:**
   - [ ] Tampilkan ringkasan cepat: Pesanan Masuk perlu diproses/kirim, jumlah produk aktif, saldo dompet.
   - [ ] Tampilkan menu operasional (**Pesanan Masuk**, **Produk Saya**, **Jurnal Kebun**, **Dompet**, **Laporan**) serta link ke **Pengaturan Toko** (`identitas`, `alamat toko`, `pembayaran`, `pengambilan`).
+  - [ ] Tambahkan switcher **Mode Personal ↔ Mode Toko (ala DANA Bisnis)** yang menyimpan preferensi mode (`'personal' | 'toko'`) ke **local storage** (`AsyncStorage` / `localStorage`); saat buka app atau login kembali dengan mode `'toko'` & `hasStore === true`, langsung arahkan ke `/toko`.
 
 ### B. Integrasi Lanjutan (Fase 2 & 3)
 - [ ] **Backend**:
