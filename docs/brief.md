@@ -1,11 +1,12 @@
 # Brief Proyek: PlantLog (Katalog & Toko Tanaman Hias)
 
+> Versi 4: mengubah konsep menjadi **unified user (pembeli sekaligus penjual)** dengan alur **"Buka Toko"**, etalase multi-toko, checkout multi-toko ala Shopee, blokir self-order, serta dukungan UI tablet.
 > Versi 3: menambahkan styling Tailwind CSS (NativeWind) di frontend.
 > Versi 2: menambahkan login, keranjang & pesanan, opsi pengiriman, estimasi ongkir, payment gateway, dan fitur pembeda dari marketplace umum.
 
 ## 1. Ringkasan
 
-**PlantLog** adalah aplikasi mobile untuk koleksi dan jual beli tanaman hias rumahan. Penjual mengelola katalog (nama, harga, stok pot, foto dari kamera/galeri), sedangkan pembeli menjelajah katalog, memesan, menghitung ongkir, membayar, dan melacak pengiriman. Pembeda utama dari marketplace umum: **jurnal perkembangan tanaman**, **kartu perawatan**, dan fitur khusus kolektor.
+**PlantLog** adalah aplikasi mobile & tablet untuk koleksi dan marketplace jual beli tanaman hias rumahan. Setiap pengguna terdaftar adalah **akun personal (pembeli)** yang dapat menjelajah katalog dari berbagai toko, melihat etalase toko lain, memesan lintas toko dalam satu checkout (ala Shopee), menghitung ongkir, membayar, dan melacak pengiriman. Pengguna juga dapat mengaktifkan toko sendiri melalui alur **"Buka Toko"** untuk mengelola produk, jurnal kebun, pesanan masuk, dompet, dan laporan penjualan — sambil tetap bisa berbelanja dari toko lain (dengan blokir *self-order*). Pembeda utama dari marketplace umum: **jurnal perkembangan tanaman**, **kartu perawatan**, dan fitur khusus kolektor.
 
 - **Tema:** Hobi & Koleksi
 - **Frontend:** React Native (Expo, TypeScript)
@@ -16,9 +17,11 @@
 
 ### Asumsi cakupan bisnis
 
-- **Toko tunggal:** satu penjual (admin) dan banyak pembeli. Marketplace multi-penjual (pembagian dana antar penjual) sengaja ditunda karena jauh lebih kompleks; skema dirancang agar bisa dikembangkan ke arah itu.
-- Pembayaran memakai **mode sandbox** selama pengembangan.
-- Alamat asal pengiriman diatur sekali oleh penjual.
+- **Multi-toko dengan akun terpadu (Unified User):** satu akun pengguna dapat membeli dari berbagai toko sekaligus membuka 1 toko sendiri via **"Buka Toko"**.
+- **Checkout multi-toko ala Shopee:** keranjang dapat berisi produk dari beberapa toko; saat checkout, pesanan dipecah otomatis per toko (masing-masing dengan subtotal, kurir, packing, dan status pengiriman sendiri).
+- **Anti self-order:** pengguna tidak dapat membeli atau checkout produk dari tokonya sendiri.
+- Pembayaran memakai **mode sandbox** (Midtrans) serta dukungan konfirmasi manual (`tunai`, `tf`, `qris`) selama pengembangan.
+- Setiap toko mengatur alamat asal pengirimannya sendiri (`is_toko = true` / `toko_profil`).
 
 ## 2. Tujuan
 
@@ -28,12 +31,12 @@
 - Memisahkan frontend dan backend sebagai dua proyek independen (REST API).
 - Menerapkan modular monolith: satu unit deploy, modul terpisah jelas.
 
-## 3. Pengguna & Peran
+## 3. Pengguna & Kemampuan
 
-| Peran | Hak akses |
+| Status Akun | Hak akses |
 |---|---|
-| **Pembeli** | Jelajah katalog, wishlist, keranjang, checkout, bayar, lacak pesanan, jurnal tanaman miliknya |
-| **Penjual (admin)** | Semua hak pembeli + CRUD tanaman, kelola pesanan (proses, input/cek resi), atur alamat toko |
+| **Akun Personal (Default)** | Jelajah katalog lintas toko, lihat etalase toko lain, wishlist, keranjang multi-toko, checkout, bayar, lacak belanjaan, klaim garansi, dan akses **Buka Toko** |
+| **Akun dengan Toko Aktif (Penjual)** | Semua hak Akun Personal + CRUD tanaman tokonya, kelola jurnal kebun, proses pesanan masuk & input resi, dompet & laporan penjualan, atur profil & alamat toko (dilarang membeli produk sendiri) |
 
 ## 4. Ruang Lingkup Fitur (per Fase)
 
@@ -85,12 +88,13 @@ Pola modul awal `nama, angka1, angka2, gambar` tetap dipertahankan pada tabel `t
 
 | Tabel | Fungsi |
 |---|---|
-| `profiles` | Profil pengguna dan peran (terhubung ke `auth.users`) |
-| `alamat` | Buku alamat pembeli dan alamat toko |
-| `tanaman` | Katalog tanaman |
+| `profiles` | Profil pengguna dan status aktivasi toko (terhubung ke `auth.users`) |
+| `toko_profil` | Identitas toko per pemilik (`pemilik_id`), jam buka, rekening/QRIS, opsi pickup |
+| `alamat` | Buku alamat pembeli dan alamat asal pengiriman toko (`is_toko`) |
+| `tanaman` | Katalog tanaman (terikat ke `penjual_id` & `nama_toko`) |
 | `wishlist` | Tanaman favorit pembeli |
 | `keranjang_item` | Isi keranjang |
-| `pesanan` | Header pesanan |
+| `pesanan` | Header pesanan per toko (`pembeli_id` dan `penjual_id`) |
 | `pesanan_item` | Item pesanan (snapshot nama & harga) |
 | `pembayaran` | Transaksi di payment gateway |
 | `jurnal_tanaman` | Entri foto perkembangan tanaman |
