@@ -32,6 +32,11 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
+insert into public.profiles (id, nama)
+select id, coalesce(raw_user_meta_data ->> 'nama', split_part(email, '@', 1), 'Pengguna')
+from auth.users
+on conflict (id) do nothing;
+
 create table if not exists public.tanaman (
   id uuid primary key default gen_random_uuid(),
   nama_tanaman text not null check (char_length(nama_tanaman) between 1 and 100),
