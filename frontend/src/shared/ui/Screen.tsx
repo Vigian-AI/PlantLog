@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { cn } from '../lib';
+import { useResponsive } from '../lib/useResponsive';
 import { useThemeColors } from '../theme/colors';
 
 export type ScreenProps = {
@@ -26,6 +27,7 @@ export type ScreenProps = {
   edges?: Edge[];
   className?: string;
   contentClassName?: string;
+  maxWidthClassName?: string;
   scrollProps?: Omit<ScrollViewProps, 'className' | 'contentContainerStyle'>;
 };
 
@@ -41,9 +43,11 @@ export function Screen({
   edges = ['top', 'left', 'right', 'bottom'],
   className,
   contentClassName,
+  maxWidthClassName,
   scrollProps,
 }: ScreenProps) {
   const { colors } = useThemeColors();
+  const { isTablet } = useResponsive();
 
   const handleBack = () => {
     if (onBack) {
@@ -57,7 +61,12 @@ export function Screen({
 
   const header =
     title || showBack || rightSlot ? (
-      <View className="flex-row items-center justify-between gap-2 border-b border-line/80 px-4 py-3 dark:border-line-dark">
+      <View
+        className={cn(
+          'flex-row items-center justify-between gap-2 border-b border-line/80 dark:border-line-dark',
+          isTablet ? 'px-6 py-3.5' : 'px-4 py-3',
+        )}
+      >
         <View className="flex-1 flex-row items-center gap-3">
           {showBack ? (
             <Pressable
@@ -95,7 +104,10 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       className="flex-1"
-      contentContainerClassName={cn('px-5 py-5 pb-10', contentClassName)}
+      contentContainerClassName={cn(
+        isTablet ? 'px-6 py-6 pb-10' : 'px-5 py-5 pb-10',
+        contentClassName,
+      )}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       {...scrollProps}
@@ -103,7 +115,9 @@ export function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View className={cn('flex-1 px-5 py-5', contentClassName)}>{children}</View>
+    <View className={cn('flex-1', isTablet ? 'px-6 py-6' : 'px-5 py-5', contentClassName)}>
+      {children}
+    </View>
   );
 
   const inner = keyboardAvoiding ? (
@@ -126,7 +140,8 @@ export function Screen({
       <SafeAreaView
         edges={edges}
         className={cn(
-          'w-full max-w-[440px] flex-1 self-center bg-canvas dark:bg-canvas-dark',
+          'w-full flex-1 self-center bg-canvas dark:bg-canvas-dark',
+          maxWidthClassName ?? (isTablet ? 'max-w-5xl' : 'max-w-[440px]'),
           className,
         )}
       >

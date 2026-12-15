@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, View } from 'react-native';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Card, EmptyState, Screen, SkeletonCard } from '../../../shared/ui';
 import { AlamatForm } from '../components/AlamatForm';
@@ -17,6 +18,7 @@ import type { AlamatPayload } from '../types';
  */
 export function StoreAddressScreen() {
   const { colors } = useThemeColors();
+  const { isTablet } = useResponsive();
   const storeQuery = useStoreAlamat();
   const createMutation = useCreateAlamat();
   const updateMutation = useUpdateAlamat();
@@ -36,6 +38,71 @@ export function StoreAddressScreen() {
     setSavedNotice('Alamat asal pengiriman toko berhasil disimpan.');
   };
 
+  const infoHeroCard = (
+    <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
+      <View
+        pointerEvents="none"
+        className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rust/25"
+      />
+      <View className="flex-row items-center gap-3">
+        <View className="h-11 w-11 items-center justify-center rounded-2xl bg-paper/15">
+          <Ionicons name="storefront-outline" size={22} color="#FBF7EC" />
+        </View>
+        <View className="flex-1 gap-1">
+          <Badge
+            tone="rust"
+            className="border-paper/20 bg-paper/15"
+            textClassName="text-paper"
+          >
+            ASAL PENGIRIMAN
+          </Badge>
+          <Text className="font-display text-[19px] text-paper">
+            Lokasi Kebun / Gudang
+          </Text>
+        </View>
+      </View>
+      <Text className="mt-3 font-body text-[13px] leading-5 text-paper/75">
+        Alamat ini digunakan sebagai titik asal saat menghitung estimasi ongkir kurir untuk setiap pesanan pembeli.
+      </Text>
+    </View>
+  );
+
+  const savedBanner = savedNotice ? (
+    <View className="flex-row items-center gap-2 rounded-xl border border-success/40 bg-success/10 px-3.5 py-2.5">
+      <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
+      <Text className="font-body text-[13px] text-success">{savedNotice}</Text>
+    </View>
+  ) : null;
+
+  const formContent = storeQuery.isLoading ? (
+    <SkeletonCard />
+  ) : storeQuery.error ? (
+    <EmptyState
+      icon="alert-circle-outline"
+      title="Gagal memuat alamat toko"
+      description={
+        storeQuery.error instanceof Error
+          ? storeQuery.error.message
+          : 'Terjadi kesalahan saat mengambil alamat toko.'
+      }
+      actionLabel="Coba Lagi"
+      onAction={() => void storeQuery.refetch()}
+    />
+  ) : (
+    <Card elevated>
+      <AlamatForm
+        key={storeQuery.data?.id ?? 'new-store'}
+        initial={storeQuery.data ?? null}
+        isStoreMode
+        submitLabel={
+          storeQuery.data ? 'Perbarui Alamat Toko' : 'Simpan Alamat Toko'
+        }
+        loading={createMutation.isPending || updateMutation.isPending}
+        onSubmit={handleSubmit}
+      />
+    </Card>
+  );
+
   return (
     <AuthGuard allowedRoles={['penjual']} title="Pengaturan Alamat Toko">
       <Screen
@@ -45,70 +112,21 @@ export function StoreAddressScreen() {
         scroll
         keyboardAvoiding
       >
-        <View className="gap-4">
-          <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
-            <View
-              pointerEvents="none"
-              className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rust/25"
-            />
-            <View className="flex-row items-center gap-3">
-              <View className="h-11 w-11 items-center justify-center rounded-2xl bg-paper/15">
-                <Ionicons name="storefront-outline" size={22} color="#FBF7EC" />
-              </View>
-              <View className="flex-1 gap-1">
-                <Badge
-                  tone="rust"
-                  className="border-paper/20 bg-paper/15"
-                  textClassName="text-paper"
-                >
-                  ASAL PENGIRIMAN
-                </Badge>
-                <Text className="font-display text-[19px] text-paper">
-                  Lokasi Kebun / Gudang
-                </Text>
-              </View>
+        {isTablet ? (
+          <View className="flex-row items-start gap-5">
+            <View className="flex-1 gap-4">
+              {infoHeroCard}
+              {savedBanner}
             </View>
-            <Text className="mt-3 font-body text-[13px] leading-5 text-paper/75">
-              Alamat ini digunakan sebagai titik asal saat menghitung estimasi ongkir kurir untuk setiap pesanan pembeli.
-            </Text>
+            <View className="flex-[1.3]">{formContent}</View>
           </View>
-
-          {savedNotice ? (
-            <View className="flex-row items-center gap-2 rounded-xl border border-success/40 bg-success/10 px-3.5 py-2.5">
-              <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
-              <Text className="font-body text-[13px] text-success">{savedNotice}</Text>
-            </View>
-          ) : null}
-
-          {storeQuery.isLoading ? (
-            <SkeletonCard />
-          ) : storeQuery.error ? (
-            <EmptyState
-              icon="alert-circle-outline"
-              title="Gagal memuat alamat toko"
-              description={
-                storeQuery.error instanceof Error
-                  ? storeQuery.error.message
-                  : 'Terjadi kesalahan saat mengambil alamat toko.'
-              }
-              actionLabel="Coba Lagi"
-              onAction={() => void storeQuery.refetch()}
-            />
-          ) : (
-            <Card elevated>
-              <AlamatForm
-                key={storeQuery.data?.id ?? 'new-store'}
-                initial={storeQuery.data ?? null}
-                isStoreMode
-                submitLabel={
-                  storeQuery.data ? 'Perbarui Alamat Toko' : 'Simpan Alamat Toko'
-                }
-                loading={createMutation.isPending || updateMutation.isPending}
-                onSubmit={handleSubmit}
-              />
-            </Card>
-          )}
-        </View>
+        ) : (
+          <View className="gap-4">
+            {infoHeroCard}
+            {savedBanner}
+            {formContent}
+          </View>
+        )}
       </Screen>
     </AuthGuard>
   );

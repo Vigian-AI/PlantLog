@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Card, EmptyState, Screen, SkeletonCard } from '../../../shared/ui';
 import { AlamatForm } from '../components/AlamatForm';
 import { AuthGuard } from '../components/AuthGuard';
@@ -11,6 +12,7 @@ import {
 import type { AlamatPayload } from '../types';
 
 export function AlamatFormScreen() {
+  const { isTablet } = useResponsive();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' && params.id.trim() ? params.id : undefined;
   const isEditing = Boolean(id);
@@ -36,6 +38,7 @@ export function AlamatFormScreen() {
         showBack
         scroll
         keyboardAvoiding
+        maxWidthClassName={isTablet ? 'max-w-2xl' : undefined}
       >
         {isEditing && detailQuery.isLoading ? (
           <View className="gap-3">

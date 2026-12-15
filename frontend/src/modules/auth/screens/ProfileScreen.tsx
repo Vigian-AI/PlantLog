@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { ApiError } from '../../../core/api';
 import { cn, initials } from '../../../shared/lib';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import {
   Badge,
@@ -43,6 +44,7 @@ export function ProfileScreen() {
     signOut,
   } = useAuth();
   const alamatQuery = useAlamatList();
+  const { isTablet } = useResponsive();
   const { colors, setColorScheme } = useThemeColors();
 
   const [selectedTheme, setSelectedTheme] = useState<ThemeOption>('system');
@@ -181,62 +183,49 @@ export function ProfileScreen() {
   }
 
   if (!isAuthenticated) {
+    const authPromptCard = (
+      <Card elevated className={isTablet ? 'flex-1' : undefined}>
+        <EmptyState
+          icon="person-circle-outline"
+          title="Belum masuk akun"
+          description="Masuk atau buat akun PlantLog untuk mengelola profil, buku alamat, dan transaksi tanaman hias."
+          className="py-6"
+        />
+        <View className="flex-row gap-2.5">
+          <Button
+            label="Masuk"
+            onPress={() => router.push('/(auth)/login')}
+            className="flex-1"
+          />
+          <Button
+            label="Daftar"
+            variant="secondary"
+            onPress={() => router.push('/(auth)/register')}
+            className="flex-1"
+          />
+        </View>
+      </Card>
+    );
+
     return (
       <Screen title="Profil" subtitle="AKUN & PENGATURAN" showBack scroll>
-        <View className="gap-4">
-          <Card elevated>
-            <EmptyState
-              icon="person-circle-outline"
-              title="Belum masuk akun"
-              description="Masuk atau buat akun PlantLog untuk mengelola profil, buku alamat, dan transaksi tanaman hias."
-              className="py-6"
-            />
-            <View className="flex-row gap-2.5">
-              <Button
-                label="Masuk"
-                onPress={() => router.push('/(auth)/login')}
-                className="flex-1"
-              />
-              <Button
-                label="Daftar"
-                variant="secondary"
-                onPress={() => router.push('/(auth)/register')}
-                className="flex-1"
-              />
-            </View>
-          </Card>
-
-          {themeSelectorCard}
-        </View>
+        {isTablet ? (
+          <View className="mx-auto w-full max-w-4xl flex-row items-start gap-5">
+            {authPromptCard}
+            <View className="flex-1">{themeSelectorCard}</View>
+          </View>
+        ) : (
+          <View className="gap-4">
+            {authPromptCard}
+            {themeSelectorCard}
+          </View>
+        )}
       </Screen>
     );
   }
 
-  return (
-    <Screen
-      title="Profil"
-      subtitle="AKUN & PENGATURAN"
-      showBack
-      rightSlot={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Keluar dari akun"
-          onPress={handleLogout}
-          disabled={loggingOut}
-          className="h-11 flex-row items-center gap-1.5 rounded-full border border-danger/35 bg-danger/10 px-3 active:opacity-75"
-        >
-          <Ionicons name="log-out-outline" size={16} color={colors.danger} />
-          <Text className="font-mono text-[10px] uppercase tracking-wider text-danger">
-            Keluar
-          </Text>
-        </Pressable>
-      }
-      scroll
-      keyboardAvoiding
-    >
-      <View className="gap-4">
-        {/* Botanical Member Hero Card */}
-        <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
+  const heroCard = (
+    <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
           <View
             pointerEvents="none"
             className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-leaf/25"
@@ -290,22 +279,23 @@ export function ProfileScreen() {
             </View>
           </View>
         </View>
+  );
 
-        {profileError ? (
-          <Card className="flex-row items-center justify-between gap-3 border-danger/40 bg-danger/10">
-            <Text className="flex-1 font-body text-[13px] text-danger">{profileError}</Text>
-            <Button
-              label="Muat Ulang"
-              size="sm"
-              variant="secondary"
-              loading={isProfileLoading}
-              onPress={() => void refreshProfile()}
-            />
-          </Card>
-        ) : null}
+  const profileErrorCard = profileError ? (
+    <Card className="flex-row items-center justify-between gap-3 border-danger/40 bg-danger/10">
+      <Text className="flex-1 font-body text-[13px] text-danger">{profileError}</Text>
+      <Button
+        label="Muat Ulang"
+        size="sm"
+        variant="secondary"
+        loading={isProfileLoading}
+        onPress={() => void refreshProfile()}
+      />
+    </Card>
+  ) : null;
 
-        {/* Menu Navigasi Alamat & Toko */}
-        <Card elevated className="p-0">
+  const navigationMenuCard = (
+    <Card elevated className="p-0">
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/profile/alamat')}
@@ -371,9 +361,10 @@ export function ProfileScreen() {
             </Pressable>
           ) : null}
         </Card>
+  );
 
-        {/* Edit Profil */}
-        <Card elevated className="gap-3.5">
+  const editProfileCard = (
+    <Card elevated className="gap-3.5">
           <View className="flex-row items-center gap-2.5">
             <View className="h-9 w-9 items-center justify-center rounded-xl bg-canvas dark:bg-canvas-dark">
               <Ionicons name="person-outline" size={18} color={colors.leaf} />
@@ -430,18 +421,66 @@ export function ProfileScreen() {
             fullWidth
           />
         </Card>
+  );
 
-        {themeSelectorCard}
+  const logoutButton = (
+    <Button
+      label="Keluar dari Akun"
+      variant="danger"
+      icon="log-out-outline"
+      loading={loggingOut}
+      onPress={handleLogout}
+      fullWidth
+    />
+  );
 
-        <Button
-          label="Keluar dari Akun"
-          variant="danger"
-          icon="log-out-outline"
-          loading={loggingOut}
+  return (
+    <Screen
+      title="Profil"
+      subtitle="AKUN & PENGATURAN"
+      showBack
+      rightSlot={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Keluar dari akun"
           onPress={handleLogout}
-          fullWidth
-        />
-      </View>
+          disabled={loggingOut}
+          className="h-11 flex-row items-center gap-1.5 rounded-full border border-danger/35 bg-danger/10 px-3 active:opacity-75"
+        >
+          <Ionicons name="log-out-outline" size={16} color={colors.danger} />
+          <Text className="font-mono text-[10px] uppercase tracking-wider text-danger">
+            Keluar
+          </Text>
+        </Pressable>
+      }
+      scroll
+      keyboardAvoiding
+    >
+      {isTablet ? (
+        <View className="gap-4">
+          {profileErrorCard}
+          <View className="flex-row items-start gap-5">
+            <View className="flex-1 gap-4">
+              {heroCard}
+              {navigationMenuCard}
+              {themeSelectorCard}
+            </View>
+            <View className="flex-1 gap-4">
+              {editProfileCard}
+              {logoutButton}
+            </View>
+          </View>
+        </View>
+      ) : (
+        <View className="gap-4">
+          {heroCard}
+          {profileErrorCard}
+          {navigationMenuCard}
+          {editProfileCard}
+          {themeSelectorCard}
+          {logoutButton}
+        </View>
+      )}
     </Screen>
   );
 }

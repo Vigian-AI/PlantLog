@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { isSupabaseConfigured } from '../../../core/supabase';
 import { cn } from '../../../shared/lib';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Card, Button, Screen } from '../../../shared/ui';
 import { useAuth } from '../hooks/AuthProvider';
@@ -23,13 +24,11 @@ const highlights = [
 
 export function AuthShell({ mode, headline, description, children }: AuthShellProps) {
   const { colors, isDark, toggleColorScheme } = useThemeColors();
+  const { isTablet } = useResponsive();
   const { enterPreviewMode } = useAuth();
 
-  return (
-    <Screen scroll keyboardAvoiding contentClassName="flex-grow justify-center py-6">
-      <View className="gap-5">
-        {/* Botanical Editorial Hero */}
-        <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
+  const heroCard = (
+    <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
           {/* Decorative translucent botanical rings */}
           <View
             pointerEvents="none"
@@ -133,67 +132,88 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
             </Pressable>
           </View>
         </View>
+  );
 
-        {/* Auth Form Card */}
-        <Card elevated className="gap-4 p-5">
-          {children}
-        </Card>
-
-        {/* Botanical Feature Pillars */}
-        <View className="flex-row justify-between gap-2">
-          {highlights.map((item) => (
-            <View
-              key={item.label}
-              className="flex-1 items-center gap-1.5 rounded-2xl border border-line/80 bg-paper/75 px-2 py-3 dark:border-line-dark dark:bg-paper-dark/80"
-            >
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-canvas dark:bg-canvas-dark">
-                <Ionicons name={item.icon} size={15} color={colors.leaf} />
-              </View>
-              <Text
-                numberOfLines={1}
-                className="font-mono text-[9px] uppercase tracking-wider text-moss dark:text-moss-dark"
-              >
-                {item.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Subtle Setup Hint & Interactive Preview when .env is missing */}
-        {!isSupabaseConfigured ? (
-          <View className="gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4">
-            <View className="flex-row items-start gap-2.5">
-              <Ionicons name="sparkles-outline" size={18} color={colors.warning} />
-              <View className="flex-1 gap-0.5">
-                <Text className="font-mono text-[10px] uppercase tracking-wider text-warning">
-                  Mode Pratinjau UI · Supabase Belum Diisi
-                </Text>
-                <Text className="font-body text-[12px] leading-4 text-moss dark:text-moss-dark">
-                  Ingin melihat desain bagian dalam aplikasi dulu sebelum mengisi frontend/.env? Coba masuk pratinjau:
-                </Text>
-              </View>
-            </View>
-            <View className="flex-row gap-2">
-              <Button
-                label="Pratinjau Pembeli"
-                variant="secondary"
-                size="sm"
-                icon="person-outline"
-                onPress={() => enterPreviewMode('pembeli')}
-                className="flex-1"
-              />
-              <Button
-                label="Pratinjau Penjual"
-                variant="secondary"
-                size="sm"
-                icon="storefront-outline"
-                onPress={() => enterPreviewMode('penjual')}
-                className="flex-1"
-              />
-            </View>
+  const featurePillars = (
+    <View className="flex-row justify-between gap-2">
+      {highlights.map((item) => (
+        <View
+          key={item.label}
+          className="flex-1 items-center gap-1.5 rounded-2xl border border-line/80 bg-paper/75 px-2 py-3 dark:border-line-dark dark:bg-paper-dark/80"
+        >
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-canvas dark:bg-canvas-dark">
+            <Ionicons name={item.icon} size={15} color={colors.leaf} />
           </View>
-        ) : null}
+          <Text
+            numberOfLines={1}
+            className="font-mono text-[9px] uppercase tracking-wider text-moss dark:text-moss-dark"
+          >
+            {item.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+
+  const previewBanner = !isSupabaseConfigured ? (
+    <View className="gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4">
+      <View className="flex-row items-start gap-2.5">
+        <Ionicons name="sparkles-outline" size={18} color={colors.warning} />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-mono text-[10px] uppercase tracking-wider text-warning">
+            Mode Pratinjau UI · Supabase Belum Diisi
+          </Text>
+          <Text className="font-body text-[12px] leading-4 text-moss dark:text-moss-dark">
+            Ingin melihat desain bagian dalam aplikasi dulu sebelum mengisi frontend/.env? Coba masuk pratinjau:
+          </Text>
+        </View>
       </View>
+      <View className="flex-row gap-2">
+        <Button
+          label="Pratinjau Pembeli"
+          variant="secondary"
+          size="sm"
+          icon="person-outline"
+          onPress={() => enterPreviewMode('pembeli')}
+          className="flex-1"
+        />
+        <Button
+          label="Pratinjau Penjual"
+          variant="secondary"
+          size="sm"
+          icon="storefront-outline"
+          onPress={() => enterPreviewMode('penjual')}
+          className="flex-1"
+        />
+      </View>
+    </View>
+  ) : null;
+
+  return (
+    <Screen scroll keyboardAvoiding contentClassName="flex-grow justify-center py-6">
+      {isTablet ? (
+        <View className="mx-auto w-full max-w-5xl flex-row items-start gap-6">
+          <View className="flex-1 gap-4">
+            {heroCard}
+            {featurePillars}
+          </View>
+          <View className="flex-1 gap-4">
+            <Card elevated className="gap-4 p-5">
+              {children}
+            </Card>
+            {previewBanner}
+          </View>
+        </View>
+      ) : (
+        <View className="gap-5">
+          {heroCard}
+          <Card elevated className="gap-4 p-5">
+            {children}
+          </Card>
+          {featurePillars}
+          {previewBanner}
+        </View>
+      )}
     </Screen>
   );
 }

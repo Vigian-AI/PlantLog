@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Alert, FlatList, Platform, Pressable, Text, View } from 'react-native';
+import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import {
   Badge,
@@ -100,6 +101,8 @@ function AlamatItemCard({
 
 export function AlamatListScreen() {
   const { colors } = useThemeColors();
+  const { isTablet } = useResponsive();
+  const numColumns = isTablet ? 2 : 1;
   const { data: alamatList = [], isLoading, error, refetch, isRefetching } = useAlamatList();
   const deleteMutation = useDeleteAlamat();
 
@@ -167,23 +170,27 @@ export function AlamatListScreen() {
           />
         ) : (
           <FlatList
+            key={`alamat-${numColumns}`}
             data={alamatList}
             keyExtractor={(item) => item.id}
+            numColumns={numColumns}
             refreshing={isRefetching}
             onRefresh={() => void refetch()}
-            contentContainerStyle={{ padding: 20, paddingBottom: 32, flexGrow: 1 }}
+            contentContainerStyle={{ padding: isTablet ? 18 : 20, paddingBottom: 32, flexGrow: 1 }}
             renderItem={({ item }) => (
-              <AlamatItemCard
-                item={item}
-                deleting={deleteMutation.isPending && deleteMutation.variables === item.id}
-                onEdit={() =>
-                  router.push({
-                    pathname: '/profile/alamat/form',
-                    params: { id: item.id },
-                  })
-                }
-                onDelete={() => confirmDelete(item)}
-              />
+              <View style={isTablet ? { width: '50%', paddingHorizontal: 6 } : undefined}>
+                <AlamatItemCard
+                  item={item}
+                  deleting={deleteMutation.isPending && deleteMutation.variables === item.id}
+                  onEdit={() =>
+                    router.push({
+                      pathname: '/profile/alamat/form',
+                      params: { id: item.id },
+                    })
+                  }
+                  onDelete={() => confirmDelete(item)}
+                />
+              </View>
             )}
             ListEmptyComponent={
               <EmptyState
