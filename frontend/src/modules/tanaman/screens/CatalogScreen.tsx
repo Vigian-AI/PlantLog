@@ -35,11 +35,15 @@ const categories: { label: string; value: Difficulty | 'semua' }[] = [
 function PlantCard({
   plant,
   qtyInCart,
+  isFavorite,
+  onToggleFavorite,
   onOpenDetail,
   onAddOrder,
 }: {
   plant: Plant;
   qtyInCart: number;
+  isFavorite: boolean;
+  onToggleFavorite: (id: string) => void;
   onOpenDetail: (plant: Plant) => void;
   onAddOrder: (plant: Plant) => void;
 }) {
@@ -71,6 +75,14 @@ function PlantCard({
               <Text className="font-mono text-xs text-paper">{photoCount} Foto</Text>
             </View>
           ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isFavorite ? 'Hapus dari wishlist' : 'Tambah ke wishlist'}
+            onPress={() => onToggleFavorite(plant.id)}
+            className="absolute right-2 top-2 h-10 w-10 items-center justify-center rounded-full bg-paper/95 dark:bg-paper-dark/95"
+          >
+            <Icon3D name={isFavorite ? 'heart' : 'heartMuted'} size={20} />
+          </Pressable>
         </View>
       </Pressable>
       <View className="gap-1.5 p-3">
@@ -129,6 +141,8 @@ export default function App() {
   const localCatalog = useLocalCatalog();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<Difficulty | 'semua'>('semua');
+  const [showWishlist, setShowWishlist] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [remotePlants, setRemotePlants] = useState<Plant[] | null>(null);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
@@ -174,8 +188,9 @@ export default function App() {
   const visiblePlants = useMemo(() => {
     const matching = plants.filter(
       (plant) =>
-        selectedCategory === 'semua' ||
-        plant.tingkat_kesulitan === selectedCategory,
+        (!showWishlist || favorites.includes(plant.id)) &&
+        (selectedCategory === 'semua' ||
+          plant.tingkat_kesulitan === selectedCategory),
     );
     if (search.trim()) {
       const needle = search.trim().toLocaleLowerCase('id-ID');
@@ -184,7 +199,13 @@ export default function App() {
       );
     }
     return matching;
-  }, [plants, search, selectedCategory]);
+  }, [favorites, plants, search, selectedCategory, showWishlist]);
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
 
   return (
     <SafeAreaView
@@ -214,6 +235,14 @@ export default function App() {
             onPress={() => router.push('/pesanan')}
           >
             <Icon3D name="receipt" size={24} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Wishlist"
+            className="h-10 w-10 items-center justify-center"
+            onPress={() => setShowWishlist((prev) => !prev)}
+          >
+            <Icon3D name={showWishlist ? 'heart' : 'heartMuted'} size={24} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -318,7 +347,7 @@ export default function App() {
             <View className="mb-3 flex-row items-end justify-between gap-2">
               <View className="flex-1">
                 <Text numberOfLines={1} className="font-display text-xl text-ink dark:text-ink-dark">
-                  Stok Tanaman Toko
+                  {showWishlist ? 'Wishlist' : 'Stok Tanaman Toko'}
                 </Text>
                 <Text numberOfLines={1} className="font-mono text-xs tracking-wider text-muted dark:text-muted-dark">
                   PILIH TANAMAN UNTUK CATAT PESANAN
@@ -352,6 +381,8 @@ export default function App() {
               <PlantCard
                 plant={item}
                 qtyInCart={qtyInCart}
+                isFavorite={favorites.includes(item.id)}
+                onToggleFavorite={toggleFavorite}
                 onOpenDetail={(plant) =>
                   router.push({
                     pathname: '/tanaman/[id]',
@@ -373,10 +404,12 @@ export default function App() {
             <View className="items-center py-12">
               <Icon3D name="plant" size={48} />
               <Text className="mt-3 font-display text-[18px] text-ink dark:text-ink-dark">
-                Belum ada tanaman
+                {showWishlist ? 'Wishlist masih kosong' : 'Belum ada tanaman'}
               </Text>
               <Text className="mt-1 text-center font-body text-[13px] text-muted dark:text-muted-dark">
-                Coba kata kunci lain atau periksa koneksi katalog.
+                {showWishlist
+                  ? 'Simpan tanaman favorit dengan ikon hati.'
+                  : 'Coba kata kunci lain atau periksa koneksi katalog.'}
               </Text>
             </View>
           )
@@ -501,24 +534,29 @@ export default function App() {
       <View className="border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
         <View className="w-full max-w-xl flex-row justify-around self-center">
         {[
-          { label: 'Katalog', icon: 'plant' as const, active: true },
+          { label: 'Katalog', icon: 'plant' as const, active: !showWishlist },
           { label: 'Pesanan', icon: 'receipt' as const, active: false },
           { label: 'Jurnal', icon: 'book' as const, active: false },
           { label: 'Toko', icon: 'store' as const, active: false },
+          { label: 'Profil', icon: 'person' as const, active: false },
         ].map((item) => (
           <Pressable
             key={item.label}
             accessibilityRole="button"
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active }}
-            className="min-w-[72px] items-center justify-center gap-1 px-2 py-1"
+            className="min-w-[60px] items-center justify-center gap-1 px-2 py-1"
             onPress={() => {
-              if (item.label === 'Pesanan') {
+              if (item.label === 'Katalog') {
+                setShowWishlist(false);
+              } else if (item.label === 'Pesanan') {
                 router.push('/pesanan');
               } else if (item.label === 'Jurnal') {
                 router.push('/jurnal');
               } else if (item.label === 'Toko') {
                 router.push('/toko');
+              } else if (item.label === 'Profil') {
+                router.push('/profile');
               }
             }}
           >
