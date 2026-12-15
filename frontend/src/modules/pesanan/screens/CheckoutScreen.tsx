@@ -137,7 +137,7 @@ export function CheckoutScreen() {
 
   const orderItems: CartItem[] = useMemo(() => {
     if (cartItems.length > 0) {
-      return cartItems;
+      return cartItems.filter((item) => item.selected !== false);
     }
     if (!params.tanamanId) {
       return [];
@@ -339,7 +339,7 @@ export function CheckoutScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Catat Pesanan</Text>
+        <Text className="font-display text-lg text-ink">Checkout Pesanan</Text>
         <View className="h-9 w-9 items-center justify-center">
           <Icon3D name="shield" size={26} />
         </View>

@@ -282,7 +282,7 @@ export default function App() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Keranjang Belanja"
-            onPress={() => router.push('/checkout')}
+            onPress={() => router.push('/keranjang')}
             className="relative h-11 w-11 items-center justify-center rounded-full border border-line bg-paper dark:border-line-dark dark:bg-paper-dark"
           >
             <Icon3D name="cart" size={22} />

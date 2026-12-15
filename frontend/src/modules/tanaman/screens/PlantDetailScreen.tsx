@@ -316,7 +316,7 @@ export function PlantDetailScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Keranjang"
-          onPress={() => router.push('/checkout')}
+          onPress={() => router.push('/keranjang')}
           className="h-9 w-9 items-center justify-center"
         >
           <Icon3D name="cart" size={22} />

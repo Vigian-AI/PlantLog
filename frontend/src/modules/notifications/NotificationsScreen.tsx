@@ -95,7 +95,7 @@ export function NotificationsScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Keranjang"
-          onPress={() => router.push('/checkout')}
+          onPress={() => router.push('/keranjang')}
           className="relative h-10 w-10 items-center justify-center rounded-full border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
         >
           <Icon3D name="cart" size={22} />

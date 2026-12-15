@@ -10,6 +10,7 @@ export type CartItem = {
   harga: number;
   stok_pot: number;
   jumlah: number;
+  selected?: boolean;
 };
 
 export type StoreCartGroup = {
@@ -85,6 +86,7 @@ export function addToCart(
         harga: plant.harga,
         stok_pot: plant.stok_pot,
         jumlah: 1,
+        selected: true,
       },
     ];
   }
@@ -107,6 +109,20 @@ export function updateCartQty(tanamanId: string, delta: number) {
 
 export function removeFromCart(tanamanId: string) {
   cartItems = cartItems.filter((item) => item.tanaman_id !== tanamanId);
+  emit();
+}
+
+export function toggleSelectItem(tanamanId: string) {
+  cartItems = cartItems.map((item) =>
+    item.tanaman_id === tanamanId
+      ? { ...item, selected: item.selected === false ? true : false }
+      : item,
+  );
+  emit();
+}
+
+export function toggleSelectAll(selected: boolean) {
+  cartItems = cartItems.map((item) => ({ ...item, selected }));
   emit();
 }
 
@@ -134,6 +150,8 @@ export function useCart() {
     addToCart,
     updateCartQty,
     removeFromCart,
+    toggleSelectItem,
+    toggleSelectAll,
     clearCart,
   };
 }
