@@ -107,16 +107,16 @@ function PlantCard({
 
         <Pressable
           onPress={() => onOpenStore(plant)}
-          className="flex-row items-center gap-1 self-start active:opacity-75"
+          className="flex-row items-center gap-1 active:opacity-75"
         >
           <Icon3D name="store" size={13} />
-          <Text numberOfLines={1} className="font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
+          <Text numberOfLines={1} className="min-w-0 flex-1 font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
             {plant.nama_toko || 'PlantLog Nursery'}
           </Text>
         </Pressable>
 
-        <View className="mt-1 flex-row items-center justify-between gap-2">
-          <Text className="font-bold text-base text-rust dark:text-rust-dark">
+        <View className="mt-1 flex-row items-center justify-between gap-1.5">
+          <Text numberOfLines={1} className="min-w-0 flex-1 font-bold text-sm text-rust dark:text-rust-dark">
             {rupiah(plant.harga)}
           </Text>
           <Pressable
@@ -128,7 +128,7 @@ function PlantCard({
             }
             disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
             onPress={() => onAddOrder(plant)}
-            className={`h-9 flex-row items-center gap-1 rounded-xl px-2.5 ${
+            className={`h-8 shrink-0 items-center justify-center rounded-xl px-3 ${
               isOwnPlant
                 ? 'bg-border dark:bg-border-dark'
                 : qtyInCart > 0
@@ -136,15 +136,14 @@ function PlantCard({
                   : 'bg-ink'
             } ${isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-65' : 'active:opacity-85'}`}
           >
-            {!isOwnPlant ? <Icon3D name="cartPlus" size={16} /> : null}
-            <Text className={`font-medium text-xs ${isOwnPlant ? 'text-muted dark:text-muted-dark' : 'text-paper'}`}>
+            <Text className={`font-bold text-sm ${isOwnPlant ? 'text-muted dark:text-muted-dark' : 'text-paper'}`}>
               {isOwnPlant
-                ? 'Toko Anda'
+                ? 'Milikmu'
                 : plant.stok_pot <= 0
                   ? 'Habis'
                   : qtyInCart > 0
-                    ? `(${qtyInCart})`
-                    : 'Tambah'}
+                    ? `+ (${qtyInCart})`
+                    : '+'}
             </Text>
           </Pressable>
         </View>
