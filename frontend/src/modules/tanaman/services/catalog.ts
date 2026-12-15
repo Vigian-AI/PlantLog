@@ -143,3 +143,72 @@ export async function createPlant(
     throw err;
   }
 }
+
+export async function updatePlant(
+  id: string,
+  patch: Partial<CreatePlantPayload>,
+  token?: string,
+): Promise<Plant> {
+  const applyLocal = (): Plant => {
+    let updated: Plant | null = null;
+    localCatalog = localCatalog.map((item) => {
+      if (item.id === id) {
+        updated = { ...item, ...patch };
+        return updated;
+      }
+      return item;
+    });
+    if (!updated) {
+      throw new Error('Produk tidak ditemukan.');
+    }
+    emitCatalogChange();
+    return updated;
+  };
+
+  if (!getApiUrl()) {
+    return applyLocal();
+  }
+  try {
+    const { galeri_foto: _omit, ...remotePatch } = patch;
+    const updated = await apiRequest<Plant>(`/tanaman/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: remotePatch,
+      token,
+    });
+    localCatalog = localCatalog.map((item) =>
+      item.id === id ? { ...item, ...updated } : item,
+    );
+    emitCatalogChange();
+    return updated;
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return applyLocal();
+    }
+    throw err;
+  }
+}
+
+export async function deletePlant(id: string, token?: string): Promise<void> {
+  const removeLocal = () => {
+    localCatalog = localCatalog.filter((item) => item.id !== id);
+    emitCatalogChange();
+  };
+
+  if (!getApiUrl()) {
+    removeLocal();
+    return;
+  }
+  try {
+    await apiRequest<unknown>(`/tanaman/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token,
+    });
+    removeLocal();
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      removeLocal();
+      return;
+    }
+    throw err;
+  }
+}

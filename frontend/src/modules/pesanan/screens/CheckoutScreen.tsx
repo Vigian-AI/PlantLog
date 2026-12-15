@@ -235,9 +235,9 @@ export function CheckoutScreen() {
         </View>
         <Pressable
           onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-2.5 py-1"
+          className="rounded border border-border bg-canvas px-3 py-1.5"
         >
-          <Text className="font-mono text-[10px] text-moss">+ Tambah</Text>
+          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
         </Pressable>
       </View>
 
@@ -255,10 +255,10 @@ export function CheckoutScreen() {
               width={46}
             />
             <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-sm text-ink" numberOfLines={2}>
+              <Text className="font-medium text-base text-ink" numberOfLines={2}>
                 {item.nama_tanaman}
               </Text>
-              <Text className="font-bold text-xs text-rust">
+              <Text className="font-bold text-sm text-rust">
                 {rupiah(item.harga * item.jumlah)}
               </Text>
             </View>
@@ -266,23 +266,23 @@ export function CheckoutScreen() {
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">-</Text>
+                  <Text className="font-bold text-base text-ink">-</Text>
                 </Pressable>
-                <Text className="w-5 text-center font-mono text-xs text-ink">
+                <Text className="w-6 text-center font-mono text-sm text-ink">
                   {item.jumlah}
                 </Text>
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">+</Text>
+                  <Text className="font-bold text-base text-ink">+</Text>
                 </Pressable>
               </View>
             ) : (
-              <View className="rounded bg-canvas px-2 py-0.5">
-                <Text className="font-mono text-xs text-muted">x{item.jumlah}</Text>
+              <View className="rounded bg-canvas px-2.5 py-1">
+                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
               </View>
             )}
           </View>
@@ -406,9 +406,9 @@ export function CheckoutScreen() {
         </View>
         <Pressable
           onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-2.5 py-1"
+          className="rounded border border-border bg-canvas px-3 py-1.5"
         >
-          <Text className="font-mono text-[10px] text-moss">+ Tambah</Text>
+          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
         </Pressable>
       </View>
 
@@ -426,10 +426,10 @@ export function CheckoutScreen() {
               width={46}
             />
             <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-sm text-ink" numberOfLines={2}>
+              <Text className="font-medium text-base text-ink" numberOfLines={2}>
                 {item.nama_tanaman}
               </Text>
-              <Text className="font-bold text-xs text-rust">
+              <Text className="font-bold text-sm text-rust">
                 {rupiah(item.harga * item.jumlah)}
               </Text>
             </View>
@@ -437,23 +437,23 @@ export function CheckoutScreen() {
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">-</Text>
+                  <Text className="font-bold text-base text-ink">-</Text>
                 </Pressable>
-                <Text className="w-5 text-center font-mono text-xs text-ink">
+                <Text className="w-6 text-center font-mono text-sm text-ink">
                   {item.jumlah}
                 </Text>
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">+</Text>
+                  <Text className="font-bold text-base text-ink">+</Text>
                 </Pressable>
               </View>
             ) : (
-              <View className="rounded bg-canvas px-2 py-0.5">
-                <Text className="font-mono text-xs text-muted">x{item.jumlah}</Text>
+              <View className="rounded bg-canvas px-2.5 py-1">
+                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
               </View>
             )}
           </View>
@@ -474,7 +474,7 @@ export function CheckoutScreen() {
                   <Icon3D name={opt.icon} size={22} />
                   <View>
                     <Text className="font-medium text-sm text-ink">{opt.label}</Text>
-                    <Text className="font-mono text-[11px] text-muted">
+                    <Text className="font-mono text-xs text-muted">
                       {opt.kurir === 'ambil_sendiri' ? opt.estimasi : `Estimasi ${opt.estimasi}`}
                     </Text>
                   </View>
@@ -515,9 +515,9 @@ export function CheckoutScreen() {
         </View>
         <Pressable
           onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-2.5 py-1"
+          className="rounded border border-border bg-canvas px-3 py-1.5"
         >
-          <Text className="font-mono text-[10px] text-moss">+ Tambah</Text>
+          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
         </Pressable>
       </View>
 
@@ -535,10 +535,10 @@ export function CheckoutScreen() {
               width={46}
             />
             <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-sm text-ink" numberOfLines={2}>
+              <Text className="font-medium text-base text-ink" numberOfLines={2}>
                 {item.nama_tanaman}
               </Text>
-              <Text className="font-bold text-xs text-rust">
+              <Text className="font-bold text-sm text-rust">
                 {rupiah(item.harga * item.jumlah)}
               </Text>
             </View>
@@ -546,23 +546,23 @@ export function CheckoutScreen() {
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">-</Text>
+                  <Text className="font-bold text-base text-ink">-</Text>
                 </Pressable>
-                <Text className="w-5 text-center font-mono text-xs text-ink">
+                <Text className="w-6 text-center font-mono text-sm text-ink">
                   {item.jumlah}
                 </Text>
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">+</Text>
+                  <Text className="font-bold text-base text-ink">+</Text>
                 </Pressable>
               </View>
             ) : (
-              <View className="rounded bg-canvas px-2 py-0.5">
-                <Text className="font-mono text-xs text-muted">x{item.jumlah}</Text>
+              <View className="rounded bg-canvas px-2.5 py-1">
+                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
               </View>
             )}
           </View>
@@ -620,9 +620,9 @@ export function CheckoutScreen() {
         </View>
         <Pressable
           onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-2.5 py-1"
+          className="rounded border border-border bg-canvas px-3 py-1.5"
         >
-          <Text className="font-mono text-[10px] text-moss">+ Tambah</Text>
+          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
         </Pressable>
       </View>
 
@@ -640,10 +640,10 @@ export function CheckoutScreen() {
               width={46}
             />
             <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-sm text-ink" numberOfLines={2}>
+              <Text className="font-medium text-base text-ink" numberOfLines={2}>
                 {item.nama_tanaman}
               </Text>
-              <Text className="font-bold text-xs text-rust">
+              <Text className="font-bold text-sm text-rust">
                 {rupiah(item.harga * item.jumlah)}
               </Text>
             </View>
@@ -651,23 +651,23 @@ export function CheckoutScreen() {
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, -1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">-</Text>
+                  <Text className="font-bold text-base text-ink">-</Text>
                 </Pressable>
-                <Text className="w-5 text-center font-mono text-xs text-ink">
+                <Text className="w-6 text-center font-mono text-sm text-ink">
                   {item.jumlah}
                 </Text>
                 <Pressable
                   onPress={() => updateCartQty(item.tanaman_id, 1)}
-                  className="h-7 w-7 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
                 >
-                  <Text className="font-bold text-sm text-ink">+</Text>
+                  <Text className="font-bold text-base text-ink">+</Text>
                 </Pressable>
               </View>
             ) : (
-              <View className="rounded bg-canvas px-2 py-0.5">
-                <Text className="font-mono text-xs text-muted">x{item.jumlah}</Text>
+              <View className="rounded bg-canvas px-2.5 py-1">
+                <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
               </View>
             )}
           </View>
@@ -763,8 +763,8 @@ export function CheckoutScreen() {
       {!isTablet ? (
         <View className="flex-row items-center justify-between border-t border-line bg-paper px-4 py-3">
           <View>
-            <Text className="font-body text-[11px] text-muted">Total Pembayaran</Text>
-            <Text className="font-bold text-lg text-rust">{rupiah(estimatedTotal)}</Text>
+            <Text className="font-body text-xs text-muted">Total Pembayaran</Text>
+            <Text className="font-bold text-xl text-rust">{rupiah(estimatedTotal)}</Text>
           </View>
           <View className="w-44">
             <Button

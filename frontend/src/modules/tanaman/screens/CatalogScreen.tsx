@@ -80,26 +80,26 @@ function PlantCard({
             </View>
           )}
           {photoCount > 1 ? (
-            <View className="absolute bottom-2 right-2 rounded bg-ink/80 px-1.5 py-0.5">
-              <Text className="font-mono text-[9px] text-paper">{photoCount} Foto</Text>
+            <View className="absolute bottom-2 right-2 rounded bg-ink/80 px-2 py-0.5">
+              <Text className="font-mono text-xs text-paper">{photoCount} Foto</Text>
             </View>
           ) : null}
         </View>
       </Pressable>
-      <View className="gap-1 p-3">
+      <View className="gap-1.5 p-3">
         <Pressable onPress={() => onOpenDetail(plant)}>
-          <Text className="min-h-8 font-display text-[15px] leading-[17px] text-ink">
+          <Text className="min-h-10 font-display text-base leading-5 text-ink">
             {plant.nama_tanaman}
           </Text>
-          <Text className="font-mono text-[9px] uppercase tracking-wider text-muted">
+          <Text className="font-mono text-xs uppercase tracking-wider text-muted">
             {plant.kode_spesimen
               ? `PL · ${plant.kode_spesimen}`
               : 'TANAMAN PILIHAN'}
           </Text>
         </Pressable>
         <View className="mt-1 flex-row items-center justify-between">
-          <Text className="font-bold text-[14px] text-rust">{rupiah(plant.harga)}</Text>
-          <Text className="font-mono text-[9px] text-moss">
+          <Text className="font-bold text-base text-rust">{rupiah(plant.harga)}</Text>
+          <Text className="font-mono text-xs text-moss">
             {plant.stok_pot > 0 ? `STOK ${plant.stok_pot}` : 'HABIS'}
           </Text>
         </View>
@@ -108,11 +108,11 @@ function PlantCard({
           accessibilityLabel={`Tambah ${plant.nama_tanaman} ke pesanan`}
           disabled={plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
           onPress={() => onAddOrder(plant)}
-          className={`mt-2 h-8 items-center justify-center rounded ${
+          className={`mt-2 h-10 items-center justify-center rounded ${
             qtyInCart > 0 ? 'bg-leaf' : 'bg-ink'
           } ${plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot ? 'opacity-40' : 'active:opacity-85'}`}
         >
-          <Text className="font-medium text-xs text-paper">
+          <Text className="font-medium text-sm text-paper">
             {plant.stok_pot <= 0
               ? 'Stok Habis'
               : qtyInCart > 0
@@ -213,8 +213,8 @@ export default function App() {
     >
       <View className={`w-full max-w-6xl self-center flex-row items-center justify-between pb-3 pt-2 ${isTablet ? 'px-6' : 'px-[18px]'}`}>
         <View>
-          <Text className="font-display text-[28px] tracking-tight text-ink">PlantLog</Text>
-          <Text className="font-mono text-[8px] tracking-wider text-muted">
+          <Text className="font-display text-[30px] tracking-tight text-ink">PlantLog</Text>
+          <Text className="font-mono text-xs tracking-wider text-muted">
             KATALOG TOKO · JL. CEMPAKA 14
           </Text>
         </View>
@@ -222,10 +222,10 @@ export default function App() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tambah Produk"
-            className="h-9 flex-row items-center gap-1 rounded border border-ink bg-ink px-3"
+            className="h-10 flex-row items-center gap-1 rounded border border-ink bg-ink px-3.5"
             onPress={() => router.push('/tanaman/tambah')}
           >
-            <Text className="font-medium text-xs text-paper">+ Produk</Text>
+            <Text className="font-medium text-sm text-paper">+ Produk</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -296,7 +296,7 @@ export default function App() {
                     }`}
                   >
                     <Text
-                      className={`font-mono text-[10px] ${
+                      className={`font-mono text-xs ${
                         active ? 'text-canvas' : 'text-moss'
                       }`}
                     >
@@ -308,27 +308,27 @@ export default function App() {
             </ScrollView>
             <View className="mb-3 flex-row items-end justify-between gap-2">
               <View className="flex-1">
-                <Text numberOfLines={1} className="font-display text-[18px] text-ink">
+                <Text numberOfLines={1} className="font-display text-xl text-ink">
                   Stok Tanaman Toko
                 </Text>
-                <Text numberOfLines={1} className="font-mono text-[9px] tracking-wider text-muted">
+                <Text numberOfLines={1} className="font-mono text-xs tracking-wider text-muted">
                   PILIH TANAMAN UNTUK CATAT PESANAN
                 </Text>
               </View>
-              <Text className="shrink-0 whitespace-nowrap font-mono text-[10px] text-moss">
+              <Text className="shrink-0 whitespace-nowrap font-mono text-xs text-moss">
                 {visiblePlants.length.toString().padStart(2, '0')} SPESIMEN
               </Text>
             </View>
             {apiUrl ? (
               error ? (
                 <View className="mb-3 rounded border border-rust/30 bg-paper px-3 py-2">
-                  <Text className="font-body text-[13px] text-rust">{error}</Text>
+                  <Text className="font-body text-sm text-rust">{error}</Text>
                 </View>
               ) : null
             ) : (
               <View className="mb-3 flex-row items-center gap-2 rounded border border-border bg-paper px-3 py-2">
                 <View className="h-2 w-2 rounded-full bg-rust" />
-                <Text className="font-mono text-[9px] text-moss">
+                <Text className="font-mono text-xs text-moss">
                   PRATINJAU · API BELUM TERHUBUNG
                 </Text>
               </View>
@@ -380,30 +380,30 @@ export default function App() {
             style={{ width: isWideTablet ? 360 : 300 }}
             className="min-h-0 border-l border-line bg-paper"
           >
-            <View className="flex-row items-center justify-between border-b border-line px-4 py-3">
+            <View className="flex-row items-center justify-between border-b border-line px-4 py-3.5">
               <View>
-                <Text className="font-display text-base text-ink">Ringkasan Pesanan</Text>
-                <Text className="font-mono text-[10px] text-muted">
+                <Text className="font-display text-lg text-ink">Ringkasan Pesanan</Text>
+                <Text className="font-mono text-xs text-muted">
                   {totalCount} TANAMAN DIPILIH
                 </Text>
               </View>
               {cartItems.length > 0 ? (
-                <Pressable onPress={clearCart} className="rounded bg-canvas px-2.5 py-1">
-                  <Text className="font-mono text-[10px] text-rust">Kosongkan</Text>
+                <Pressable onPress={clearCart} className="rounded bg-canvas px-3 py-1.5">
+                  <Text className="font-mono text-xs text-rust">Kosongkan</Text>
                 </Pressable>
               ) : null}
             </View>
 
             <ScrollView
               className="min-h-0 flex-1"
-              contentContainerClassName="gap-2.5 p-4"
+              contentContainerClassName="gap-3 p-4"
               showsVerticalScrollIndicator={false}
             >
               {cartItems.length === 0 ? (
                 <View className="items-center gap-2 py-12">
-                  <Icon3D name="receipt" size={38} />
-                  <Text className="font-display text-sm text-ink">Belum ada item</Text>
-                  <Text className="text-center font-body text-xs text-muted">
+                  <Icon3D name="receipt" size={42} />
+                  <Text className="font-display text-base text-ink">Belum ada item</Text>
+                  <Text className="text-center font-body text-sm text-muted">
                     Tap "+ Pesanan" pada katalog di sebelah kiri untuk menambahkan satu atau lebih tanaman.
                   </Text>
                 </View>
@@ -411,37 +411,37 @@ export default function App() {
                 cartItems.map((c) => (
                   <View
                     key={c.tanaman_id}
-                    className="flex-row items-center gap-2.5 rounded border border-line bg-canvas p-2.5"
+                    className="flex-row items-center gap-3 rounded border border-line bg-canvas p-3"
                   >
                     <ProductThumb
                       fotoTanaman={c.foto_tanaman}
                       tanamanId={c.tanaman_id}
                       namaTanaman={c.nama_tanaman}
-                      width={38}
+                      width={44}
                     />
                     <View className="flex-1 gap-0.5">
-                      <Text className="font-medium text-xs text-ink" numberOfLines={2}>
+                      <Text className="font-medium text-sm text-ink" numberOfLines={2}>
                         {c.nama_tanaman}
                       </Text>
-                      <Text className="font-mono text-[11px] text-rust">
+                      <Text className="font-mono text-sm text-rust">
                         {rupiah(c.harga * c.jumlah)}
                       </Text>
                     </View>
                     <View className="flex-row items-center gap-1.5">
                       <Pressable
                         onPress={() => updateCartQty(c.tanaman_id, -1)}
-                        className="h-7 w-7 items-center justify-center rounded border border-border bg-paper"
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-paper"
                       >
-                        <Text className="font-bold text-sm text-ink">-</Text>
+                        <Text className="font-bold text-base text-ink">-</Text>
                       </Pressable>
-                      <Text className="w-5 text-center font-mono text-xs text-ink">
+                      <Text className="w-6 text-center font-mono text-sm text-ink">
                         {c.jumlah}
                       </Text>
                       <Pressable
                         onPress={() => updateCartQty(c.tanaman_id, 1)}
-                        className="h-7 w-7 items-center justify-center rounded border border-border bg-paper"
+                        className="h-9 w-9 items-center justify-center rounded border border-border bg-paper"
                       >
-                        <Text className="font-bold text-sm text-ink">+</Text>
+                        <Text className="font-bold text-base text-ink">+</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -449,10 +449,10 @@ export default function App() {
               )}
             </ScrollView>
 
-            <View className="gap-2.5 border-t border-line bg-paper p-4">
+            <View className="gap-3 border-t border-line bg-paper p-4">
               <View className="flex-row items-center justify-between">
-                <Text className="font-body text-xs text-muted">Subtotal</Text>
-                <Text className="font-bold text-lg text-rust">{rupiah(subtotal)}</Text>
+                <Text className="font-body text-sm text-muted">Subtotal</Text>
+                <Text className="font-bold text-xl text-rust">{rupiah(subtotal)}</Text>
               </View>
               <Button
                 title="Lanjut Catat Pesanan"
@@ -466,19 +466,19 @@ export default function App() {
       </View>
 
       {!isTablet && totalCount > 0 ? (
-        <View className="flex-row items-center justify-between border-t border-line bg-paper px-4 py-2.5">
+        <View className="flex-row items-center justify-between border-t border-line bg-paper px-4 py-3">
           <View>
-            <Text className="font-mono text-[10px] text-muted">{totalCount} TANAMAN DIPILIH</Text>
-            <Text className="font-bold text-base text-rust">{rupiah(subtotal)}</Text>
+            <Text className="font-mono text-xs text-muted">{totalCount} TANAMAN DIPILIH</Text>
+            <Text className="font-bold text-lg text-rust">{rupiah(subtotal)}</Text>
           </View>
           <View className="flex-row items-center gap-2">
             <Pressable
               onPress={clearCart}
-              className="rounded border border-border bg-canvas px-2.5 py-2"
+              className="rounded border border-border bg-canvas px-3 py-2.5"
             >
-              <Text className="font-mono text-[10px] text-rust">Reset</Text>
+              <Text className="font-mono text-xs text-rust">Reset</Text>
             </Pressable>
-            <View className="w-36">
+            <View className="w-40">
               <Button
                 title="Catat Pesanan"
                 icon="arrowRight"
@@ -502,7 +502,7 @@ export default function App() {
             accessibilityRole="button"
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.active }}
-            className="min-w-[64px] items-center justify-center gap-1 px-2 py-1"
+            className="min-w-[72px] items-center justify-center gap-1 px-2 py-1"
             onPress={() => {
               if (item.label === 'Pesanan') {
                 router.push('/pesanan');
@@ -513,9 +513,9 @@ export default function App() {
               }
             }}
           >
-            <Icon3D name={item.icon} size={24} />
+            <Icon3D name={item.icon} size={26} />
             <Text
-              className={`font-mono text-[9px] ${
+              className={`font-mono text-xs ${
                 item.active ? 'text-ink' : 'text-muted'
               }`}
             >

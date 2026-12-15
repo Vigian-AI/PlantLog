@@ -108,7 +108,7 @@ export function OrderListScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="px-2"
+          contentContainerClassName="mx-auto w-full max-w-6xl px-3"
         >
           {statusTabs.map((tab) => {
             const active = activeTab === tab.key;
@@ -116,13 +116,13 @@ export function OrderListScreen() {
               <Pressable
                 key={tab.key}
                 onPress={() => setActiveTab(tab.key)}
-                className={`flex-row items-center gap-1.5 border-b-2 px-3.5 py-2.5 ${
+                className={`flex-row items-center gap-2 border-b-2 px-4 py-3 ${
                   active ? 'border-rust' : 'border-transparent'
                 }`}
               >
-                <Icon3D name={tab.icon} size={16} />
+                <Icon3D name={tab.icon} size={24} />
                 <Text
-                  className={`font-medium text-xs ${
+                  className={`font-medium text-sm ${
                     active ? 'text-rust' : 'text-muted'
                   }`}
                 >
@@ -172,8 +172,8 @@ export function OrderListScreen() {
             <Card className="gap-3">
               <View className="flex-row items-center justify-between border-b border-line pb-2">
                 <View className="flex-row items-center gap-1.5">
-                  <Icon3D name="store" size={18} />
-                  <Text className="font-mono text-xs text-ink">{item.kode}</Text>
+                  <Icon3D name="store" size={20} />
+                  <Text className="font-mono text-sm text-ink">{item.kode}</Text>
                 </View>
                 <OrderStatusBadge status={item.status} />
               </View>
@@ -183,20 +183,20 @@ export function OrderListScreen() {
                   fotoTanaman={item.items?.[0]?.foto_tanaman}
                   tanamanId={item.items?.[0]?.tanaman_id}
                   namaTanaman={item.items?.[0]?.nama_tanaman}
-                  width={48}
+                  width={52}
                 />
-                <View className="flex-1 gap-1">
-                  <Text className="font-medium text-sm text-ink">
+                <View className="flex-1 gap-1.5">
+                  <Text className="font-medium text-base text-ink">
                     {item.items?.[0]?.nama_tanaman ?? 'Pesanan Tanaman PlantLog'}
                   </Text>
                   <View className="flex-row items-center gap-2">
                     {item.kurir ? (
-                      <View className="flex-row items-center gap-1 rounded bg-canvas px-2 py-0.5">
+                      <View className="flex-row items-center gap-1.5 rounded bg-canvas px-2.5 py-1">
                         <Icon3D
                           name={item.kurir === 'ambil_sendiri' ? 'store' : 'truck'}
-                          size={14}
+                          size={16}
                         />
-                        <Text className="font-mono text-[10px] uppercase text-moss">
+                        <Text className="font-mono text-xs uppercase text-moss">
                           {item.kurir === 'ambil_sendiri' ? 'Ambil Sendiri' : item.kurir}
                           {item.no_resi ? ` · ${item.no_resi}` : ''}
                         </Text>
@@ -206,20 +206,20 @@ export function OrderListScreen() {
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between border-t border-line pt-2">
+              <View className="flex-row items-center justify-between border-t border-line pt-2.5">
                 <View>
-                  <Text className="font-body text-[11px] text-muted">Total Pesanan</Text>
-                  <Text className="font-bold text-base text-rust">{rupiah(item.total)}</Text>
+                  <Text className="font-body text-xs text-muted">Total Pesanan</Text>
+                  <Text className="font-bold text-lg text-rust">{rupiah(item.total)}</Text>
                 </View>
-                <View className="flex-row items-center gap-1 rounded border border-border bg-canvas px-3 py-1.5">
-                  <Text className="font-medium text-xs text-ink">
+                <View className="flex-row items-center gap-1.5 rounded border border-border bg-canvas px-3.5 py-2">
+                  <Text className="font-medium text-sm text-ink">
                     {item.status === 'menunggu_bayar'
                       ? 'Tagihan & Bayar'
                       : item.status === 'dikirim'
                         ? 'Lacak'
                         : 'Lihat Detail'}
                   </Text>
-                  <Icon3D name="arrowRight" size={16} />
+                  <Icon3D name="arrowRight" size={18} />
                 </View>
               </View>
             </Card>

@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { rupiah } from '../../../shared/lib/format';
+import { goBack } from '../../../shared/lib/navigation';
+import { useResponsive } from '../../../shared/lib/useResponsive';
+import { colors } from '../../../shared/theme/colors';
+import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { fetchPaymentStatus } from '../../pembayaran/services/paymentService';
+import type { Payment } from '../../pembayaran/types';
+import { listOrders } from '../../pesanan/services/orderService';
+import type { Order } from '../../pesanan/types';
+
+type PayoutEntry = {
+  id: string;
+  jumlah: number;
+  tujuan: string;
+  waktu: string;
+};
+
+const paidOrderStatuses = new Set<Order['status']>(['dibayar', 'diproses', 'dikirim', 'selesai']);
+
+export function DompetPenjualanScreen() {
+  const router = useRouter();
+  const { isTablet, isWideTablet } = useResponsive();
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, Payment>>({});
+  const [payouts, setPayouts] = useState<PayoutEntry[]>([]);
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawTarget, setWithdrawTarget] = useState('Rekening Toko (BCA)');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const loadWallet = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const storeOrders = await listOrders('toko');
+      setOrders(storeOrders);
+      const entries = await Promise.all(
+        storeOrders.map(async (order) => {
+          try {
+            const pay = await fetchPaymentStatus(order.id);
+            return [order.id, pay] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const map: Record<string, Payment> = {};
+      for (const item of entries) {
+        if (item) {
+          map[item[0]] = item[1];
+        }
+      }
+      setPaymentsByOrder(map);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat data dompet penjualan.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWallet();
+  }, [loadWallet]);
+
+  const metrics = useMemo(() => {
+    let grossPaid = 0;
+    let pendingAmount = 0;
+    let tunai = 0;
+    let tf = 0;
+    let qris = 0;
+
+    for (const order of orders) {
+      const pay = paymentsByOrder[order.id];
+      const isPaid = paidOrderStatuses.has(order.status) || pay?.status === 'paid';
+      if (isPaid) {
+        grossPaid += order.total;
+        const metode = (pay?.metode ?? 'tunai').toLowerCase();
+        if (metode === 'tf') {
+          tf += order.total;
+        } else if (metode === 'qris') {
+          qris += order.total;
+        } else {
+          tunai += order.total;
+        }
+      } else if (order.status === 'menunggu_bayar') {
+        pendingAmount += order.total;
+      }
+    }
+
+    const totalWithdrawn = payouts.reduce((sum, p) => sum + p.jumlah, 0);
+    const availableBalance = Math.max(0, grossPaid - totalWithdrawn);
+    return { grossPaid, availableBalance, pendingAmount, tunai, tf, qris, totalWithdrawn };
+  }, [orders, paymentsByOrder, payouts]);
+
+  const handleRecordPayout = () => {
+    const amount = Number(withdrawAmount.replace(/[^0-9]/g, ''));
+    setError('');
+    setMessage('');
+    if (!amount || amount <= 0) {
+      setError('Masukkan nominal penarikan yang valid.');
+      return;
+    }
+    if (amount > metrics.availableBalance) {
+      setError('Nominal penarikan melebihi saldo penjualan tersedia.');
+      return;
+    }
+    setPayouts((prev) => [
+      {
+        id: `payout-${Date.now()}`,
+        jumlah: amount,
+        tujuan: withdrawTarget.trim() || 'Rekening Toko',
+        waktu: new Date().toLocaleString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      },
+      ...prev,
+    ]);
+    setWithdrawAmount('');
+    setMessage(`Penarikan ${rupiah(amount)} berhasil dicatat.`);
+  };
+
+  const summaryColumn = (
+    <View className="gap-3">
+      <Card className="gap-3">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-2">
+            <Icon3D name="wallet" size={26} />
+            <Text className="font-bold text-base text-ink">Saldo Dompet Penjualan</Text>
+          </View>
+          <Badge tone="moss">Aktif</Badge>
+        </View>
+
+        <Text className="font-display text-3xl text-rust">
+          {rupiah(metrics.availableBalance)}
+        </Text>
+
+        <View className="flex-row gap-3 border-t border-line pt-3">
+          <View className="flex-1">
+            <Text className="font-mono text-xs text-muted">PEMASUKAN LUNAS</Text>
+            <Text className="font-bold text-base text-moss">{rupiah(metrics.grossPaid)}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="font-mono text-xs text-muted">MENUNGGU BAYAR</Text>
+            <Text className="font-bold text-base text-ink">{rupiah(metrics.pendingAmount)}</Text>
+          </View>
+        </View>
+      </Card>
+
+      <Card className="gap-2.5">
+        <Text className="font-bold text-sm text-ink">Rincian per Metode Pembayaran</Text>
+        <View className="flex-row justify-between border-b border-line py-1.5">
+          <Text className="font-body text-sm text-muted">Tunai</Text>
+          <Text className="font-mono text-sm text-ink">{rupiah(metrics.tunai)}</Text>
+        </View>
+        <View className="flex-row justify-between border-b border-line py-1.5">
+          <Text className="font-body text-sm text-muted">Transfer Bank (TF)</Text>
+          <Text className="font-mono text-sm text-ink">{rupiah(metrics.tf)}</Text>
+        </View>
+        <View className="flex-row justify-between py-1.5">
+          <Text className="font-body text-sm text-muted">QRIS</Text>
+          <Text className="font-mono text-sm text-ink">{rupiah(metrics.qris)}</Text>
+        </View>
+      </Card>
+
+      <Card className="gap-3">
+        <View className="flex-row items-center gap-2">
+          <Icon3D name="bank" size={22} />
+          <Text className="font-bold text-sm text-ink">Catat Penarikan / Setor Kas</Text>
+        </View>
+        <TextInput
+          value={withdrawAmount}
+          onChangeText={setWithdrawAmount}
+          keyboardType="numeric"
+          placeholder="Nominal penarikan (Rp)"
+          placeholderTextColor={colors.muted}
+          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+        <TextInput
+          value={withdrawTarget}
+          onChangeText={setWithdrawTarget}
+          placeholder="Tujuan rekening / kas"
+          placeholderTextColor={colors.muted}
+          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+        <Button title="Catat Penarikan" icon="check" onPress={handleRecordPayout} />
+      </Card>
+    </View>
+  );
+
+  const historyColumn = (
+    <View className="gap-3">
+      {payouts.length > 0 ? (
+        <Card className="gap-2.5">
+          <Text className="font-bold text-sm text-ink">Riwayat Penarikan ({payouts.length})</Text>
+          {payouts.map((p) => (
+            <View
+              key={p.id}
+              className="flex-row items-center justify-between border-t border-line pt-2"
+            >
+              <View>
+                <Text className="font-medium text-sm text-ink">{p.tujuan}</Text>
+                <Text className="font-mono text-xs text-muted">{p.waktu}</Text>
+              </View>
+              <Text className="font-mono text-sm text-rust">-{rupiah(p.jumlah)}</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      <Card className="gap-2.5">
+        <View className="flex-row items-center justify-between">
+          <Text className="font-bold text-sm text-ink">
+            Transaksi Penjualan ({orders.length})
+          </Text>
+          {loading ? <Text className="font-mono text-xs text-moss">Memuat...</Text> : null}
+        </View>
+
+        {orders.length === 0 ? (
+          <Text className="py-6 text-center font-body text-sm text-muted">
+            Belum ada transaksi penjualan toko.
+          </Text>
+        ) : (
+          orders.map((order) => {
+            const pay = paymentsByOrder[order.id];
+            const isPaid = paidOrderStatuses.has(order.status) || pay?.status === 'paid';
+            const metode = (pay?.metode ?? 'tunai').toUpperCase();
+            return (
+              <Pressable
+                key={order.id}
+                onPress={() => router.push(`/pesanan/${order.id}`)}
+                className="flex-row items-center justify-between border-t border-line py-2.5"
+              >
+                <View className="flex-1 gap-0.5 pr-2">
+                  <Text className="font-mono text-sm text-ink">{order.kode}</Text>
+                  <Text className="font-body text-xs text-muted">
+                    {order.alamat_kirim.penerima} · {metode}
+                  </Text>
+                </View>
+                <View className="items-end gap-1">
+                  <Text className="font-bold text-sm text-ink">{rupiah(order.total)}</Text>
+                  <Badge tone={isPaid ? 'moss' : 'rust'}>
+                    {isPaid ? 'Masuk' : 'Pending'}
+                  </Badge>
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+      </Card>
+    </View>
+  );
+
+  return (
+    <SafeAreaView className="flex-1 bg-canvas">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => goBack(router, '/toko')}
+          className="h-9 w-9 items-center justify-center"
+        >
+          <Icon3D name="back" size={32} />
+        </Pressable>
+        <Text className="font-display text-lg text-ink">Dompet Penjualan</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Muat ulang"
+          onPress={() => void loadWallet()}
+          className="h-9 w-9 items-center justify-center"
+        >
+          <Icon3D name="refresh" size={28} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName={
+          isTablet ? 'mx-auto w-full max-w-6xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+        }
+      >
+        {error ? (
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+            <Icon3D name="alert" size={20} />
+            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+          </View>
+        ) : null}
+
+        {message ? (
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+            <Icon3D name="check" size={20} />
+            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+          </View>
+        ) : null}
+
+        {isTablet ? (
+          <View className="flex-row items-start gap-5">
+            <View style={{ width: isWideTablet ? 400 : 340 }}>{summaryColumn}</View>
+            <View className="flex-1">{historyColumn}</View>
+          </View>
+        ) : (
+          <>
+            {summaryColumn}
+            {historyColumn}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

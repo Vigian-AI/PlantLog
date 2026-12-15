@@ -221,15 +221,49 @@ export function TokoScreen() {
 
       <Card className="gap-2.5">
         <View className="flex-row items-center gap-2">
+          <Icon3D name="store" size={22} />
+          <Text className="font-bold text-sm text-ink">Manajemen & Keuangan Toko</Text>
+        </View>
+        {[
+          {
+            title: 'Dompet Penjualan',
+            desc: 'Saldo masuk Tunai, TF, QRIS & catat penarikan',
+            icon: 'wallet' as const,
+            route: '/toko/dompet' as const,
+          },
+          {
+            title: 'Laporan Penjualan',
+            desc: 'Omzet, statistik pengiriman & produk terlaris',
+            icon: 'receipt' as const,
+            route: '/toko/laporan' as const,
+          },
+          {
+            title: 'Manajemen Produk',
+            desc: 'Atur stok pot, ubah harga & kelola katalog',
+            icon: 'plant' as const,
+            route: '/toko/produk' as const,
+          },
+        ].map((menu) => (
+          <Pressable
+            key={menu.route}
+            onPress={() => router.push(menu.route)}
+            className="flex-row items-center gap-3 rounded border border-line bg-canvas p-3 active:opacity-85"
+          >
+            <Icon3D name={menu.icon} size={26} />
+            <View className="flex-1 gap-0.5">
+              <Text className="font-bold text-sm text-ink">{menu.title}</Text>
+              <Text className="font-body text-xs text-muted">{menu.desc}</Text>
+            </View>
+            <Icon3D name="arrowRight" size={18} />
+          </Pressable>
+        ))}
+      </Card>
+
+      <Card className="gap-2.5">
+        <View className="flex-row items-center gap-2">
           <Icon3D name="receipt" size={20} />
           <Text className="font-bold text-sm text-ink">Pintasan Operasional</Text>
         </View>
-        <Button
-          title="Tambah Produk Baru"
-          icon="plant"
-          variant="secondary"
-          onPress={() => router.push('/tanaman/tambah')}
-        />
         <Button
           title="Kelola Pesanan Toko"
           icon="receipt"
@@ -237,7 +271,7 @@ export function TokoScreen() {
           onPress={() => router.push('/pesanan')}
         />
         <Button
-          title="Buka Jurnal Kebun"
+          title="Buka Jurnal Produk"
           icon="book"
           variant="ghost"
           onPress={() => router.push('/jurnal')}

@@ -1,0 +1,336 @@
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { rupiah } from '../../../shared/lib/format';
+import { goBack } from '../../../shared/lib/navigation';
+import { useResponsive } from '../../../shared/lib/useResponsive';
+import { colors } from '../../../shared/theme/colors';
+import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { ProductThumb } from '../../pesanan/components/ProductThumb';
+import { deletePlant, updatePlant, useLocalCatalog } from '../../tanaman/services/catalog';
+import type { Difficulty, Plant } from '../../tanaman/types';
+
+const difficultyOptions: { label: string; value: Difficulty }[] = [
+  { label: 'Mudah dirawat', value: 'mudah' },
+  { label: 'Sedang', value: 'sedang' },
+  { label: 'Sulit', value: 'sulit' },
+];
+
+export function ManajemenProdukScreen() {
+  const router = useRouter();
+  const { isTablet, isWideTablet } = useResponsive();
+  const plants = useLocalCatalog();
+
+  const [search, setSearch] = useState('');
+  const [editingPlant, setEditingPlant] = useState<Plant | null>(null);
+  const [editNama, setEditNama] = useState('');
+  const [editHarga, setEditHarga] = useState('');
+  const [editStok, setEditStok] = useState('');
+  const [editDiff, setEditDiff] = useState<Difficulty>('mudah');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const filteredPlants = useMemo(() => {
+    const q = search.trim().toLocaleLowerCase('id-ID');
+    if (!q) {
+      return plants;
+    }
+    return plants.filter((p) => p.nama_tanaman.toLocaleLowerCase('id-ID').includes(q));
+  }, [plants, search]);
+
+  const startEdit = (plant: Plant) => {
+    setEditingPlant(plant);
+    setEditNama(plant.nama_tanaman);
+    setEditHarga(String(plant.harga));
+    setEditStok(String(plant.stok_pot));
+    setEditDiff(plant.tingkat_kesulitan ?? 'mudah');
+    setError('');
+    setMessage('');
+  };
+
+  const handleAdjustStock = async (plant: Plant, delta: number) => {
+    const nextStock = Math.max(0, plant.stok_pot + delta);
+    setError('');
+    try {
+      await updatePlant(plant.id, { stok_pot: nextStock });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui stok.');
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingPlant) {
+      return;
+    }
+    const parsedHarga = Number(editHarga.replace(/[^0-9]/g, ''));
+    const parsedStok = Number(editStok.replace(/[^0-9]/g, ''));
+    if (!editNama.trim() || !parsedHarga || parsedHarga <= 0 || Number.isNaN(parsedStok)) {
+      setError('Nama, harga, dan stok produk wajib valid.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      await updatePlant(editingPlant.id, {
+        nama_tanaman: editNama.trim(),
+        harga: parsedHarga,
+        stok_pot: parsedStok,
+        tingkat_kesulitan: editDiff,
+      });
+      setMessage(`Produk "${editNama.trim()}" diperbarui.`);
+      setEditingPlant(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui produk.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (plant: Plant) => {
+    setError('');
+    setMessage('');
+    try {
+      await deletePlant(plant.id);
+      if (editingPlant?.id === plant.id) {
+        setEditingPlant(null);
+      }
+      setMessage(`Produk "${plant.nama_tanaman}" dihapus.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus produk.');
+    }
+  };
+
+  const editPanel = editingPlant ? (
+    <Card className="gap-3">
+      <View className="flex-row items-center justify-between">
+        <Text className="font-bold text-sm text-ink">Edit Produk</Text>
+        <Pressable
+          onPress={() => setEditingPlant(null)}
+          className="rounded bg-canvas px-2.5 py-1"
+        >
+          <Text className="font-mono text-xs text-rust">Tutup</Text>
+        </Pressable>
+      </View>
+
+      <TextInput
+        value={editNama}
+        onChangeText={setEditNama}
+        placeholder="Nama tanaman"
+        placeholderTextColor={colors.muted}
+        className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+      />
+
+      <View className="flex-row gap-2.5">
+        <TextInput
+          value={editHarga}
+          onChangeText={setEditHarga}
+          keyboardType="numeric"
+          placeholder="Harga (Rp)"
+          placeholderTextColor={colors.muted}
+          className="h-11 flex-1 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+        <TextInput
+          value={editStok}
+          onChangeText={setEditStok}
+          keyboardType="numeric"
+          placeholder="Stok"
+          placeholderTextColor={colors.muted}
+          className="h-11 w-24 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        />
+      </View>
+
+      <View className="flex-row flex-wrap gap-2">
+        {difficultyOptions.map((opt) => {
+          const active = editDiff === opt.value;
+          return (
+            <Pressable
+              key={opt.value}
+              onPress={() => setEditDiff(opt.value)}
+              className={`rounded-full border px-3 py-1.5 ${
+                active ? 'border-ink bg-ink' : 'border-border bg-canvas'
+              }`}
+            >
+              <Text className={`font-mono text-xs ${active ? 'text-paper' : 'text-ink'}`}>
+                {opt.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Button
+        title="Simpan Perubahan"
+        icon="check"
+        loading={saving}
+        onPress={() => void handleSaveEdit()}
+      />
+    </Card>
+  ) : (
+    <Card className="gap-3">
+      <View className="flex-row items-center gap-2">
+        <Icon3D name="plant" size={22} />
+        <Text className="font-bold text-sm text-ink">Ringkasan Stok Toko</Text>
+      </View>
+      <View className="flex-row justify-between border-t border-line pt-2.5">
+        <Text className="font-body text-sm text-muted">Total Jenis Produk</Text>
+        <Text className="font-mono text-sm text-ink">{plants.length}</Text>
+      </View>
+      <View className="flex-row justify-between">
+        <Text className="font-body text-sm text-muted">Total Stok Pot</Text>
+        <Text className="font-mono text-sm text-moss">
+          {plants.reduce((sum, p) => sum + p.stok_pot, 0)} pot
+        </Text>
+      </View>
+      <Button
+        title="Tambah Produk Baru"
+        icon="plant"
+        onPress={() => router.push('/tanaman/tambah')}
+      />
+    </Card>
+  );
+
+  const productList = (
+    <View className="gap-3">
+      <View className="h-11 flex-row items-center gap-2 rounded border border-border bg-paper px-3">
+        <Icon3D name="search" size={18} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Cari nama produk..."
+          placeholderTextColor={colors.muted}
+          className="flex-1 font-body text-sm text-ink"
+        />
+      </View>
+
+      {filteredPlants.length === 0 ? (
+        <Card className="items-center gap-2 py-10">
+          <Icon3D name="plant" size={40} />
+          <Text className="font-display text-base text-ink">Belum ada produk</Text>
+        </Card>
+      ) : (
+        filteredPlants.map((plant) => (
+          <Card key={plant.id} className="gap-3">
+            <View className="flex-row items-center gap-3">
+              <ProductThumb
+                fotoTanaman={plant.foto_tanaman}
+                tanamanId={plant.id}
+                namaTanaman={plant.nama_tanaman}
+                width={52}
+              />
+              <View className="flex-1 gap-0.5">
+                <Text className="font-display text-base text-ink" numberOfLines={1}>
+                  {plant.nama_tanaman}
+                </Text>
+                <Text className="font-bold text-sm text-rust">{rupiah(plant.harga)}</Text>
+                <View className="flex-row items-center gap-2 pt-0.5">
+                  <Badge tone={plant.stok_pot > 0 ? 'moss' : 'rust'}>
+                    {plant.stok_pot > 0 ? `Stok ${plant.stok_pot}` : 'Habis'}
+                  </Badge>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  onPress={() => void handleAdjustStock(plant, -1)}
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                >
+                  <Text className="font-bold text-base text-ink">-</Text>
+                </Pressable>
+                <Text className="w-7 text-center font-mono text-sm text-ink">
+                  {plant.stok_pot}
+                </Text>
+                <Pressable
+                  onPress={() => void handleAdjustStock(plant, 1)}
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                >
+                  <Text className="font-bold text-base text-ink">+</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View className="flex-row items-center justify-end gap-2 border-t border-line pt-2.5">
+              <Pressable
+                onPress={() => router.push(`/tanaman/${plant.id}`)}
+                className="rounded border border-border bg-canvas px-3 py-1.5"
+              >
+                <Text className="font-medium text-xs text-ink">Detail</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => startEdit(plant)}
+                className="rounded border border-border bg-canvas px-3 py-1.5"
+              >
+                <Text className="font-medium text-xs text-ink">Edit</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleDelete(plant)}
+                className="rounded border border-rust/40 bg-canvas px-3 py-1.5"
+              >
+                <Text className="font-medium text-xs text-rust">Hapus</Text>
+              </Pressable>
+            </View>
+          </Card>
+        ))
+      )}
+    </View>
+  );
+
+  return (
+    <SafeAreaView className="flex-1 bg-canvas">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+          onPress={() => goBack(router, '/toko')}
+          className="h-9 w-9 items-center justify-center"
+        >
+          <Icon3D name="back" size={32} />
+        </Pressable>
+        <Text className="font-display text-lg text-ink">Manajemen Produk</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tambah Produk"
+          onPress={() => router.push('/tanaman/tambah')}
+          className="h-9 items-center justify-center rounded border border-ink bg-ink px-3"
+        >
+          <Text className="font-medium text-xs text-paper">+ Produk</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName={
+          isTablet ? 'mx-auto w-full max-w-6xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+        }
+      >
+        {error ? (
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+            <Icon3D name="alert" size={20} />
+            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+          </View>
+        ) : null}
+
+        {message ? (
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+            <Icon3D name="check" size={20} />
+            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+          </View>
+        ) : null}
+
+        {isTablet ? (
+          <View className="flex-row items-start gap-5">
+            <View className="flex-1">{productList}</View>
+            <View style={{ width: isWideTablet ? 380 : 330 }}>{editPanel}</View>
+          </View>
+        ) : (
+          <>
+            {editingPlant ? editPanel : null}
+            {productList}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
