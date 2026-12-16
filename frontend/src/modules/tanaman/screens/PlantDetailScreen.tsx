@@ -12,6 +12,7 @@ import { listJournalEntries } from '../../jurnal/services/journalService';
 import type { JournalActivity, JournalEntry } from '../../jurnal/types';
 import { useCart } from '../../pesanan/services/cartStore';
 import { getPlantPhotos, useLocalCatalog } from '../services/catalog';
+import { listPlantReviews, type PlantReview } from '../services/reviewService';
 import type { Difficulty } from '../types';
 
 const difficultyLabel: Record<Difficulty, { label: string; tone: 'moss' | 'neutral' | 'rust' }> = {
@@ -60,17 +61,21 @@ export function PlantDetailScreen() {
   const [message, setMessage] = useState('');
   const [historyEntries, setHistoryEntries] = useState<JournalEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [reviews, setReviews] = useState<PlantReview[]>([]);
 
   useEffect(() => {
     if (!plantId) return;
     let active = true;
     setHistoryLoading(true);
-    listJournalEntries({ tanamanId: plantId })
-      .then((rows) => {
-        if (active) setHistoryEntries(rows);
-      })
-      .catch(() => {
-        if (active) setHistoryEntries([]);
+    Promise.all([
+      listJournalEntries({ tanamanId: plantId }).catch(() => []),
+      listPlantReviews(plantId).catch(() => []),
+    ])
+      .then(([rows, revs]) => {
+        if (active) {
+          setHistoryEntries(rows);
+          setReviews(revs);
+        }
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
@@ -261,6 +266,51 @@ export function PlantDetailScreen() {
             }
           />
         ) : null}
+      </Card>
+
+      <Card className="gap-3">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-2">
+            <Icon3D name="star" size={20} />
+            <Text className="font-display text-base text-ink dark:text-ink-dark">
+              Ulasan Pembeli ({reviews.length})
+            </Text>
+          </View>
+          {reviews.length > 0 ? (
+            <Text className="font-mono text-xs font-bold text-rust dark:text-rust-dark">
+              {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)} / 5
+            </Text>
+          ) : null}
+        </View>
+        {reviews.length === 0 ? (
+          <Text className="font-body text-xs text-muted dark:text-muted-dark">
+            Belum ada ulasan untuk tanaman ini.
+          </Text>
+        ) : (
+          <View className="gap-2">
+            {reviews.slice(0, 5).map((rev) => (
+              <View
+                key={rev.id}
+                className="gap-1 rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark"
+              >
+                <View className="flex-row items-center justify-between">
+                  <Text className="font-mono text-xs font-bold text-rust dark:text-rust-dark">
+                    {'★'.repeat(rev.rating)}
+                    {'☆'.repeat(5 - rev.rating)}
+                  </Text>
+                  <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+                    {formatHistoryDate(rev.created_at)}
+                  </Text>
+                </View>
+                {rev.komentar ? (
+                  <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                    {rev.komentar}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
       </Card>
     </View>
   ) : (

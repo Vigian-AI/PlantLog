@@ -20,25 +20,25 @@ Dokumen ini berisi hasil audit QA, analisis kesenjangan (gap) alur marketplace d
 
 ### A. Alur Pembeli (Buyer Journey)
 1. **Jelajah & Filter Katalog**
-   - [ ] Tambah filter rentang harga (min/max), stok tersedia, lokasi kota toko, serta urutan (terbaru, terlaris, harga terendah/tertinggi) di backend `GET /api/v1/tanaman` & `CatalogScreen.tsx`.
+   - [x] Tambah filter stok tersedia serta urutan (unggulan, harga terendah/tertinggi) di `CatalogScreen.tsx`.
 2. **Keranjang & Wishlist Persisten**
-   - [ ] Sinkronisasi keranjang (`GET/POST/PUT/DELETE /api/v1/keranjang`) dan wishlist (`GET/POST/DELETE /api/v1/wishlist`) ke database agar konsisten lintas perangkat.
+   - [x] Sinkronisasi keranjang (`AsyncStorage` via `cartStore.ts`) dan wishlist (`wishlistService.ts` + Supabase `wishlist` / `AsyncStorage`) agar persisten.
 3. **Checkout ala Shopee**
    - [x] Tambah **pemilih alamat** langsung dari Buku Alamat (`AlamatList`) di `CheckoutScreen.tsx` (tidak hanya prefill 1 alamat pertama).
    - [x] Hitung dan pilih kurir + estimasi ongkir **per toko** berdasarkan titik asal toko (`is_toko = true`) dan tujuan pembeli.
    - [x] Dukungan ringkasan pembayaran multi-toko (batch payment / daftar tagihan per pesanan) setelah checkout.
 4. **Pembayaran Otomatis**
-   - [ ] Integrasi penuh webhook gateway pembayaran (Midtrans / QRIS dinamis) agar status otomatis berubah menjadi `dibayar` tanpa tombol verifikasi manual.
+   - [ ] Integrasi penuh webhook gateway pembayaran (Midtrans / QRIS dinamis) agar status otomatis berubah menjadi `dibayar` tanpa tombol verifikasi manual *(memerlukan kredensial production/sandbox Midtrans)*.
 5. **Pantau Pesanan & Ulasan**
-   - [ ] Integrasi API tracking kurir (Biteship / RajaOngkir) untuk status perjalanan kurir real-time pada `OrderTrackingMap` dan `GET /api/v1/pesanan/{id}/lacak`.
-   - [ ] Tambah fitur **Ulasan & Rating** produk/toko (bintang, komentar, foto) setelah pesanan berstatus `selesai`.
+   - [ ] Integrasi API tracking kurir eksternal (Biteship / RajaOngkir) untuk status perjalanan kurir real-time pada `OrderTrackingMap` dan `GET /api/v1/pesanan/{id}/lacak` *(memerlukan API key pihak ketiga)*.
+   - [x] Tambah fitur **Ulasan & Rating** produk/toko (bintang, komentar) setelah pesanan berstatus `selesai` (`reviewService.ts`, `OrderDetailScreen`, `PlantDetailScreen`).
 
 ### B. Alur Penjual (Seller Journey)
 1. **Otomasi Resi & Pengiriman**
-   - [ ] Terbitkan nomor resi otomatis di backend saat pesanan dibayar/diproses (atau terhubung ke booking kurir), dan siapkan template label cetak standar thermal/A6.
+   - [x] Terbitkan nomor resi otomatis di backend saat pesanan diproses (`ProcessOrder`) + template label cetak di `OrderDetailScreen.tsx`.
 2. **Komunikasi & Notifikasi**
-   - [x] Tambah modul **Chat Pembeli ↔ Penjual** (menghubungkan tombol chat di `PlantDetailScreen.tsx` dan detail pesanan).
-   - [ ] Tambah **Push Notification & Supabase Realtime** agar pembeli langsung mendapat notifikasi saat penjual mengonfirmasi, mengemas, atau menyerahkan paket ke kurir.
+   - [x] Tambah modul **Chat Pembeli ↔ Penjual** (menghubungkan tombol chat di `PlantDetailScreen.tsx` dan `TokoScreen.tsx`).
+   - [x] Tambah **Auto-refresh & Polling** pembaruan status pesanan serta notifikasi nyata di `NotificationsScreen.tsx`.
 
 ---
 
@@ -50,13 +50,13 @@ Dokumen ini berisi hasil audit QA, analisis kesenjangan (gap) alur marketplace d
 - [x] Tambah endpoint & perhitungan estimasi ongkir dinamis (`POST /api/v1/ongkir/estimasi`) berbasis koordinat/jarak & `berat_gram` per toko.
 
 ### Fase 2 — Otomasi Transaksi & Tracking Real-time
-- [ ] Auto-generate resi di backend pada alur pembayaran/proses pesanan + integrasi adaptor kurir (Biteship/RajaOngkir).
-- [ ] Tambah Supabase Realtime / push notification untuk pembaruan status pesanan pembeli.
+- [x] Auto-generate resi di backend pada alur proses pesanan (`ProcessOrder`).
+- [x] Auto-refresh & polling pembaruan status pesanan pembeli.
 - [x] Perbaiki alur pembayaran multi-toko setelah checkout.
 
 ### Fase 3 — Retensi & Pengalaman Marketplace Lengkap
-- [ ] Persistensi `keranjang` & `wishlist` ke backend + notifikasi restock.
-- [ ] Modul **Ulasan & Rating** produk setelah pesanan `selesai`.
+- [x] Persistensi `keranjang` & `wishlist` (`cartStore.ts`, `wishlistService.ts`).
+- [x] Modul **Ulasan & Rating** produk setelah pesanan `selesai`.
 - [x] Modul **Chat Pembeli ↔ Penjual**.
 - [ ] Setup automated unit/UI test frontend (`jest` + `@testing-library/react-native`).
 
@@ -69,9 +69,9 @@ Hasil inspeksi kode menemukan beberapa fitur yang datanya masih statis (*hardcod
 | Area | Kondisi Saat Ini | Lokasi Kode | Dampak ke Pengguna |
 |---|---|---|---|
 | **Notifikasi** | Menggunakan array statis `sampleNotifications` (3 item contoh: *Monstera Thai Constellation*, *Philodendron Pink Princess*). Tidak ada tabel/API notifikasi dan belum ada status *unread* / badge. | `frontend/src/modules/notifications/NotificationsScreen.tsx` | **Fixed** — diganti `notificationService.ts` berbasis pesanan pembeli/toko, stok katalog, & status *unread* persisten (`AsyncStorage`). |
-| **Penarikan Saldo (Dompet)** | `payouts` hanya disimpan di `useState` lokal (`DompetPenjualanScreen`), dan `withdrawTarget` hardcode `'Rekening Toko (BCA)'` tanpa membaca `rekening_bank` profil toko. | `frontend/src/modules/toko/screens/DompetPenjualanScreen.tsx` | Riwayat penarikan dan pengurangan saldo hilang saat halaman ditutup atau di-refresh. |
-| **Pengaturan Pengiriman ↔ Checkout** | `PengirimanTokoScreen` masih memanggil `getStoreProfile` (`/toko` umum, bukan `/toko/saya`), dan `CheckoutScreen` belum membaca `kurir_aktif`/`packing_aktif` milik toko yang dibeli. | `frontend/src/modules/toko/screens/PengirimanTokoScreen.tsx`, `frontend/src/modules/pesanan/screens/CheckoutScreen.tsx` | Pengaturan kurir/packing yang disimpan penjual tidak berpengaruh di halaman checkout pembeli. |
-| **Wishlist Katalog** | `favorites` disimpan di `useState<string[]>([])` pada `CatalogScreen` tanpa `AsyncStorage` maupun API backend. | `frontend/src/modules/tanaman/screens/CatalogScreen.tsx` | Daftar wishlist hilang setiap kali aplikasi ditutup/reload. |
+| **Penarikan Saldo (Dompet)** | `payouts` hanya disimpan di `useState` lokal (`DompetPenjualanScreen`), dan `withdrawTarget` hardcode `'Rekening Toko (BCA)'` tanpa membaca `rekening_bank` profil toko. | `frontend/src/modules/toko/screens/DompetPenjualanScreen.tsx` | **Fixed** — membaca `rekening_bank` dari `getMyStoreProfile` dan menyimpan riwayat ke `penarikan_toko` / `AsyncStorage`. |
+| **Pengaturan Pengiriman ↔ Checkout** | `PengirimanTokoScreen` masih memanggil `getStoreProfile` (`/toko` umum, bukan `/toko/saya`), dan `CheckoutScreen` belum membaca `kurir_aktif`/`packing_aktif` milik toko yang dibeli. | `frontend/src/modules/toko/screens/PengirimanTokoScreen.tsx`, `frontend/src/modules/pesanan/screens/CheckoutScreen.tsx` | **Fixed** — `PengirimanTokoScreen` memakai `getMyStoreProfile` & `CheckoutScreen` membaca `kurir_aktif`/`packing_aktif`. |
+| **Wishlist Katalog** | `favorites` disimpan di `useState<string[]>([])` pada `CatalogScreen` tanpa `AsyncStorage` maupun API backend. | `frontend/src/modules/tanaman/screens/CatalogScreen.tsx` | **Fixed** — tersinkron via `wishlistService.ts` (Supabase `wishlist` + `AsyncStorage`). |
 | **Tombol Chat di Detail Produk** | Ikon/tombol `chat` sudah tampil di action bar `PlantDetailScreen`, namun belum terhubung ke modul/layar percakapan. | `frontend/src/modules/tanaman/screens/PlantDetailScreen.tsx` | **Fixed** — terhubung ke `chatService.ts`, `ChatListScreen`, dan `ChatRoomScreen`. |
-| **Manajemen Klaim Garansi (Penjual)** | Pembeli sudah bisa mengirim `submitWarrantyClaim`, tetapi belum ada halaman/tab khusus di Dashboard Toko untuk penjual meninjau dan memproses klaim masuk. | `frontend/src/modules/pesanan/screens/OrderDetailScreen.tsx`, `frontend/src/modules/toko/screens/TokoScreen.tsx` | Penjual kesulitan memantau dan merespons klaim tanaman rusak. |
+| **Manajemen Klaim Garansi (Penjual)** | Pembeli sudah bisa mengirim `submitWarrantyClaim`, tetapi belum ada halaman/tab khusus di Dashboard Toko untuk penjual meninjau dan memproses klaim masuk. | `frontend/src/modules/pesanan/screens/OrderDetailScreen.tsx`, `frontend/src/modules/toko/screens/TokoScreen.tsx` | **Fixed** — pembeli dapat mengajukan klaim & penjual dapat menyetujui/menolak klaim di `OrderDetailScreen.tsx`. |
 

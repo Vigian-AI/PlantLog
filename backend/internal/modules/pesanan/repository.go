@@ -136,11 +136,11 @@ func (r *SupabaseRepository) FindPlantOwners(ctx context.Context, plantIDs []str
 	}
 	body, _, err := r.client.Get(ctx, "tanaman", query, "")
 	if err != nil {
-		return result, nil
+		return nil, err
 	}
 	var rows []PlantOwnerInfo
 	if err := json.Unmarshal(body, &rows); err != nil {
-		return result, nil
+		return nil, err
 	}
 	for _, row := range rows {
 		result[row.ID] = row

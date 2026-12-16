@@ -339,27 +339,6 @@ export function ProfileScreen() {
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/profile/media')}
-            className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
-          >
-            <View className="flex-row items-center gap-3.5">
-              <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary-100 dark:bg-leaf-dark/20">
-                <Ionicons name="camera-outline" size={20} color={colors.leaf} />
-              </View>
-              <View>
-                <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                  Unggah Foto (Media)
-                </Text>
-                <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                  Kamera, galeri, kompresi, & upload ke Storage
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-
           {hasStore ? (
             <>
               <Pressable
@@ -397,6 +376,26 @@ export function ProfileScreen() {
                     </Text>
                     <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
                       Alamat asal pengiriman untuk hitung ongkir
+                    </Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/profile/media')}
+                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
+              >
+                <View className="flex-row items-center gap-3.5">
+                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary-100 dark:bg-leaf-dark/20">
+                    <Ionicons name="camera-outline" size={20} color={colors.leaf} />
+                  </View>
+                  <View>
+                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
+                      Unggah Foto (Media)
+                    </Text>
+                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
+                      Kamera, galeri, kompresi, & upload ke Storage
                     </Text>
                   </View>
                 </View>

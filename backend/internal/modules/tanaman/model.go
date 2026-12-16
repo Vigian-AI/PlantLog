@@ -7,7 +7,8 @@ type Plant struct {
 	NamaTanaman        string  `json:"nama_tanaman"`
 	Harga              float64 `json:"harga"`
 	StokPot            int     `json:"stok_pot"`
-	FotoTanaman        string  `json:"foto_tanaman,omitempty"`
+	FotoTanaman        string   `json:"foto_tanaman,omitempty"`
+	GaleriFoto         []string `json:"galeri_foto,omitempty"`
 	Deskripsi          string  `json:"deskripsi,omitempty"`
 	BeratGram          int     `json:"berat_gram,omitempty"`
 	PanjangCM          int     `json:"panjang_cm,omitempty"`

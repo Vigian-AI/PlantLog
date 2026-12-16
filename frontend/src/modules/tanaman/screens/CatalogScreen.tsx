@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { previewPlants } from '../data/previewPlants';
 import { fetchCatalog, getPlantPhotos, useLocalCatalog } from '../services/catalog';
+import { loadWishlist, toggleWishlistItem } from '../services/wishlistService';
 import type { Difficulty, Plant } from '../types';
 import { useAuth } from '../../auth';
 import { searchStores } from '../../toko/services/storeService';
@@ -177,11 +178,23 @@ export default function App() {
 
   const [search, setSearch] = useState('');
   const [selectedTab, setSelectedTab] = useState<Difficulty | 'semua' | 'wishlist'>('semua');
+  const [sortBy, setSortBy] = useState<'unggulan' | 'terbaru' | 'harga_asc' | 'harga_desc'>('unggulan');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [remotePlants, setRemotePlants] = useState<Plant[] | null>(null);
   const [matchedStores, setMatchedStores] = useState<StoreProfile[]>([]);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void loadWishlist(user?.id ?? 'guest').then((ids) => {
+      if (active) setFavorites(ids);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Mode Toko ala DANA Bisnis: saat buka app / login kembali dengan mode 'toko', langsung arahkan ke /toko
   useEffect(() => {
@@ -230,6 +243,9 @@ export default function App() {
 
   const visiblePlants = useMemo(() => {
     const matching = plants.filter((plant) => {
+      if (inStockOnly && plant.stok_pot <= 0) {
+        return false;
+      }
       if (selectedTab === 'wishlist') {
         return favorites.includes(plant.id);
       }
@@ -245,11 +261,14 @@ export default function App() {
         })
       : matching;
     return [...filtered].sort((a, b) => {
+      if (sortBy === 'harga_asc') return a.harga - b.harga;
+      if (sortBy === 'harga_desc') return b.harga - a.harga;
+      if (sortBy === 'terbaru') return b.id.localeCompare(a.id);
       const featDiff = (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0);
       if (featDiff !== 0) return featDiff;
       return (a.urutan_unggulan ?? 999) - (b.urutan_unggulan ?? 999);
     });
-  }, [favorites, plants, search, selectedTab]);
+  }, [favorites, inStockOnly, plants, search, selectedTab, sortBy]);
 
   const storeSearchResults = useMemo(() => {
     if (!search.trim()) return [];
@@ -270,9 +289,11 @@ export default function App() {
   }, [matchedStores, plants, search]);
 
   const toggleFavorite = (id: string) => {
+    const currentlyLiked = favorites.includes(id);
     setFavorites((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+      currentlyLiked ? current.filter((item) => item !== id) : [...current, id],
     );
+    void toggleWishlistItem(id, currentlyLiked, user?.id ?? 'guest').then(setFavorites);
   };
 
   const displayName =
@@ -527,6 +548,62 @@ export default function App() {
                 })}
               </View>
             )}
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+            >
+              <Pressable
+                onPress={() => setInStockOnly((v) => !v)}
+                className={`rounded-full border px-3 py-1.5 ${
+                  inStockOnly
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-paper dark:border-border-dark dark:bg-paper-dark'
+                }`}
+              >
+                <Text
+                  className={`font-mono text-[11px] ${
+                    inStockOnly
+                      ? 'text-paper dark:text-canvas-dark'
+                      : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  Stok Tersedia
+                </Text>
+              </Pressable>
+              {(
+                [
+                  { key: 'unggulan', label: 'Unggulan' },
+                  { key: 'terbaru', label: 'Terbaru' },
+                  { key: 'harga_asc', label: 'Termurah' },
+                  { key: 'harga_desc', label: 'Termahal' },
+                ] as const
+              ).map((opt) => {
+                const active = sortBy === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setSortBy(opt.key)}
+                    className={`rounded-full border px-3 py-1.5 ${
+                      active
+                        ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                        : 'border-border bg-paper dark:border-border-dark dark:bg-paper-dark'
+                    }`}
+                  >
+                    <Text
+                      className={`font-mono text-[11px] ${
+                        active
+                          ? 'text-paper dark:text-canvas-dark'
+                          : 'text-ink dark:text-ink-dark'
+                      }`}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             {storeSearchResults.length > 0 ? (
               <View className="mb-4 gap-2">

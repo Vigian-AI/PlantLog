@@ -102,7 +102,7 @@ export function PengambilanTokoScreen() {
             <View className="flex-1 pr-3">
               <Text className="font-bold text-base text-ink dark:text-ink-dark">Aktifkan Ambil Sendiri</Text>
               <Text className="font-body text-xs text-muted dark:text-muted-dark">
-                Pembeli dapat mengambil tanaman langsung di toko tanpa ongkos kirim.
+                Pembeli dapat mengambil tanaman langsung di toko tanpa ongkos kirim (batas jarak maksimal 25 km dari lokasi toko).
               </Text>
             </View>
             <Switch

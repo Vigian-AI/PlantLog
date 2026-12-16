@@ -241,8 +241,11 @@ export function EtalaseTokoScreen() {
                     </Text>
                   </View>
                   <Pressable
-                    disabled={isOwnStore || item.stok_pot <= 0 || qtyInCart >= item.stok_pot}
-                    onPress={() => addToCart(item, user?.id)}
+                    disabled={isOwnStore || (Boolean(user?.id) && item.penjual_id === user?.id) || item.stok_pot <= 0 || qtyInCart >= item.stok_pot}
+                    onPress={() => {
+                      if (isOwnStore || (user?.id && item.penjual_id === user.id)) return;
+                      addToCart(item, user?.id);
+                    }}
                     className={`mt-1 h-9 flex-row items-center justify-center gap-1.5 rounded-xl ${
                       isOwnStore ? 'bg-border' : qtyInCart > 0 ? 'bg-leaf' : 'bg-ink'
                     }`}

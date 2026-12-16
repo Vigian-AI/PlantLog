@@ -287,6 +287,11 @@ func TestCheckoutSelfPickupZeroShippingAndPaymentMethods(t *testing.T) {
 		t.Fatalf("expected ConfirmManualPayment called once, got %d", paySvc.confirmed)
 	}
 	repo.order.Status = StatusDibayar
+	repo.order.PenjualID = seller.UserID
+	otherSeller := UserActor{UserID: "seller-other", Role: "penjual", Name: "Toko Lain"}
+	if _, err := svc.CompleteOrder(context.Background(), otherSeller, res.Order.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden when another seller tries to complete order, got %v", err)
+	}
 	completed, err := svc.CompleteOrder(context.Background(), seller, res.Order.ID)
 	if err != nil {
 		t.Fatalf("expected seller to complete self-pickup order directly, got %v", err)

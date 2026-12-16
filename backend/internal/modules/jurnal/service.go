@@ -91,8 +91,12 @@ func (s *Service) Update(ctx context.Context, actor pesanan.UserActor, id string
 	if err != nil {
 		return Entry{}, err
 	}
-	if _, err := s.repo.FindByID(ctx, id); err != nil {
+	existing, err := s.repo.FindByID(ctx, id)
+	if err != nil {
 		return Entry{}, err
+	}
+	if existing.PenulisID != "" && existing.PenulisID != actor.UserID {
+		return Entry{}, ErrForbidden
 	}
 
 	fields := map[string]any{
@@ -114,8 +118,12 @@ func (s *Service) Delete(ctx context.Context, actor pesanan.UserActor, id string
 	if actor.Role != "penjual" {
 		return ErrForbidden
 	}
-	if _, err := s.repo.FindByID(ctx, id); err != nil {
+	existing, err := s.repo.FindByID(ctx, id)
+	if err != nil {
 		return err
+	}
+	if existing.PenulisID != "" && existing.PenulisID != actor.UserID {
+		return ErrForbidden
 	}
 	return s.repo.Delete(ctx, id)
 }

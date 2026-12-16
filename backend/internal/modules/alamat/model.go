@@ -18,6 +18,7 @@ type Alamat struct {
 	Penerima      string    `json:"penerima"`
 	NoHP          string    `json:"no_hp"`
 	AlamatLengkap string    `json:"alamat_lengkap"`
+	Kecamatan     string    `json:"kecamatan,omitempty"`
 	Kota          string    `json:"kota"`
 	Provinsi      string    `json:"provinsi"`
 	KodePos       *string   `json:"kode_pos"`
@@ -35,6 +36,7 @@ type AlamatInput struct {
 	Penerima      string   `json:"penerima"`
 	NoHP          string   `json:"no_hp"`
 	AlamatLengkap string   `json:"alamat_lengkap"`
+	Kecamatan     string   `json:"kecamatan,omitempty"`
 	Kota          string   `json:"kota"`
 	Provinsi      string   `json:"provinsi"`
 	KodePos       *string  `json:"kode_pos"`

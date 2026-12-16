@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isSupabaseConfigured, supabase } from '../../../core/supabase';
+import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
+import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
+import { getMyStoreProfile } from '../services/storeService';
 import { fetchPaymentStatus } from '../../pembayaran/services/paymentService';
 import type { Payment } from '../../pembayaran/types';
 import { listOrders } from '../../pesanan/services/orderService';
@@ -22,15 +26,24 @@ type PayoutEntry = {
 
 const paidOrderStatuses = new Set<Order['status']>(['dibayar', 'diproses', 'dikirim', 'selesai']);
 
+const payoutStorageKey = (userId: string) => `plantlog_payouts_${userId}`;
+
+function isUuid(val?: string): boolean {
+  return Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+}
+
 export function DompetPenjualanScreen() {
   const router = useRouter();
+  const { colors } = useThemeColors();
+  const { user, session } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
+  const userId = user?.id ?? 'guest';
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, Payment>>({});
   const [payouts, setPayouts] = useState<PayoutEntry[]>([]);
   const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawTarget, setWithdrawTarget] = useState('Rekening Toko (BCA)');
+  const [withdrawTarget, setWithdrawTarget] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -39,7 +52,13 @@ export function DompetPenjualanScreen() {
     setLoading(true);
     setError('');
     try {
-      const storeOrders = await listOrders('toko');
+      const [storeOrders, myStore] = await Promise.all([
+        listOrders('toko', session?.access_token),
+        getMyStoreProfile(session?.access_token, user?.id).catch(() => null),
+      ]);
+      if (myStore?.rekening_bank) {
+        setWithdrawTarget((prev) => prev || myStore.rekening_bank || '');
+      }
       setOrders(storeOrders);
       const entries = await Promise.all(
         storeOrders.map(async (order) => {
@@ -58,12 +77,49 @@ export function DompetPenjualanScreen() {
         }
       }
       setPaymentsByOrder(map);
+
+      let loadedPayouts: PayoutEntry[] = [];
+      if (isSupabaseConfigured && user?.id && isUuid(user.id)) {
+        try {
+          const { data } = await supabase
+            .from('penarikan_toko')
+            .select('id,jumlah,tujuan_rekening,created_at')
+            .eq('pemilik_id', user.id)
+            .order('created_at', { ascending: false });
+          if (Array.isArray(data)) {
+            loadedPayouts = data.map(
+              (row: { id: string; jumlah: number; tujuan_rekening: string; created_at: string }) => ({
+                id: row.id,
+                jumlah: Number(row.jumlah),
+                tujuan: row.tujuan_rekening,
+                waktu: new Date(row.created_at).toLocaleString('id-ID', {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              }),
+            );
+          }
+        } catch {
+          // Fallback ke AsyncStorage
+        }
+      }
+      if (loadedPayouts.length === 0) {
+        try {
+          const raw = await asyncStorageAdapter.getItem(payoutStorageKey(userId));
+          if (raw) loadedPayouts = JSON.parse(raw) as PayoutEntry[];
+        } catch {
+          // Abaikan
+        }
+      }
+      setPayouts(loadedPayouts);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data dompet penjualan.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [session?.access_token, user?.id, userId]);
 
   useEffect(() => {
     void loadWallet();
@@ -99,7 +155,7 @@ export function DompetPenjualanScreen() {
     return { grossPaid, availableBalance, pendingAmount, tunai, tf, qris, totalWithdrawn };
   }, [orders, paymentsByOrder, payouts]);
 
-  const handleRecordPayout = () => {
+  const handleRecordPayout = async () => {
     const amount = Number(withdrawAmount.replace(/[^0-9]/g, ''));
     setError('');
     setMessage('');
@@ -111,20 +167,55 @@ export function DompetPenjualanScreen() {
       setError('Nominal penarikan melebihi saldo penjualan tersedia.');
       return;
     }
-    setPayouts((prev) => [
-      {
-        id: `payout-${Date.now()}`,
-        jumlah: amount,
-        tujuan: withdrawTarget.trim() || 'Rekening Toko',
-        waktu: new Date().toLocaleString('id-ID', {
-          day: '2-digit',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      },
-      ...prev,
-    ]);
+    const target = withdrawTarget.trim() || 'Rekening Toko';
+    let createdEntry: PayoutEntry = {
+      id: `payout-${Date.now()}`,
+      jumlah: amount,
+      tujuan: target,
+      waktu: new Date().toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+
+    if (isSupabaseConfigured && user?.id && isUuid(user.id)) {
+      try {
+        const { data } = await supabase
+          .from('penarikan_toko')
+          .insert({
+            pemilik_id: user.id,
+            jumlah: amount,
+            tujuan_rekening: target,
+          })
+          .select('id,jumlah,tujuan_rekening,created_at')
+          .single();
+        if (data) {
+          createdEntry = {
+            id: data.id,
+            jumlah: Number(data.jumlah),
+            tujuan: data.tujuan_rekening,
+            waktu: new Date(data.created_at).toLocaleString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          };
+        }
+      } catch {
+        // Fallback ke AsyncStorage
+      }
+    }
+
+    const nextPayouts = [createdEntry, ...payouts];
+    setPayouts(nextPayouts);
+    try {
+      await asyncStorageAdapter.setItem(payoutStorageKey(userId), JSON.stringify(nextPayouts));
+    } catch {
+      // Abaikan
+    }
     setWithdrawAmount('');
     setMessage(`Penarikan ${rupiah(amount)} berhasil dicatat.`);
   };
@@ -192,7 +283,7 @@ export function DompetPenjualanScreen() {
           placeholderTextColor={colors.muted}
           className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
-        <Button title="Catat Penarikan" icon="check" onPress={handleRecordPayout} />
+        <Button title="Catat Penarikan" icon="check" onPress={() => void handleRecordPayout()} />
       </Card>
     </View>
   );

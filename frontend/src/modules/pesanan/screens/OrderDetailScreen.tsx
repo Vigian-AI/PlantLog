@@ -10,6 +10,7 @@ import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { PaymentCountdown } from '../../pembayaran';
+import { submitPlantReview } from '../../tanaman/services/reviewService';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderTrackingMap } from '../components/OrderTrackingMap';
 import { ProductThumb } from '../components/ProductThumb';
@@ -19,10 +20,13 @@ import {
   confirmOrderPayment,
   getOrderDetail,
   inputOrderResi,
+  listOrderClaims,
   processOrder,
+  submitWarrantyClaim,
   trackOrder,
+  updateWarrantyClaimStatus,
 } from '../services/orderService';
-import type { Order, OrderStatus, OrderTracking } from '../types';
+import type { Order, OrderStatus, OrderTracking, WarrantyClaim } from '../types';
 
 const stepperSteps: {
   key: string;
@@ -107,6 +111,12 @@ export function OrderDetailScreen() {
   const [tracking, setTracking] = useState<OrderTracking | null>(null);
   const [message, setMessage] = useState('');
   const [showPrintLabel, setShowPrintLabel] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSaved, setReviewSaved] = useState(false);
+  const [claims, setClaims] = useState<WarrantyClaim[]>([]);
+  const [claimNote, setClaimNote] = useState('');
+  const [claimSubmitting, setClaimSubmitting] = useState(false);
 
   const isSellerOfOrder = Boolean(user?.id && order?.penjual_id && user.id === order.penjual_id);
   const token = session?.access_token;
@@ -118,8 +128,12 @@ export function OrderDetailScreen() {
     setLoading(true);
     setError('');
     try {
-      const data = await getOrderDetail(orderId);
+      const [data, claimRows] = await Promise.all([
+        getOrderDetail(orderId, token),
+        listOrderClaims(orderId),
+      ]);
       setOrder(data);
+      setClaims(claimRows);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat detail pesanan.');
     } finally {
@@ -637,45 +651,53 @@ export function OrderDetailScreen() {
 
                 {order.status === 'menunggu_bayar' ? (
                   <Card className="gap-2">
-                    <Button
-                      title="Konfirmasi Pembayaran Diterima"
-                      icon="check"
-                      loading={loading}
-                      onPress={() =>
-                        void runAction(
-                          () => confirmOrderPayment(order.id),
-                          'Pembayaran dikonfirmasi lunas.',
-                        )
-                      }
-                    />
-                    <Button
-                      title="Detail Tagihan"
-                      icon="wallet"
-                      variant="secondary"
-                      onPress={() =>
-                        router.push({
-                          pathname: '/pembayaran/[pesananId]',
-                          params: {
-                            pesananId: order.id,
-                            expiresAt: order.expires_at,
-                            total: String(order.total),
-                          },
-                        })
-                      }
-                    />
-                    <Button
-                      title="Batalkan"
-                      icon="close"
-                      variant="danger"
-                      loading={loading}
-                      onPress={() =>
-                        void runAction(() => cancelOrder(order.id), 'Pesanan berhasil dibatalkan.')
-                      }
-                    />
+                    {isSellerOfOrder ? (
+                      <Button
+                        title="Konfirmasi Pembayaran Diterima"
+                        icon="check"
+                        loading={loading}
+                        onPress={() =>
+                          void runAction(
+                            () => confirmOrderPayment(order.id, token),
+                            'Pembayaran dikonfirmasi lunas.',
+                          )
+                        }
+                      />
+                    ) : (
+                      <>
+                        <Button
+                          title="Detail Tagihan"
+                          icon="wallet"
+                          variant="secondary"
+                          onPress={() =>
+                            router.push({
+                              pathname: '/pembayaran/[pesananId]',
+                              params: {
+                                pesananId: order.id,
+                                expiresAt: order.expires_at,
+                                total: String(order.total),
+                              },
+                            })
+                          }
+                        />
+                        <Button
+                          title="Batalkan"
+                          icon="close"
+                          variant="danger"
+                          loading={loading}
+                          onPress={() =>
+                            void runAction(
+                              () => cancelOrder(order.id, token),
+                              'Pesanan berhasil dibatalkan.',
+                            )
+                          }
+                        />
+                      </>
+                    )}
                   </Card>
                 ) : null}
 
-                {order.status === 'dikirim' ? (
+                {order.status === 'dikirim' && !isSellerOfOrder ? (
                   <Card className="gap-2">
                     <Button
                       title="Tandai Selesai"
@@ -683,11 +705,172 @@ export function OrderDetailScreen() {
                       loading={loading}
                       onPress={() =>
                         void runAction(
-                          () => completeOrder(order.id),
+                          () => completeOrder(order.id, token),
                           'Pesanan ditandai selesai.',
                         )
                       }
                     />
+                  </Card>
+                ) : null}
+
+                {order.status === 'selesai' ? (
+                  <Card className="gap-2.5">
+                    <View className="flex-row items-center gap-2">
+                      <Icon3D name="shield" size={20} />
+                      <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                        {isSellerOfOrder ? 'Klaim Garansi Masuk' : 'Klaim Garansi Tanaman'}
+                      </Text>
+                    </View>
+                    {claims.length > 0 ? (
+                      <View className="gap-2">
+                        {claims.map((claim) => (
+                          <View
+                            key={claim.id}
+                            className="gap-1.5 rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark"
+                          >
+                            <View className="flex-row items-center justify-between">
+                              <Text className="font-mono text-[10px] uppercase text-rust dark:text-rust-dark">
+                                Status: {claim.status}
+                              </Text>
+                            </View>
+                            <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                              {claim.catatan}
+                            </Text>
+                            {isSellerOfOrder && claim.status === 'diajukan' ? (
+                              <View className="mt-1 flex-row gap-2">
+                                <View className="flex-1">
+                                  <Button
+                                    title="Setujui"
+                                    size="sm"
+                                    onPress={() =>
+                                      void updateWarrantyClaimStatus(claim.id, 'disetujui').then(() =>
+                                        loadOrder(),
+                                      )
+                                    }
+                                  />
+                                </View>
+                                <View className="flex-1">
+                                  <Button
+                                    title="Tolak"
+                                    size="sm"
+                                    variant="danger"
+                                    onPress={() =>
+                                      void updateWarrantyClaimStatus(claim.id, 'ditolak').then(() =>
+                                        loadOrder(),
+                                      )
+                                    }
+                                  />
+                                </View>
+                              </View>
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    ) : isSellerOfOrder ? (
+                      <Text className="font-body text-xs text-muted dark:text-muted-dark">
+                        Tidak ada pengajuan klaim garansi pada pesanan ini.
+                      </Text>
+                    ) : (
+                      <>
+                        <TextInput
+                          value={claimNote}
+                          onChangeText={setClaimNote}
+                          multiline
+                          placeholder="Jelaskan kondisi tanaman jika rusak/layu saat tiba..."
+                          placeholderTextColor={colors.muted}
+                          className="min-h-[64px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+                        />
+                        <Button
+                          title="Ajukan Klaim Garansi"
+                          icon="shield"
+                          size="sm"
+                          variant="secondary"
+                          loading={claimSubmitting}
+                          onPress={() => {
+                            if (!claimNote.trim()) {
+                              setError('Tuliskan alasan klaim garansi terlebih dahulu.');
+                              return;
+                            }
+                            setClaimSubmitting(true);
+                            void submitWarrantyClaim(
+                              order.id,
+                              {
+                                catatan: claimNote.trim(),
+                                foto_bukti: order.items?.[0]?.foto_tanaman || 'klaim-bukti',
+                              },
+                              token,
+                            )
+                              .then(() => {
+                                setClaimNote('');
+                                setMessage('Klaim garansi berhasil dikirim ke penjual.');
+                                return loadOrder();
+                              })
+                              .finally(() => setClaimSubmitting(false));
+                          }}
+                        />
+                      </>
+                    )}
+                  </Card>
+                ) : null}
+
+                {order.status === 'selesai' && !isSellerOfOrder && order.items?.[0]?.tanaman_id ? (
+                  <Card className="gap-2.5">
+                    <View className="flex-row items-center gap-2">
+                      <Icon3D name="star" size={20} />
+                      <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                        Beri Ulasan Produk
+                      </Text>
+                    </View>
+                    {reviewSaved ? (
+                      <Text className="font-body text-xs text-leaf dark:text-leaf-dark">
+                        Terima kasih! Ulasan Anda sudah tersimpan.
+                      </Text>
+                    ) : (
+                      <>
+                        <View className="flex-row gap-2">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Pressable
+                              key={star}
+                              onPress={() => setReviewRating(star)}
+                              className={`h-9 w-9 items-center justify-center rounded-lg border ${
+                                star <= reviewRating
+                                  ? 'border-rust bg-rust/15 dark:border-rust-dark'
+                                  : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                              }`}
+                            >
+                              <Text className="font-bold text-sm text-rust dark:text-rust-dark">
+                                ★
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                        <TextInput
+                          value={reviewComment}
+                          onChangeText={setReviewComment}
+                          multiline
+                          placeholder="Bagikan kondisi tanaman saat tiba..."
+                          placeholderTextColor={colors.muted}
+                          className="min-h-[68px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+                        />
+                        <Button
+                          title="Kirim Ulasan"
+                          icon="check"
+                          size="sm"
+                          onPress={() => {
+                            const firstPlantId = order.items?.[0]?.tanaman_id;
+                            if (!firstPlantId || !user?.id) return;
+                            void submitPlantReview({
+                              pesananId: order.id,
+                              tanamanId: firstPlantId,
+                              pembeliId: user.id,
+                              penjualId: order.penjual_id,
+                              rating: reviewRating,
+                              komentar: reviewComment,
+                            }).then(() => setReviewSaved(true));
+                          }}
+                        />
+                      </>
+                    )}
                   </Card>
                 ) : null}
               </View>
@@ -697,58 +880,64 @@ export function OrderDetailScreen() {
       </ScrollView>
 
       {!isTablet && order?.status === 'menunggu_bayar' ? (
-        <View className="gap-2 border-t border-line bg-paper px-4 py-3">
-          <Button
-            title="Konfirmasi Pembayaran Diterima"
-            icon="check"
-            loading={loading}
-            onPress={() =>
-              void runAction(
-                () => confirmOrderPayment(order.id),
-                'Pembayaran dikonfirmasi lunas.',
-              )
-            }
-          />
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <Button
-                title="Batalkan"
-                icon="close"
-                variant="danger"
-                loading={loading}
-                onPress={() =>
-                  void runAction(() => cancelOrder(order.id), 'Pesanan berhasil dibatalkan.')
-                }
-              />
+        <View className="gap-2 border-t border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
+          {isSellerOfOrder ? (
+            <Button
+              title="Konfirmasi Pembayaran Diterima"
+              icon="check"
+              loading={loading}
+              onPress={() =>
+                void runAction(
+                  () => confirmOrderPayment(order.id, token),
+                  'Pembayaran dikonfirmasi lunas.',
+                )
+              }
+            />
+          ) : (
+            <View className="flex-row gap-2">
+              <View className="flex-1">
+                <Button
+                  title="Batalkan"
+                  icon="close"
+                  variant="danger"
+                  loading={loading}
+                  onPress={() =>
+                    void runAction(
+                      () => cancelOrder(order.id, token),
+                      'Pesanan berhasil dibatalkan.',
+                    )
+                  }
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  title="Detail Tagihan"
+                  icon="wallet"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/pembayaran/[pesananId]',
+                      params: {
+                        pesananId: order.id,
+                        expiresAt: order.expires_at,
+                        total: String(order.total),
+                      },
+                    })
+                  }
+                />
+              </View>
             </View>
-            <View className="flex-1">
-              <Button
-                title="Detail Tagihan"
-                icon="wallet"
-                variant="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: '/pembayaran/[pesananId]',
-                    params: {
-                      pesananId: order.id,
-                      expiresAt: order.expires_at,
-                      total: String(order.total),
-                    },
-                  })
-                }
-              />
-            </View>
-          </View>
+          )}
         </View>
       ) : null}
 
-      {!isTablet && order?.status === 'dikirim' ? (
-        <View className="border-t border-line bg-paper px-4 py-3">
+      {!isTablet && order?.status === 'dikirim' && !isSellerOfOrder ? (
+        <View className="border-t border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
           <Button
             title="Tandai Selesai"
             icon="check"
             loading={loading}
-            onPress={() => void runAction(() => completeOrder(order.id), 'Pesanan selesai.')}
+            onPress={() => void runAction(() => completeOrder(order.id, token), 'Pesanan selesai.')}
           />
         </View>
       ) : null}

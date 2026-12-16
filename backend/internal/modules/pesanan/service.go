@@ -219,6 +219,21 @@ func (s *Service) CancelOrder(ctx context.Context, actor UserActor, orderID stri
 	return s.repo.CancelAtomic(ctx, orderID, actor.UserID)
 }
 
+func generateAutoResi(order Order) string {
+	kurir := strings.ToUpper(strings.TrimSpace(order.Kurir))
+	if kurir == "" {
+		kurir = "EXP"
+	}
+	if len(kurir) > 4 {
+		kurir = kurir[:4]
+	}
+	cleanCode := strings.ToUpper(strings.ReplaceAll(order.Kode, "-", ""))
+	if len(cleanCode) > 6 {
+		cleanCode = cleanCode[len(cleanCode)-6:]
+	}
+	return fmt.Sprintf("PL-%s-%s", kurir, cleanCode)
+}
+
 func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
 	if actor.Role != "penjual" {
 		return Order{}, ErrForbidden
@@ -233,7 +248,11 @@ func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID str
 	if order.Status != StatusDibayar {
 		return Order{}, ErrInvalidState
 	}
-	return s.repo.UpdateStatus(ctx, orderID, StatusDiproses, nil)
+	var extra map[string]any
+	if !strings.EqualFold(order.Kurir, KurirAmbilSendiri) && strings.TrimSpace(order.NoResi) == "" {
+		extra = map[string]any{"no_resi": generateAutoResi(order)}
+	}
+	return s.repo.UpdateStatus(ctx, orderID, StatusDiproses, extra)
 }
 
 func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noResi string) (Order, error) {
@@ -262,11 +281,14 @@ func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID st
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PembeliID != actor.UserID && actor.Role != "penjual" {
-		return Order{}, ErrForbidden
-	}
+	isBuyer := order.PembeliID == actor.UserID
+	isOrderSeller := actor.Role == "penjual" && (order.PenjualID == "" || order.PenjualID == actor.UserID)
 	isSelfPickup := strings.EqualFold(order.Kurir, KurirAmbilSendiri)
 	canCompletePickup := isSelfPickup && (order.Status == StatusDibayar || order.Status == StatusDiproses)
+
+	if !isBuyer && !(isOrderSeller && canCompletePickup) {
+		return Order{}, ErrForbidden
+	}
 	if order.Status != StatusDikirim && !canCompletePickup {
 		return Order{}, ErrInvalidState
 	}

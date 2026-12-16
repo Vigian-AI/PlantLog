@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import type { Plant } from '../../tanaman/types';
 
 export type CartItem = {
@@ -43,10 +44,35 @@ export function groupCartByStore(items: CartItem[]): StoreCartGroup[] {
   return Array.from(map.values());
 }
 
+const CART_STORAGE_KEY = 'plantlog_cart_items';
 let cartItems: CartItem[] = [];
+let hydrated = false;
 const listeners = new Set<() => void>();
 
+function persistCart() {
+  void asyncStorageAdapter.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems)).catch(() => undefined);
+}
+
+function hydrateCartOnce() {
+  if (hydrated) return;
+  hydrated = true;
+  void asyncStorageAdapter
+    .getItem(CART_STORAGE_KEY)
+    .then((raw) => {
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed) && cartItems.length === 0) {
+        cartItems = parsed as CartItem[];
+        for (const listener of listeners) {
+          listener();
+        }
+      }
+    })
+    .catch(() => undefined);
+}
+
 function emit() {
+  persistCart();
   for (const listener of listeners) {
     listener();
   }
@@ -132,6 +158,7 @@ export function clearCart() {
 }
 
 export function useCart() {
+  hydrateCartOnce();
   const items = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);

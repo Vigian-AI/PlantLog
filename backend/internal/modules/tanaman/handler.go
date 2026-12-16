@@ -138,7 +138,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireSeller(w, r); !ok {
+	userID, ok := h.requireSeller(w, r)
+	if !ok {
 		return
 	}
 	plant, ok := readPlant(w, r)
@@ -150,24 +151,33 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
 		return
 	}
-	query := url.Values{"id": {"eq." + r.PathValue("id")}, "select": {plantSelect}}
+	query := url.Values{
+		"id":         {"eq." + r.PathValue("id")},
+		"penjual_id": {"eq." + userID},
+		"select":     {plantSelect},
+	}
 	result, err := h.supabase.Write(r.Context(), http.MethodPatch, "tanaman", query, body, "return=representation")
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "Gagal memperbarui tanaman di Supabase")
 		return
 	}
 	if emptyArray(result) {
-		writeError(w, http.StatusNotFound, "Tanaman tidak ditemukan")
+		writeError(w, http.StatusNotFound, "Tanaman tidak ditemukan atau bukan milik toko Anda")
 		return
 	}
 	writeJSON(w, http.StatusOK, Response{Data: json.RawMessage(result), Meta: nil, Error: nil})
 }
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireSeller(w, r); !ok {
+	userID, ok := h.requireSeller(w, r)
+	if !ok {
 		return
 	}
-	query := url.Values{"id": {"eq." + r.PathValue("id")}, "select": {"id"}}
+	query := url.Values{
+		"id":         {"eq." + r.PathValue("id")},
+		"penjual_id": {"eq." + userID},
+		"select":     {"id"},
+	}
 	body, err := json.Marshal(map[string]bool{"aktif": false})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -179,7 +189,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if emptyArray(result) {
-		writeError(w, http.StatusNotFound, "Tanaman tidak ditemukan")
+		writeError(w, http.StatusNotFound, "Tanaman tidak ditemukan atau bukan milik toko Anda")
 		return
 	}
 	writeJSON(w, http.StatusOK, Response{Data: map[string]bool{"deactivated": true}, Meta: nil, Error: nil})

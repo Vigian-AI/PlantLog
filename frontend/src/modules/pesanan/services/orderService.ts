@@ -1,4 +1,6 @@
 import { apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import { isSupabaseConfigured, supabase } from '../../../core/supabase';
+import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import type { CheckoutPayload, CheckoutResult, Order, OrderTracking, WarrantyClaim } from '../types';
 import {
   confirmPreviewPayment,
@@ -118,16 +120,88 @@ export function completeOrder(id: string, token?: string): Promise<Order> {
   );
 }
 
-export function submitWarrantyClaim(
+const LOCAL_CLAIMS_KEY = 'plantlog_local_claims';
+
+export async function listOrderClaims(orderId: string): Promise<WarrantyClaim[]> {
+  if (
+    isSupabaseConfigured &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)
+  ) {
+    try {
+      const { data, error } = await supabase
+        .from('klaim_garansi')
+        .select('id,pesanan_id,catatan,foto_bukti,status,created_at')
+        .eq('pesanan_id', orderId)
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        return data as WarrantyClaim[];
+      }
+    } catch {
+      // Fallback ke lokal
+    }
+  }
+  try {
+    const raw = await asyncStorageAdapter.getItem(LOCAL_CLAIMS_KEY);
+    const list = raw ? (JSON.parse(raw) as WarrantyClaim[]) : [];
+    return list.filter((c) => c.pesanan_id === orderId);
+  } catch {
+    return [];
+  }
+}
+
+export async function updateWarrantyClaimStatus(
+  claimId: string,
+  status: 'disetujui' | 'ditolak',
+): Promise<void> {
+  if (
+    isSupabaseConfigured &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claimId)
+  ) {
+    try {
+      await supabase.from('klaim_garansi').update({ status }).eq('id', claimId);
+    } catch {
+      // Fallback ke lokal
+    }
+  }
+  try {
+    const raw = await asyncStorageAdapter.getItem(LOCAL_CLAIMS_KEY);
+    const list = raw ? (JSON.parse(raw) as WarrantyClaim[]) : [];
+    const updated = list.map((c) => (c.id === claimId ? { ...c, status } : c));
+    await asyncStorageAdapter.setItem(LOCAL_CLAIMS_KEY, JSON.stringify(updated));
+  } catch {
+    // Abaikan
+  }
+}
+
+export async function submitWarrantyClaim(
   id: string,
   payload: { catatan: string; foto_bukti: string },
   token?: string,
 ): Promise<WarrantyClaim> {
-  return apiRequest<WarrantyClaim>(`/pesanan/${encodeURIComponent(id)}/klaim`, {
-    method: 'POST',
-    body: payload,
-    token,
-  });
+  const created = await withPreviewFallback(
+    () =>
+      apiRequest<WarrantyClaim>(`/pesanan/${encodeURIComponent(id)}/klaim`, {
+        method: 'POST',
+        body: payload,
+        token,
+      }),
+    () => ({
+      id: `klaim-${Date.now()}`,
+      pesanan_id: id,
+      catatan: payload.catatan,
+      foto_bukti: payload.foto_bukti,
+      status: 'diajukan',
+      created_at: new Date().toISOString(),
+    }),
+  );
+  try {
+    const raw = await asyncStorageAdapter.getItem(LOCAL_CLAIMS_KEY);
+    const list = raw ? (JSON.parse(raw) as WarrantyClaim[]) : [];
+    await asyncStorageAdapter.setItem(LOCAL_CLAIMS_KEY, JSON.stringify([created, ...list]));
+  } catch {
+    // Abaikan
+  }
+  return created;
 }
 
 export type ShippingEstimatePayload = {

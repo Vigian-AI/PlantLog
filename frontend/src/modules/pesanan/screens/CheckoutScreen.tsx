@@ -23,6 +23,8 @@ import {
 } from '../services/orderService';
 import type { CheckoutResult, PackingOption, PaymentMethod } from '../types';
 
+const MAX_SELF_PICKUP_KM = 25;
+
 const packingOptions: {
   value: PackingOption;
   label: string;
@@ -308,6 +310,20 @@ export function CheckoutScreen() {
     () => orderItems.reduce((sum, item) => sum + item.harga * item.jumlah, 0),
     [orderItems],
   );
+  const estimatedDistanceKm = remoteEstimates[0]?.jarak_km ?? null;
+  const isPickupOutOfRange =
+    estimatedDistanceKm !== null && estimatedDistanceKm > MAX_SELF_PICKUP_KM;
+
+  useEffect(() => {
+    const current = availableCourierOptions[selectedCourierIdx];
+    if (isPickupOutOfRange && current?.kurir === 'ambil_sendiri') {
+      const nextIdx = availableCourierOptions.findIndex((o) => o.kurir !== 'ambil_sendiri');
+      if (nextIdx >= 0) {
+        setSelectedCourierIdx(nextIdx);
+      }
+    }
+  }, [availableCourierOptions, isPickupOutOfRange, selectedCourierIdx]);
+
   const courier = availableCourierOptions[selectedCourierIdx] ?? availableCourierOptions[0];
   const isSelfPickup = courier.kurir === 'ambil_sendiri';
   const shippingFee = courier.fee;
@@ -328,6 +344,12 @@ export function CheckoutScreen() {
     }
     if (user?.id && orderItems.some((item) => item.penjual_id && item.penjual_id === user.id)) {
       setError('Tidak dapat membeli tanaman dari toko Anda sendiri.');
+      return;
+    }
+    if (isSelfPickup && isPickupOutOfRange) {
+      setError(
+        `Jarak Anda (±${estimatedDistanceKm} km) melebihi batas maksimal ambil sendiri (${MAX_SELF_PICKUP_KM} km). Silakan pilih kurir pengiriman.`,
+      );
       return;
     }
     if (!penerima.trim() || !noHp.trim() || (!isSelfPickup && !alamatLengkap.trim())) {
@@ -930,17 +952,28 @@ export function CheckoutScreen() {
   return (
               <Pressable
                 key={`${opt.kurir}-${opt.layanan}`}
+                disabled={opt.kurir === 'ambil_sendiri' && isPickupOutOfRange}
                 onPress={() => setSelectedCourierIdx(idx)}
                 className={`flex-row items-center justify-between rounded border p-3 ${
-                  active ? 'border-leaf bg-leaf/5' : 'border-line bg-canvas'
+                  opt.kurir === 'ambil_sendiri' && isPickupOutOfRange
+                    ? 'border-line bg-canvas opacity-50 dark:border-line-dark dark:bg-canvas-dark'
+                    : active
+                      ? 'border-leaf bg-leaf/5 dark:border-leaf-dark dark:bg-leaf-dark/15'
+                      : 'border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark'
                 }`}
               >
-                <View className="flex-row items-center gap-2.5">
+                <View className="flex-1 flex-row items-center gap-2.5 pr-2">
                   <Icon3D name={opt.icon} size={22} />
-                  <View>
-                    <Text className="font-medium text-sm text-ink">{opt.label}</Text>
-                    <Text className="font-mono text-xs text-muted">
-                      {opt.kurir === 'ambil_sendiri' ? opt.estimasi : `Estimasi ${opt.estimasi}`}
+                  <View className="flex-1">
+                    <Text className="font-medium text-sm text-ink dark:text-ink-dark">
+                      {opt.label}
+                    </Text>
+                    <Text className="font-mono text-xs text-muted dark:text-muted-dark">
+                      {opt.kurir === 'ambil_sendiri'
+                        ? isPickupOutOfRange
+                          ? `Maks. ${MAX_SELF_PICKUP_KM} km (jarak ±${estimatedDistanceKm} km)`
+                          : `${opt.estimasi} · Maks. ${MAX_SELF_PICKUP_KM} km`
+                        : `Estimasi ${opt.estimasi}`}
                     </Text>
                   </View>
                 </View>
