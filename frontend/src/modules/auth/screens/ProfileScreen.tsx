@@ -17,6 +17,7 @@ import {
 } from '../../../shared/ui';
 import { useAuth } from '../hooks/AuthProvider';
 import { useAlamatList } from '../hooks/useAlamat';
+import { getMyStoreProfile, updateStoreProfile } from '../../toko/services/storeService';
 
 type ThemeOption = 'system' | 'light' | 'dark';
 
@@ -78,10 +79,30 @@ export function ProfileScreen() {
 
     setSaving(true);
     try {
+      const nextPhone = noHp.trim() ? noHp.trim() : null;
       await updateProfile({
         nama: nama.trim(),
-        no_hp: noHp.trim() ? noHp.trim() : null,
+        no_hp: nextPhone,
       });
+      if (hasStore && nextPhone) {
+        try {
+          const myStore = await getMyStoreProfile(undefined, user?.id);
+          if (myStore && myStore.no_hp !== nextPhone) {
+            await updateStoreProfile({
+              nama_toko: myStore.nama_toko,
+              alamat_toko: myStore.alamat_toko,
+              no_hp: nextPhone,
+              jam_buka: myStore.jam_buka ?? '',
+              rekening_bank: myStore.rekening_bank ?? '',
+              qris_info: myStore.qris_info ?? '',
+              aktif_ambil_sendiri: myStore.aktif_ambil_sendiri,
+              catatan_pickup: myStore.catatan_pickup ?? '',
+            });
+          }
+        } catch {
+          // Abaikan bila sinkronisasi ke profil toko gagal
+        }
+      }
       setDraftNama(null);
       setDraftNoHp(null);
       setSaveNotice('Profil berhasil diperbarui.');

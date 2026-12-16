@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
+import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import { rupiah } from '../../../shared/lib';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
@@ -21,8 +23,6 @@ import { fetchCatalog, useLocalCatalog } from '../../tanaman/services/catalog';
 import type { Plant } from '../../tanaman/types';
 import { getPublicStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
-
-const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
 
 export function EtalaseTokoScreen() {
   const router = useRouter();
@@ -44,18 +44,66 @@ export function EtalaseTokoScreen() {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
+    const apiUrl = getApiUrl();
+    const isOfficialFallback = !ownerId || ownerId === 'plantlog-official';
 
-    Promise.all([
-      getPublicStoreProfile(ownerId).catch(() => null),
-      apiUrl
-        ? fetchCatalog(apiUrl, search, controller.signal, ownerId).catch(() => [])
-        : Promise.resolve(
-            localCatalog.filter(
-              (p) => !p.penjual_id || p.penjual_id === ownerId,
-            ),
-          ),
-    ])
-      .then(([storeData, plantData]) => {
+    const filterLocal = (storeData: StoreProfile | null) =>
+      localCatalog.filter((p) => {
+        if (isOfficialFallback) {
+          return !p.penjual_id || p.penjual_id === 'plantlog-official';
+        }
+        if (p.penjual_id === ownerId) return true;
+        if (storeData?.nama_toko && p.nama_toko === storeData.nama_toko) return true;
+        return false;
+      });
+
+    const loadPlants = async (storeData: StoreProfile | null): Promise<Plant[]> => {
+      if (apiUrl) {
+        try {
+          const remote = await fetchCatalog(
+            apiUrl,
+            search,
+            controller.signal,
+            isOfficialFallback ? undefined : ownerId,
+          );
+          if (remote.length > 0) {
+            return remote;
+          }
+        } catch {
+          // Lanjut ke fallback Supabase / katalog lokal
+        }
+      }
+
+      if (isSupabaseConfigured) {
+        try {
+          let query = supabase
+            .from('tanaman')
+            .select(
+              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
+            )
+            .eq('aktif', true);
+          if (!isOfficialFallback) {
+            query = query.eq('penjual_id', ownerId);
+          }
+          if (search.trim()) {
+            query = query.ilike('nama_tanaman', `%${search.trim()}%`);
+          }
+          const { data } = await query.limit(50);
+          if (Array.isArray(data) && data.length > 0) {
+            return data as Plant[];
+          }
+        } catch {
+          // Lanjut ke katalog lokal
+        }
+      }
+
+      return filterLocal(storeData);
+    };
+
+    getPublicStoreProfile(ownerId)
+      .catch(() => null)
+      .then(async (storeData) => {
+        const plantData = await loadPlants(storeData);
         if (!active) return;
         setStore(storeData);
         setPlants(plantData);

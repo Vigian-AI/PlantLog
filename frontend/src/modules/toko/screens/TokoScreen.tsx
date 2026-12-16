@@ -6,12 +6,12 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
-import { getStoreProfile } from '../services/storeService';
+import { getMyStoreProfile, getStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function TokoScreen() {
   const router = useRouter();
-  const { setAppMode, hasStore } = useAuth();
+  const { setAppMode, hasStore, session, user } = useAuth();
   const { isTablet } = useResponsive();
   const [store, setStore] = useState<StoreProfile | null>(null);
   const [error, setError] = useState('');
@@ -19,12 +19,17 @@ export function TokoScreen() {
   const loadProfile = useCallback(async () => {
     setError('');
     try {
-      const data = await getStoreProfile();
+      const mine = await getMyStoreProfile(session?.access_token, user?.id);
+      if (mine) {
+        setStore(mine);
+        return;
+      }
+      const data = await getStoreProfile(session?.access_token);
       setStore(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat profil toko.');
     }
-  }, []);
+  }, [session?.access_token, user?.id]);
 
   useEffect(() => {
     void loadProfile();
@@ -153,10 +158,10 @@ export function TokoScreen() {
           </View>
           <View className="flex-1 gap-0.5">
             <Badge tone="moss">MODE TOKO AKTIF</Badge>
-            <Text numberOfLines={1} className="font-display text-xl text-paper">
+            <Text numberOfLines={1} className="font-display text-[22px] text-paper">
               {store?.nama_toko ?? 'Toko PlantLog'}
             </Text>
-            <Text numberOfLines={1} className="font-body text-xs text-paper/75">
+            <Text numberOfLines={1} className="font-body text-[13px] text-paper/75">
               {store?.alamat_toko ?? 'Alamat kebun belum diatur'}
             </Text>
           </View>
@@ -166,17 +171,17 @@ export function TokoScreen() {
       <View className="mt-4 flex-row gap-2.5 border-t border-paper/15 pt-4">
         <Pressable
           onPress={() => void handleSwitchToPersonal()}
-          className="flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-paper px-3 py-2.5 active:opacity-85"
+          className="flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-paper px-3 py-3 active:opacity-85 dark:bg-canvas-dark"
         >
           <Icon3D name="person" size={18} />
-          <Text className="font-bold text-xs text-ink">Mode Personal (Belanja)</Text>
+          <Text className="font-bold text-[13px] text-ink dark:text-ink-dark">Mode Personal (Belanja)</Text>
         </Pressable>
         <Pressable
           onPress={() => router.push('/toko/produk')}
-          className="flex-row items-center justify-center gap-1.5 rounded-xl border border-paper/25 bg-paper/10 px-3.5 py-2.5 active:opacity-85"
+          className="flex-row items-center justify-center gap-1.5 rounded-xl border border-paper/25 bg-paper/10 px-4 py-3 active:opacity-85"
         >
           <Icon3D name="plant" size={18} />
-          <Text className="font-bold text-xs text-paper">Produk</Text>
+          <Text className="font-bold text-[13px] text-paper">Produk</Text>
         </Pressable>
       </View>
     </View>
@@ -184,7 +189,7 @@ export function TokoScreen() {
 
   const operationalCard = (
     <Card className="gap-3 rounded-2xl">
-      <Text className="font-display text-lg text-ink dark:text-ink-dark">
+      <Text className="font-display text-[19px] text-ink dark:text-ink-dark">
         Operasional Toko
       </Text>
       <View className={isTablet ? 'flex-row flex-wrap gap-3' : 'gap-2.5'}>
@@ -193,12 +198,12 @@ export function TokoScreen() {
             key={menu.route}
             onPress={() => router.push(menu.route as never)}
             style={isTablet ? { width: '48%' } : undefined}
-            className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
+            className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3.5 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
           >
-            <Icon3D name={menu.icon} size={26} />
+            <Icon3D name={menu.icon} size={28} />
             <View className="flex-1 gap-0.5">
-              <Text className="font-bold text-sm text-ink dark:text-ink-dark">{menu.title}</Text>
-              <Text className="font-body text-xs text-muted dark:text-muted-dark">{menu.desc}</Text>
+              <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">{menu.title}</Text>
+              <Text className="font-body text-[13px] text-muted dark:text-muted-dark">{menu.desc}</Text>
             </View>
             <Icon3D name="arrowRight" size={18} />
           </Pressable>
@@ -209,19 +214,19 @@ export function TokoScreen() {
 
   const settingsCard = (
     <Card className="gap-2.5 rounded-2xl">
-      <Text className="font-display text-lg text-ink dark:text-ink-dark">
+      <Text className="font-display text-[19px] text-ink dark:text-ink-dark">
         Pengaturan Toko
       </Text>
       {settingMenus.map((menu) => (
         <Pressable
           key={menu.route}
           onPress={() => router.push(menu.route as never)}
-          className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
+          className="flex-row items-center gap-3 rounded-xl border border-line bg-canvas p-3.5 active:opacity-85 dark:border-line-dark dark:bg-canvas-dark"
         >
-          <Icon3D name={menu.icon} size={24} />
+          <Icon3D name={menu.icon} size={26} />
           <View className="flex-1 gap-0.5">
-            <Text className="font-bold text-sm text-ink dark:text-ink-dark">{menu.title}</Text>
-            <Text className="font-body text-xs text-muted dark:text-muted-dark">{menu.desc}</Text>
+            <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">{menu.title}</Text>
+            <Text className="font-body text-[13px] text-muted dark:text-muted-dark">{menu.desc}</Text>
           </View>
           <Icon3D name="arrowRight" size={18} />
         </Pressable>
@@ -240,7 +245,7 @@ export function TokoScreen() {
         >
           <Icon3D name="back" size={24} />
         </Pressable>
-        <Text className="font-display text-lg text-ink dark:text-ink-dark">Toko Saya</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Toko Saya</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -258,9 +263,9 @@ export function TokoScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded-xl border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded-xl border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 

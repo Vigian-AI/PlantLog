@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,9 +8,14 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { useAlamatList } from '../../auth/hooks/useAlamat';
+import type { Alamat } from '../../auth/types';
+import { getPublicStoreProfile } from '../../toko/services/storeService';
+import type { StoreProfile } from '../../toko/types';
+import { OpenStreetMapPicker, type MapPickedLocation } from '../components/OpenStreetMapPicker';
 import { ProductThumb } from '../components/ProductThumb';
 import { groupCartByStore, useCart, type CartItem } from '../services/cartStore';
-import { createOrder } from '../services/orderService';
+import { createOrder, estimateShipping, type ShippingEstimateOption } from '../services/orderService';
 import type { PackingOption, PaymentMethod } from '../types';
 
 const packingOptions: {
@@ -92,28 +97,29 @@ const paymentOptions: {
   icon: Icon3DName;
 }[] = [
   {
-    value: 'tunai',
-    label: 'Tunai',
-    desc: 'Pembayaran tunai langsung di toko',
-    icon: 'wallet',
+    value: 'qris',
+    label: 'QRIS (Instan)',
+    desc: 'Tampilkan kode QRIS untuk scan langsung dari e-wallet / m-banking',
+    icon: 'qr',
   },
   {
     value: 'tf',
-    label: 'Transfer Bank (TF)',
-    desc: 'Transfer ke rekening toko / Virtual Account',
+    label: 'Transfer Bank / VA',
+    desc: 'Transfer ke rekening toko / Virtual Account otomatis',
     icon: 'bank',
   },
   {
-    value: 'qris',
-    label: 'QRIS',
-    desc: 'Scan QRIS toko oleh pembeli',
-    icon: 'qr',
+    value: 'tunai',
+    label: 'Bayar di Toko',
+    desc: 'Pembayaran tunai saat mengambil tanaman di kebun penjual',
+    icon: 'wallet',
   },
 ];
 
 export function CheckoutScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const alamatQuery = useAlamatList();
   const { isTablet, isWideTablet } = useResponsive();
   const params = useLocalSearchParams<{
     tanamanId?: string;
@@ -125,13 +131,68 @@ export function CheckoutScreen() {
 
   const [packing, setPacking] = useState<PackingOption>('standar');
   const [selectedCourierIdx, setSelectedCourierIdx] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('tunai');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qris');
   const [label, setLabel] = useState('Rumah');
   const [penerima, setPenerima] = useState('');
   const [noHp, setNoHp] = useState('');
+  const [kecamatan, setKecamatan] = useState('');
+  const [kabupaten, setKabupaten] = useState('');
   const [alamatLengkap, setAlamatLengkap] = useState('');
+  const [selectedAlamatId, setSelectedAlamatId] = useState<string | null>(null);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [kodePos, setKodePos] = useState<string | undefined>(undefined);
+  const [areaId, setAreaId] = useState<string | undefined>(undefined);
+  const [latitude, setLatitude] = useState<number | null | undefined>(undefined);
+  const [longitude, setLongitude] = useState<number | null | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const savedAddresses = useMemo(
+    () => (alamatQuery.data ?? []).filter((a) => !a.is_toko),
+    [alamatQuery.data],
+  );
+
+  const applySavedAddress = (addr: Alamat) => {
+    setSelectedAlamatId(addr.id);
+    setLabel(addr.label);
+    setPenerima(addr.penerima);
+    setNoHp(addr.no_hp);
+    setKabupaten(addr.kota || '');
+    setKecamatan('');
+    setAlamatLengkap(
+      [addr.alamat_lengkap, addr.kota, addr.provinsi, addr.kode_pos].filter(Boolean).join(', '),
+    );
+    setKodePos(addr.kode_pos ?? undefined);
+    setAreaId(addr.area_id ?? undefined);
+    setLatitude(addr.latitude);
+    setLongitude(addr.longitude);
+  };
+
+  const handleMapLocation = (loc: MapPickedLocation) => {
+    setSelectedAlamatId(null);
+    setLatitude(loc.latitude);
+    setLongitude(loc.longitude);
+    if (loc.kecamatan) setKecamatan(loc.kecamatan);
+    if (loc.kabupaten) setKabupaten(loc.kabupaten);
+    if (loc.kodePos) setKodePos(loc.kodePos);
+    const composed = [loc.alamatLengkap, loc.kecamatan, loc.kabupaten, loc.provinsi, loc.kodePos]
+      .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
+      .join(', ');
+    setAlamatLengkap(composed || loc.alamatLengkap);
+  };
+
+  useEffect(() => {
+    if (selectedAlamatId) return;
+    const buyerAddress = savedAddresses[0];
+    if (buyerAddress) {
+      applySavedAddress(buyerAddress);
+      return;
+    }
+    if (profile) {
+      setPenerima((prev) => prev || profile.nama || '');
+      setNoHp((prev) => prev || profile.no_hp || '');
+    }
+  }, [profile, savedAddresses, selectedAlamatId]);
 
   const { items: cartItems, updateCartQty, clearCart } = useCart();
 
@@ -155,16 +216,96 @@ export function CheckoutScreen() {
   }, [cartItems, params.fotoTanaman, params.harga, params.jumlah, params.namaTanaman, params.tanamanId]);
 
   const storeGroups = useMemo(() => groupCartByStore(orderItems), [orderItems]);
+  const primarySellerId = storeGroups[0]?.penjual_id;
+  const totalWeightGram = useMemo(
+    () => Math.max(500, orderItems.reduce((sum, item) => sum + 500 * item.jumlah, 0)),
+    [orderItems],
+  );
+  const [storeProfile, setStoreProfile] = useState<StoreProfile | null>(null);
+  const [remoteEstimates, setRemoteEstimates] = useState<ShippingEstimateOption[]>([]);
+
+  useEffect(() => {
+    if (!primarySellerId || primarySellerId === 'plantlog-official') {
+      setStoreProfile(null);
+      return;
+    }
+    let active = true;
+    getPublicStoreProfile(primarySellerId)
+      .then((data) => {
+        if (active) setStoreProfile(data);
+      })
+      .catch(() => {
+        if (active) setStoreProfile(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [primarySellerId]);
+
+  useEffect(() => {
+    let active = true;
+    estimateShipping({
+      dest_lat: latitude,
+      dest_lng: longitude,
+      weight_gram: totalWeightGram,
+      kurir_aktif: storeProfile?.kurir_aktif,
+    })
+      .then((opts) => {
+        if (active) setRemoteEstimates(opts);
+      })
+      .catch(() => {
+        if (active) setRemoteEstimates([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [latitude, longitude, storeProfile?.kurir_aktif, totalWeightGram]);
+
+  const availableCourierOptions = useMemo(() => {
+    const allowPickup = storeProfile?.aktif_ambil_sendiri ?? true;
+    const activeCouriers = new Set(
+      (storeProfile?.kurir_aktif ?? []).map((c) => c.toLowerCase()),
+    );
+    const estimateByCode = new Map(
+      remoteEstimates.map((e) => [e.kurir.toLowerCase(), e]),
+    );
+    const mapped = courierOptions
+      .filter((opt) => {
+        if (opt.kurir === 'ambil_sendiri') return allowPickup;
+        return activeCouriers.size === 0 || activeCouriers.has(opt.kurir);
+      })
+      .map((opt) => {
+        const est = estimateByCode.get(opt.kurir);
+        return est
+          ? {
+              ...opt,
+              fee: est.ongkir,
+              estimasi: `${est.estimasi} · ±${est.jarak_km} km`,
+            }
+          : opt;
+      });
+    return mapped.length > 0 ? mapped : courierOptions;
+  }, [remoteEstimates, storeProfile?.aktif_ambil_sendiri, storeProfile?.kurir_aktif]);
+
+  const availablePackingOptions = useMemo(() => {
+    const allowed = new Set(
+      (storeProfile?.packing_aktif ?? []).map((p) => p.toLowerCase()),
+    );
+    if (allowed.size === 0) return packingOptions;
+    const filtered = packingOptions.filter((opt) => allowed.has(opt.value));
+    return filtered.length > 0 ? filtered : packingOptions;
+  }, [storeProfile?.packing_aktif]);
+
   const subtotal = useMemo(
     () => orderItems.reduce((sum, item) => sum + item.harga * item.jumlah, 0),
     [orderItems],
   );
-  const courier = courierOptions[selectedCourierIdx] ?? courierOptions[0];
+  const courier = availableCourierOptions[selectedCourierIdx] ?? availableCourierOptions[0];
   const isSelfPickup = courier.kurir === 'ambil_sendiri';
   const shippingFee = courier.fee;
   const packingFee = useMemo(
-    () => packingOptions.find((opt) => opt.value === packing)?.fee ?? 0,
-    [packing],
+    () => availablePackingOptions.find((opt) => opt.value === packing)?.fee ?? 0,
+    [availablePackingOptions, packing],
   );
   const selectedPayment = useMemo(
     () => paymentOptions.find((opt) => opt.value === paymentMethod) ?? paymentOptions[0],
@@ -205,7 +346,21 @@ export function CheckoutScreen() {
             no_hp: noHp.trim(),
             alamat_lengkap: isSelfPickup
               ? alamatLengkap.trim() || `Ambil di Toko (${group.nama_toko})`
-              : alamatLengkap.trim(),
+              : [
+                  alamatLengkap.trim(),
+                  kecamatan.trim() && !alamatLengkap.includes(kecamatan.trim())
+                    ? `Kec. ${kecamatan.trim()}`
+                    : '',
+                  kabupaten.trim() && !alamatLengkap.includes(kabupaten.trim())
+                    ? kabupaten.trim()
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+            kode_pos: isSelfPickup ? undefined : kodePos,
+            area_id: isSelfPickup ? undefined : areaId,
+            latitude: isSelfPickup ? undefined : latitude,
+            longitude: isSelfPickup ? undefined : longitude,
           },
           kurir: courier.kurir,
           layanan: courier.layanan,
@@ -363,6 +518,83 @@ export function CheckoutScreen() {
           </View>
 
           {!isSelfPickup ? (
+            <View className="gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">
+                  Pilih dari Buku Alamat ({savedAddresses.length})
+                </Text>
+                <Pressable onPress={() => router.push('/profile/alamat')}>
+                  <Text className="font-mono text-[11px] text-leaf dark:text-leaf-dark">
+                    + Kelola Alamat
+                  </Text>
+                </Pressable>
+              </View>
+
+              {savedAddresses.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerClassName="gap-2"
+                >
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAlamatId === addr.id;
+                    return (
+                      <Pressable
+                        key={addr.id}
+                        onPress={() => applySavedAddress(addr)}
+                        className={`min-w-[160px] max-w-[220px] rounded-xl border p-2.5 ${
+                          active
+                            ? 'border-ink bg-ink/5 dark:border-leaf-dark dark:bg-leaf-dark/15'
+                            : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                        }`}
+                      >
+                        <Text
+                          className="font-bold text-xs text-ink dark:text-ink-dark"
+                          numberOfLines={1}
+                        >
+                          {addr.label} · {addr.penerima}
+                        </Text>
+                        <Text
+                          className="mt-0.5 font-body text-[11px] text-muted dark:text-muted-dark"
+                          numberOfLines={1}
+                        >
+                          {addr.kota}, {addr.provinsi}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowMapPicker((prev) => !prev)}
+                className="flex-row items-center justify-between rounded-xl border border-leaf/40 bg-paper px-3 py-2.5 active:opacity-80 dark:border-leaf-dark/40 dark:bg-paper-dark"
+              >
+                <View className="flex-row items-center gap-2">
+                  <Icon3D name="location" size={18} />
+                  <Text className="font-bold text-xs text-leaf dark:text-leaf-dark">
+                    {showMapPicker ? 'Tutup Peta' : 'Pilih Titik di Peta'}
+                  </Text>
+                </View>
+                <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+                  {latitude != null && longitude != null
+                    ? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
+                    : 'Auto-isi'}
+                </Text>
+              </Pressable>
+
+              {showMapPicker ? (
+                <OpenStreetMapPicker
+                  latitude={latitude}
+                  longitude={longitude}
+                  onSelectLocation={handleMapLocation}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {!isSelfPickup ? (
             <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
               <Icon3D name="tag" size={18} />
               <TextInput
@@ -406,18 +638,40 @@ export function CheckoutScreen() {
               </Text>
             </View>
           ) : (
-            <View className="flex-row items-start gap-2 rounded border border-border bg-canvas px-3 py-2">
-              <View style={{ marginTop: 4 }}>
-                <Icon3D name="home" size={18} />
+            <View className="gap-2.5">
+              <View className="flex-row gap-2">
+                <View className="flex-1 flex-row items-center gap-2 rounded border border-border bg-canvas px-3 dark:border-border-dark dark:bg-canvas-dark">
+                  <TextInput
+                    value={kecamatan}
+                    onChangeText={setKecamatan}
+                    placeholder="Kecamatan"
+                    placeholderTextColor={colors.muted}
+                    className="h-10 flex-1 font-body text-sm text-ink dark:text-ink-dark"
+                  />
+                </View>
+                <View className="flex-1 flex-row items-center gap-2 rounded border border-border bg-canvas px-3 dark:border-border-dark dark:bg-canvas-dark">
+                  <TextInput
+                    value={kabupaten}
+                    onChangeText={setKabupaten}
+                    placeholder="Kabupaten / Kota"
+                    placeholderTextColor={colors.muted}
+                    className="h-10 flex-1 font-body text-sm text-ink dark:text-ink-dark"
+                  />
+                </View>
               </View>
-              <TextInput
-                value={alamatLengkap}
-                onChangeText={setAlamatLengkap}
-                multiline
-                placeholder="Alamat lengkap, kecamatan, kota, kode pos"
-                placeholderTextColor={colors.muted}
-                className="min-h-[60px] flex-1 font-body text-sm text-ink"
-              />
+              <View className="flex-row items-start gap-2 rounded border border-border bg-canvas px-3 py-2 dark:border-border-dark dark:bg-canvas-dark">
+                <View style={{ marginTop: 4 }}>
+                  <Icon3D name="home" size={18} />
+                </View>
+                <TextInput
+                  value={alamatLengkap}
+                  onChangeText={setAlamatLengkap}
+                  multiline
+                  placeholder="Alamat lengkap (jalan, nomor rumah, RT/RW, kode pos)"
+                  placeholderTextColor={colors.muted}
+                  className="min-h-[60px] flex-1 font-body text-sm text-ink dark:text-ink-dark"
+                />
+              </View>
             </View>
           )}
         </Card>
@@ -425,12 +679,17 @@ export function CheckoutScreen() {
         {!isTablet ? orderItemsCard : null}
 
         <Card className="gap-2.5">
-          <View className="flex-row items-center gap-2">
-            <Icon3D name="truck" size={24} />
-            <Text className="font-bold text-sm text-ink">Opsi Pengiriman</Text>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <Icon3D name="truck" size={24} />
+              <Text className="font-bold text-sm text-ink dark:text-ink-dark">Opsi Pengiriman</Text>
+            </View>
+            <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+              Berat {(totalWeightGram / 1000).toFixed(1)} kg
+            </Text>
           </View>
 
-          {courierOptions.map((opt, idx) => {
+          {availableCourierOptions.map((opt, idx) => {
             const active = selectedCourierIdx === idx;
             const orderItemsCard = (
     <Card className="gap-3">
@@ -560,7 +819,7 @@ export function CheckoutScreen() {
             <Text className="font-bold text-sm text-ink">Pelindung Tanaman</Text>
           </View>
 
-          {packingOptions.map((opt) => {
+          {availablePackingOptions.map((opt) => {
             const active = packing === opt.value;
             const orderItemsCard = (
     <Card className="gap-3">
@@ -861,12 +1120,14 @@ export function CheckoutScreen() {
       </ScrollView>
 
       {!isTablet ? (
-        <View className="flex-row items-center justify-between border-t border-line bg-paper px-4 py-3">
-          <View>
-            <Text className="font-body text-xs text-muted">Total Pembayaran</Text>
-            <Text className="font-bold text-xl text-rust">{rupiah(estimatedTotal)}</Text>
+        <View className="flex-row items-center justify-between gap-3 border-t border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
+          <View className="flex-1">
+            <Text className="font-body text-xs text-muted dark:text-muted-dark">Total Pembayaran</Text>
+            <Text className="font-bold text-xl text-rust dark:text-rust-dark" numberOfLines={1}>
+              {rupiah(estimatedTotal)}
+            </Text>
           </View>
-          <View className="w-44">
+          <View className="shrink-0">
             <Button
               title="Simpan Pesanan"
               icon="check"

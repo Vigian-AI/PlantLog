@@ -1,4 +1,5 @@
-import { apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import { ApiError, apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import type { StoreProfile, UpdateStorePayload } from '../types';
 
 let localStoreProfile: StoreProfile = {
@@ -24,6 +25,34 @@ export async function getStoreProfile(token?: string): Promise<StoreProfile> {
   } catch (err) {
     if (isApiNetworkError(err)) {
       return { ...localStoreProfile };
+    }
+    throw err;
+  }
+}
+
+export async function getMyStoreProfile(
+  token?: string,
+  userId?: string,
+): Promise<StoreProfile | null> {
+  if (!getApiUrl()) {
+    return null;
+  }
+  try {
+    return await apiRequest<StoreProfile>('/toko/saya', { method: 'GET', token });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    if (isApiNetworkError(err) && isSupabaseConfigured && userId) {
+      const { data } = await supabase
+        .from('toko_profil')
+        .select('*')
+        .eq('pemilik_id', userId)
+        .maybeSingle();
+      if (data) {
+        return data as StoreProfile;
+      }
+      return null;
     }
     throw err;
   }

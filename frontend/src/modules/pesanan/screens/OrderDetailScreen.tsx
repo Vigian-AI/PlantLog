@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { notifyOrderStatusUpdate } from '../../../shared/lib/notifications';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
+import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { PaymentCountdown } from '../../pembayaran';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
+import { OrderTrackingMap } from '../components/OrderTrackingMap';
 import { ProductThumb } from '../components/ProductThumb';
 import {
   cancelOrder,
@@ -92,6 +94,8 @@ const statusHeadline: Record<
 
 export function OrderDetailScreen() {
   const router = useRouter();
+  const { colors } = useThemeColors();
+  const { user, session } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = id ?? '';
@@ -102,6 +106,10 @@ export function OrderDetailScreen() {
   const [noResi, setNoResi] = useState('');
   const [tracking, setTracking] = useState<OrderTracking | null>(null);
   const [message, setMessage] = useState('');
+  const [showPrintLabel, setShowPrintLabel] = useState(false);
+
+  const isSellerOfOrder = Boolean(user?.id && order?.penjual_id && user.id === order.penjual_id);
+  const token = session?.access_token;
 
   const loadOrder = useCallback(async () => {
     if (!orderId) {
@@ -140,6 +148,61 @@ export function OrderDetailScreen() {
       active = false;
     };
   }, [orderId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadOrder();
+    }, [loadOrder]),
+  );
+
+  useEffect(() => {
+    if (
+      !orderId ||
+      !order ||
+      order.status === 'selesai' ||
+      order.status === 'dibatalkan' ||
+      order.status === 'kedaluwarsa'
+    ) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void getOrderDetail(orderId, token)
+        .then((data) => setOrder(data))
+        .catch(() => undefined);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [order, orderId, token]);
+
+  const generateAutoResi = (target: Order) => {
+    const courierCode = (target.kurir || 'EXP').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    const suffix = target.kode.replace(/[^A-Z0-9]/gi, '').slice(-6).toUpperCase();
+    return `PL-${courierCode}-${suffix}`;
+  };
+
+  const handlePrintLabel = async (target: Order) => {
+    const resiCode = target.no_resi || generateAutoResi(target);
+    setShowPrintLabel(true);
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+      return;
+    }
+    try {
+      await Share.share({
+        title: `Label Pengiriman ${target.kode}`,
+        message: [
+          `PLANTLOG · LABEL PENGIRIMAN OTOMATIS`,
+          `No. Resi: ${resiCode}`,
+          `Pesanan: ${target.kode}`,
+          `Kurir: ${(target.kurir || 'Kurir').toUpperCase()} ${target.layanan ?? ''}`,
+          `Pengirim: ${target.nama_toko || 'PlantLog Nursery'}`,
+          `Penerima: ${target.alamat_kirim.penerima} (${target.alamat_kirim.no_hp})`,
+          `Alamat: ${target.alamat_kirim.alamat_lengkap}`,
+        ].join('\n'),
+      });
+    } catch {
+      // Abaikan jika dialog share dibatalkan
+    }
+  };
 
   const handleTrackOrder = async () => {
     if (!order) {
@@ -320,6 +383,63 @@ export function OrderDetailScreen() {
               ) : null}
             </Card>
 
+            {order.kurir !== 'ambil_sendiri' ? (
+              <OrderTrackingMap
+                status={order.status}
+                kurir={order.kurir}
+                noResi={order.no_resi}
+                origin={{ label: order.nama_toko || 'Toko Penjual' }}
+                destination={{
+                  label: order.alamat_kirim.penerima || 'Pembeli',
+                  latitude: order.alamat_kirim.latitude,
+                  longitude: order.alamat_kirim.longitude,
+                }}
+              />
+            ) : null}
+
+            {order.no_resi ? (
+              <Card className="gap-2.5">
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-2">
+                    <Icon3D name="receipt" size={20} />
+                    <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                      Resi Pengiriman Otomatis
+                    </Text>
+                  </View>
+                  <Text className="font-mono text-xs text-leaf dark:text-leaf-dark">
+                    {order.no_resi}
+                  </Text>
+                </View>
+
+                {showPrintLabel ? (
+                  <View className="gap-1.5 rounded-xl border border-dashed border-border bg-canvas p-3 dark:border-border-dark dark:bg-canvas-dark">
+                    <Text className="font-mono text-[10px] font-bold uppercase text-ink dark:text-ink-dark">
+                      LABEL PENGIRIMAN · {order.kode}
+                    </Text>
+                    <Text className="font-mono text-sm font-bold text-rust dark:text-rust-dark">
+                      RESI: {order.no_resi}
+                    </Text>
+                    <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                      Pengirim: {order.nama_toko || 'PlantLog Nursery'}
+                    </Text>
+                    <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                      Penerima: {order.alamat_kirim.penerima} ({order.alamat_kirim.no_hp})
+                    </Text>
+                    <Text className="font-body text-xs text-muted dark:text-muted-dark">
+                      {order.alamat_kirim.alamat_lengkap}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <Button
+                  title="Cetak / Bagikan Label Resi"
+                  icon="receipt"
+                  variant="secondary"
+                  onPress={() => void handlePrintLabel(order)}
+                />
+              </Card>
+            ) : null}
+
             {tracking ? (
               <Card className="gap-2">
                 <View className="flex-row items-center gap-2">
@@ -393,29 +513,29 @@ export function OrderDetailScreen() {
             </Card>
             ) : null}
 
-            {order.status === 'dibayar' ? (
+            {isSellerOfOrder && order.status === 'dibayar' ? (
               <Card className="gap-2">
                 <View className="flex-row items-center gap-2">
                   <Icon3D name="store" size={20} />
-                  <Text className="font-bold text-sm text-ink">Aksi Penjual</Text>
+                  <Text className="font-bold text-sm text-ink dark:text-ink-dark">Aksi Penjual</Text>
                 </View>
                 <Button
                   title="Proses Pesanan"
                   icon="box"
                   loading={loading}
                   onPress={() =>
-                    void runAction(() => processOrder(order.id), 'Pesanan ditandai diproses.')
+                    void runAction(() => processOrder(order.id, token), 'Pesanan ditandai diproses.')
                   }
                 />
               </Card>
             ) : null}
 
-            {(order.status === 'diproses' || order.status === 'dibayar') ? (
+            {isSellerOfOrder && (order.status === 'diproses' || order.status === 'dibayar') ? (
               order.kurir === 'ambil_sendiri' ? (
                 <Card className="gap-3">
                   <View className="flex-row items-center gap-2">
                     <Icon3D name="store" size={20} />
-                    <Text className="font-bold text-sm text-ink">Pengambilan di Toko</Text>
+                    <Text className="font-bold text-sm text-ink dark:text-ink-dark">Pengambilan di Toko</Text>
                   </View>
                   <Button
                     title="Serahkan ke Pembeli & Selesaikan"
@@ -423,7 +543,7 @@ export function OrderDetailScreen() {
                     loading={loading}
                     onPress={() =>
                       void runAction(
-                        () => completeOrder(order.id),
+                        () => completeOrder(order.id, token),
                         'Pesanan telah diserahkan dan ditandai selesai.',
                       )
                     }
@@ -433,25 +553,30 @@ export function OrderDetailScreen() {
                 <Card className="gap-3">
                   <View className="flex-row items-center gap-2">
                     <Icon3D name="receipt" size={20} />
-                    <Text className="font-bold text-sm text-ink">Input Resi (Penjual)</Text>
+                    <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                      Resi Otomatis (Penjual)
+                    </Text>
                   </View>
                   <TextInput
                     value={noResi}
                     onChangeText={setNoResi}
-                    placeholder="Masukkan nomor resi pengiriman"
+                    placeholder={`Otomatis: ${generateAutoResi(order)}`}
                     placeholderTextColor={colors.muted}
-                    className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+                    className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
                   />
                   <Button
-                    title="Kirim & Simpan Resi"
+                    title="Terbitkan & Cetak Resi Otomatis"
                     icon="send"
                     loading={loading}
-                    onPress={() =>
+                    onPress={() => {
+                      const finalResi = noResi.trim() || generateAutoResi(order);
+                      setNoResi(finalResi);
+                      setShowPrintLabel(true);
                       void runAction(
-                        () => inputOrderResi(order.id, noResi),
-                        'Resi disimpan, status pesanan menjadi dikirim.',
-                      )
-                    }
+                        () => inputOrderResi(order.id, finalResi, token),
+                        `Resi ${finalResi} diterbitkan, status pesanan menjadi dikirim.`,
+                      );
+                    }}
                   />
                 </Card>
               )

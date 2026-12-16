@@ -22,16 +22,26 @@ async function withPreviewFallback<T>(remote: () => Promise<T>, fallback: () => 
   }
 }
 
-export function createOrder(payload: CheckoutPayload, token?: string): Promise<CheckoutResult> {
-  return withPreviewFallback(
-    () =>
-      apiRequest<CheckoutResult>('/pesanan', {
-        method: 'POST',
-        body: payload,
-        token,
-      }),
-    () => createPreviewOrder(payload),
+export async function createOrder(payload: CheckoutPayload, token?: string): Promise<CheckoutResult> {
+  const hasLocalOnlyItem = payload.items.some(
+    (item) =>
+      item.tanaman_id.startsWith('preview-') || item.tanaman_id.startsWith('plant-local-'),
   );
+  if (hasLocalOnlyItem || !getApiUrl()) {
+    return createPreviewOrder(payload);
+  }
+  try {
+    return await apiRequest<CheckoutResult>('/pesanan', {
+      method: 'POST',
+      body: payload,
+      token,
+    });
+  } catch (err) {
+    if (isApiNetworkError(err)) {
+      return createPreviewOrder(payload);
+    }
+    throw err;
+  }
 }
 
 export function listOrders(scope: 'pembeli' | 'toko' = 'pembeli', token?: string): Promise<Order[]> {
@@ -118,6 +128,80 @@ export function submitWarrantyClaim(
     body: payload,
     token,
   });
+}
+
+export type ShippingEstimatePayload = {
+  origin_lat?: number | null;
+  origin_lng?: number | null;
+  dest_lat?: number | null;
+  dest_lng?: number | null;
+  weight_gram: number;
+  kurir_aktif?: string[];
+};
+
+export type ShippingEstimateOption = {
+  kurir: string;
+  layanan: string;
+  label: string;
+  estimasi: string;
+  ongkir: number;
+  jarak_km: number;
+  berat_gram: number;
+};
+
+function computeLocalEstimates(payload: ShippingEstimatePayload): ShippingEstimateOption[] {
+  const specs = [
+    { kurir: 'jne', layanan: 'REG', label: 'JNE Reguler', estimasi: '2-3 hari', base: 10000, perKm: 300, perKg: 6000 },
+    { kurir: 'sicepat', layanan: 'BEST', label: 'SiCepat BEST', estimasi: '1-2 hari', base: 13000, perKm: 350, perKg: 7500 },
+    { kurir: 'jnt', layanan: 'EZ', label: 'J&T Express', estimasi: '2-4 hari', base: 9000, perKm: 280, perKg: 5500 },
+    { kurir: 'gosend', layanan: 'INSTANT', label: 'Instan / Same Day', estimasi: 'Hari ini', base: 15000, perKm: 1200, perKg: 2000 },
+  ];
+  const weightGram = payload.weight_gram > 0 ? payload.weight_gram : 500;
+  const weightKg = Math.max(1, Math.ceil(weightGram / 1000));
+  let distanceKm = 15;
+  if (
+    payload.origin_lat != null &&
+    payload.origin_lng != null &&
+    payload.dest_lat != null &&
+    payload.dest_lng != null
+  ) {
+    const toRad = (d: number) => (d * Math.PI) / 180;
+    const dLat = toRad(payload.dest_lat - payload.origin_lat);
+    const dLon = toRad(payload.dest_lng - payload.origin_lng);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(payload.origin_lat)) *
+        Math.cos(toRad(payload.dest_lat)) *
+        Math.sin(dLon / 2) ** 2;
+    distanceKm = Math.max(1, Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10);
+  }
+  const allowed = new Set((payload.kurir_aktif ?? []).map((k) => k.toLowerCase()));
+  return specs
+    .filter((s) => allowed.size === 0 || allowed.has(s.kurir))
+    .map((s) => ({
+      kurir: s.kurir,
+      layanan: s.layanan,
+      label: s.label,
+      estimasi: s.estimasi,
+      ongkir: Math.ceil((s.base + distanceKm * s.perKm + (weightKg - 1) * s.perKg) / 500) * 500,
+      jarak_km: distanceKm,
+      berat_gram: weightGram,
+    }));
+}
+
+export function estimateShipping(
+  payload: ShippingEstimatePayload,
+  token?: string,
+): Promise<ShippingEstimateOption[]> {
+  return withPreviewFallback(
+    () =>
+      apiRequest<ShippingEstimateOption[]>('/ongkir/estimasi', {
+        method: 'POST',
+        body: payload,
+        token,
+      }),
+    () => computeLocalEstimates(payload),
+  );
 }
 
 export function trackOrder(id: string, token?: string): Promise<OrderTracking> {

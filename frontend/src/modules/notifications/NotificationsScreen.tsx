@@ -1,63 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { goBack } from '../../shared/lib/navigation';
 import { useResponsive } from '../../shared/lib/useResponsive';
-import { Card, Icon3D, type Icon3DName } from '../../shared/ui';
+import { Card, Icon3D } from '../../shared/ui';
+import { useAuth } from '../auth';
 import { useCart } from '../pesanan/services/cartStore';
+import {
+  fetchUserNotifications,
+  getReadNotificationIds,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type NotifCategory,
+  type NotificationItem,
+} from './notificationService';
 
-type NotifTab = 'semua' | 'transaksi' | 'restock' | 'info';
-
-type NotifItem = {
-  id: string;
-  category: Exclude<NotifTab, 'semua'>;
-  tag: string;
-  date: string;
-  title: string;
-  body: string;
-  previewTitle?: string;
-  previewSubtitle?: string;
-  icon: Icon3DName;
-  route?: string;
-};
-
-const sampleNotifications: NotifItem[] = [
-  {
-    id: 'n-1',
-    category: 'transaksi',
-    tag: 'TRANSAKSI',
-    date: 'Hari ini',
-    title: 'Pesanan siap diproses penjual',
-    body: 'Pembayaran telah dikonfirmasi. Penjual sedang menyiapkan tanaman dengan packing aman.',
-    previewTitle: 'Monstera Thai Constellation',
-    previewSubtitle: 'Pantau status pengiriman di Belanjaan Saya',
-    icon: 'truck',
-    route: '/pesanan',
-  },
-  {
-    id: 'n-2',
-    category: 'restock',
-    tag: 'RESTOCK WISHLIST',
-    date: 'Kemarin',
-    title: 'Tanaman wishlist tersedia kembali',
-    body: 'Stok pot baru saja ditambahkan oleh kebun. Segera masukkan ke keranjang sebelum habis.',
-    previewTitle: 'Philodendron Pink Princess',
-    previewSubtitle: 'Stok tersedia · Kunjungi Katalog',
-    icon: 'plant',
-    route: '/',
-  },
-  {
-    id: 'n-3',
-    category: 'info',
-    tag: 'INFO AKUN',
-    date: '2 hari lalu',
-    title: 'Satu akun untuk Beli & Jual',
-    body: 'Anda kini dapat berbelanja lintas toko sekaligus membuka toko sendiri lewat menu Buka Toko.',
-    icon: 'store',
-    route: '/toko/buka',
-  },
-];
+type NotifTab = 'semua' | NotifCategory;
 
 const tabs: { key: NotifTab; label: string }[] = [
   { key: 'semua', label: 'Semua' },
@@ -68,17 +27,72 @@ const tabs: { key: NotifTab; label: string }[] = [
 
 export function NotificationsScreen() {
   const router = useRouter();
+  const { user, hasStore, session } = useAuth();
   const { isTablet } = useResponsive();
   const { totalCount } = useCart();
   const [activeTab, setActiveTab] = useState<NotifTab>('semua');
+  const [allItems, setAllItems] = useState<NotificationItem[]>([]);
+  const [readIds, setReadIds] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(false);
+
+  const userId = user?.id ?? 'guest';
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [rows, readSet] = await Promise.all([
+        fetchUserNotifications({
+          userId: user?.id,
+          hasStore,
+          token: session?.access_token,
+        }),
+        getReadNotificationIds(userId),
+      ]);
+      setAllItems(rows);
+      setReadIds(readSet);
+    } finally {
+      setLoading(false);
+    }
+  }, [hasStore, session?.access_token, user?.id, userId]);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadNotifications();
+    }, [loadNotifications]),
+  );
 
   const items = useMemo(
     () =>
       activeTab === 'semua'
-        ? sampleNotifications
-        : sampleNotifications.filter((n) => n.category === activeTab),
-    [activeTab],
+        ? allItems
+        : allItems.filter((n) => n.category === activeTab),
+    [activeTab, allItems],
   );
+
+  const unreadCount = useMemo(
+    () => allItems.filter((item) => !readIds.has(item.id)).length,
+    [allItems, readIds],
+  );
+
+  const handleOpenNotification = async (item: NotificationItem) => {
+    const nextRead = await markNotificationRead(item.id, userId);
+    setReadIds(new Set(nextRead));
+    if (item.route) {
+      router.push(item.route as never);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const nextRead = await markAllNotificationsRead(
+      allItems.map((i) => i.id),
+      userId,
+    );
+    setReadIds(new Set(nextRead));
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark" edges={['top', 'left', 'right']}>
@@ -91,7 +105,14 @@ export function NotificationsScreen() {
         >
           <Icon3D name="back" size={24} />
         </Pressable>
-        <Text className="font-display text-lg text-ink dark:text-ink-dark">Notifikasi</Text>
+        <View className="items-center">
+          <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Notifikasi</Text>
+          {unreadCount > 0 ? (
+            <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">
+              {unreadCount} belum dibaca
+            </Text>
+          ) : null}
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Keranjang"
@@ -107,27 +128,36 @@ export function NotificationsScreen() {
         </Pressable>
       </View>
 
-      <View className="mx-auto w-full max-w-5xl flex-row gap-2 border-b border-line bg-paper px-4 py-2.5 dark:border-line-dark dark:bg-paper-dark">
-        {tabs.map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
-              className={`rounded-full px-3.5 py-1.5 ${
-                active ? 'bg-ink dark:bg-leaf-dark' : 'bg-canvas dark:bg-canvas-dark'
-              }`}
-            >
-              <Text
-                className={`font-mono text-xs ${
-                  active ? 'text-paper' : 'text-moss dark:text-moss-dark'
+      <View className="mx-auto w-full max-w-5xl flex-row items-center justify-between gap-2 border-b border-line bg-paper px-4 py-2.5 dark:border-line-dark dark:bg-paper-dark">
+        <View className="flex-row gap-2">
+          {tabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setActiveTab(tab.key)}
+                className={`rounded-full px-3.5 py-1.5 ${
+                  active ? 'bg-ink dark:bg-leaf-dark' : 'bg-canvas dark:bg-canvas-dark'
                 }`}
               >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-moss dark:text-moss-dark'
+                  }`}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {unreadCount > 0 ? (
+          <Pressable onPress={() => void handleMarkAllRead()}>
+            <Text className="font-mono text-[11px] text-leaf dark:text-leaf-dark">
+              Tandai Dibaca
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <FlatList
@@ -135,41 +165,65 @@ export function NotificationsScreen() {
         contentContainerStyle={{ padding: isTablet ? 20 : 16, gap: 12 }}
         data={items}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <Card className="gap-2.5 rounded-2xl">
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-2">
-                <Icon3D name={item.icon} size={22} />
-                <Text className="font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
-                  {item.tag}
-                </Text>
-              </View>
-              <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
-                {item.date}
+        refreshing={loading}
+        onRefresh={() => void loadNotifications()}
+        ListEmptyComponent={
+          !loading ? (
+            <Card className="items-center gap-2 py-10">
+              <Icon3D name="bell" size={40} />
+              <Text className="font-display text-base text-ink dark:text-ink-dark">
+                Belum ada notifikasi
               </Text>
-            </View>
-            <Text className="font-bold text-sm text-ink dark:text-ink-dark">{item.title}</Text>
-            <Text className="font-body text-xs leading-5 text-moss dark:text-moss-dark">
-              {item.body}
-            </Text>
-            {item.previewTitle ? (
-              <Pressable
-                onPress={() => item.route && router.push(item.route as never)}
-                className="mt-1 flex-row items-center justify-between rounded-xl border border-line bg-canvas px-3 py-2.5 dark:border-line-dark dark:bg-canvas-dark"
+              <Text className="text-center font-body text-xs text-muted dark:text-muted-dark">
+                Pembaruan pesanan dan stok tanaman akan tampil di sini.
+              </Text>
+            </Card>
+          ) : undefined
+        }
+        renderItem={({ item }) => {
+          const isUnread = !readIds.has(item.id);
+          return (
+            <Pressable onPress={() => void handleOpenNotification(item)}>
+              <Card
+                className={`gap-2.5 rounded-2xl ${
+                  isUnread ? 'border-leaf/50 dark:border-leaf-dark/50' : ''
+                }`}
               >
-                <View className="flex-1 gap-0.5">
-                  <Text className="font-medium text-xs text-ink dark:text-ink-dark">
-                    {item.previewTitle}
-                  </Text>
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-2">
+                    <Icon3D name={item.icon} size={22} />
+                    <Text className="font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
+                      {item.tag}
+                    </Text>
+                    {isUnread ? (
+                      <View className="h-2 w-2 rounded-full bg-rust dark:bg-rust-dark" />
+                    ) : null}
+                  </View>
                   <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
-                    {item.previewSubtitle}
+                    {item.date}
                   </Text>
                 </View>
-                <Icon3D name="arrowRight" size={20} />
-              </Pressable>
-            ) : null}
-          </Card>
-        )}
+                <Text className="font-bold text-sm text-ink dark:text-ink-dark">{item.title}</Text>
+                <Text className="font-body text-xs leading-5 text-moss dark:text-moss-dark">
+                  {item.body}
+                </Text>
+                {item.previewTitle ? (
+                  <View className="mt-1 flex-row items-center justify-between rounded-xl border border-line bg-canvas px-3 py-2.5 dark:border-line-dark dark:bg-canvas-dark">
+                    <View className="flex-1 gap-0.5">
+                      <Text className="font-medium text-xs text-ink dark:text-ink-dark">
+                        {item.previewTitle}
+                      </Text>
+                      <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+                        {item.previewSubtitle}
+                      </Text>
+                    </View>
+                    <Icon3D name="arrowRight" size={20} />
+                  </View>
+                ) : null}
+              </Card>
+            </Pressable>
+          );
+        }}
       />
     </SafeAreaView>
   );

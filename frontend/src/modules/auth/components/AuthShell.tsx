@@ -23,7 +23,7 @@ const highlights = [
 ];
 
 export function AuthShell({ mode, headline, description, children }: AuthShellProps) {
-  const { colors, isDark, toggleColorScheme } = useThemeColors();
+  const { colors } = useThemeColors();
   const { isTablet } = useResponsive();
   const { enterPreviewMode } = useAuth();
 
@@ -53,19 +53,6 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
                 </Text>
               </View>
             </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-              onPress={toggleColorScheme}
-              className="h-10 w-10 items-center justify-center rounded-full border border-paper/20 bg-paper/10 active:opacity-75"
-            >
-              <Ionicons
-                name={isDark ? 'sunny-outline' : 'moon-outline'}
-                size={18}
-                color="#FBF7EC"
-              />
-            </Pressable>
           </View>
 
           <View className="mt-5 gap-1.5">

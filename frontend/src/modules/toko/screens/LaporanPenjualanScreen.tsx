@@ -132,52 +132,52 @@ export function LaporanPenjualanScreen() {
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
             <Icon3D name="receipt" size={24} />
-            <Text className="font-bold text-base text-ink">Ringkasan Penjualan</Text>
+            <Text className="font-bold text-base text-ink dark:text-ink-dark">Ringkasan Penjualan</Text>
           </View>
           {loading ? <Badge tone="neutral">Memuat</Badge> : null}
         </View>
 
         <View>
-          <Text className="font-mono text-xs text-muted">TOTAL OMZET LUNAS</Text>
-          <Text className="font-display text-3xl text-rust">{rupiah(report.omzet)}</Text>
+          <Text className="font-mono text-xs text-muted dark:text-muted-dark">TOTAL OMZET LUNAS</Text>
+          <Text className="font-display text-3xl text-rust dark:text-rust-dark">{rupiah(report.omzet)}</Text>
         </View>
 
-        <View className="flex-row gap-3 border-t border-line pt-3">
+        <View className="flex-row gap-3 border-t border-line pt-3 dark:border-line-dark">
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">PESANAN LUNAS</Text>
-            <Text className="font-bold text-lg text-moss">{report.lunasCount}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">PESANAN LUNAS</Text>
+            <Text className="font-bold text-lg text-moss dark:text-moss-dark">{report.lunasCount}</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">BELUM BAYAR</Text>
-            <Text className="font-bold text-lg text-ink">{report.pendingCount}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">BELUM BAYAR</Text>
+            <Text className="font-bold text-lg text-ink dark:text-ink-dark">{report.pendingCount}</Text>
           </View>
         </View>
 
-        <View className="flex-row gap-3 border-t border-line pt-3">
+        <View className="flex-row gap-3 border-t border-line pt-3 dark:border-line-dark">
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">POT TERJUAL</Text>
-            <Text className="font-bold text-lg text-ink">{report.totalItemsSold}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">POT TERJUAL</Text>
+            <Text className="font-bold text-lg text-ink dark:text-ink-dark">{report.totalItemsSold}</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">RATA-RATA ORDER</Text>
-            <Text className="font-bold text-base text-ink">{rupiah(report.avgOrder)}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">RATA-RATA ORDER</Text>
+            <Text className="font-bold text-base text-ink dark:text-ink-dark">{rupiah(report.avgOrder)}</Text>
           </View>
         </View>
       </Card>
 
       <Card className="gap-2.5">
-        <Text className="font-bold text-sm text-ink">Distribusi Pengiriman</Text>
-        <View className="flex-row items-center justify-between border-b border-line py-1.5">
+        <Text className="font-bold text-sm text-ink dark:text-ink-dark">Distribusi Pengiriman</Text>
+        <View className="flex-row items-center justify-between border-b border-line py-1.5 dark:border-line-dark">
           <View className="flex-row items-center gap-2">
             <Icon3D name="store" size={18} />
-            <Text className="font-body text-sm text-ink">Ambil Sendiri (Tanpa Ongkir)</Text>
+            <Text className="font-body text-sm text-ink dark:text-ink-dark">Ambil Sendiri (Tanpa Ongkir)</Text>
           </View>
           <Badge tone="moss">{report.pickupCount} Order</Badge>
         </View>
         <View className="flex-row items-center justify-between py-1.5">
           <View className="flex-row items-center gap-2">
             <Icon3D name="truck" size={18} />
-            <Text className="font-body text-sm text-ink">Kurir Pengiriman</Text>
+            <Text className="font-body text-sm text-ink dark:text-ink-dark">Kurir Pengiriman</Text>
           </View>
           <Badge tone="neutral">{report.courierCount} Order</Badge>
         </View>
@@ -187,20 +187,20 @@ export function LaporanPenjualanScreen() {
 
   const topProductsCard = (
     <Card className="gap-3">
-      <Text className="font-bold text-sm text-ink">
+      <Text className="font-bold text-sm text-ink dark:text-ink-dark">
         Produk Terlaris ({report.topProducts.length})
       </Text>
       {report.topProducts.length === 0 ? (
-        <Text className="py-6 text-center font-body text-sm text-muted">
+        <Text className="py-6 text-center font-body text-sm text-muted dark:text-muted-dark">
           Belum ada data penjualan pada periode ini.
         </Text>
       ) : (
         report.topProducts.map((prod, idx) => (
           <View
             key={prod.key}
-            className="flex-row items-center gap-3 border-t border-line pt-2.5"
+            className="flex-row items-center gap-3 border-t border-line pt-2.5 dark:border-line-dark"
           >
-            <Text className="w-5 font-mono text-xs text-muted">#{idx + 1}</Text>
+            <Text className="w-5 font-mono text-xs text-muted dark:text-muted-dark">#{idx + 1}</Text>
             <ProductThumb
               fotoTanaman={prod.foto_tanaman}
               tanamanId={prod.tanaman_id}
@@ -208,12 +208,12 @@ export function LaporanPenjualanScreen() {
               width={42}
             />
             <View className="flex-1 gap-0.5">
-              <Text className="font-medium text-sm text-ink" numberOfLines={1}>
+              <Text className="font-medium text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
                 {prod.nama_tanaman}
               </Text>
-              <Text className="font-mono text-xs text-muted">{prod.qty} pot terjual</Text>
+              <Text className="font-mono text-xs text-muted dark:text-muted-dark">{prod.qty} pot terjual</Text>
             </View>
-            <Text className="font-bold text-sm text-rust">{rupiah(prod.revenue)}</Text>
+            <Text className="font-bold text-sm text-rust dark:text-rust-dark">{rupiah(prod.revenue)}</Text>
           </View>
         ))
       )}
@@ -221,8 +221,8 @@ export function LaporanPenjualanScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -231,7 +231,7 @@ export function LaporanPenjualanScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Laporan Penjualan</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Laporan Penjualan</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -242,7 +242,7 @@ export function LaporanPenjualanScreen() {
         </Pressable>
       </View>
 
-      <View className="border-b border-line bg-paper px-4 py-2.5">
+      <View className="border-b border-line bg-paper px-4 py-2.5 dark:border-line-dark dark:bg-paper-dark">
         <View className="mx-auto w-full max-w-6xl flex-row gap-2">
           {[
             { key: 'semua' as const, label: 'Semua' },
@@ -255,10 +255,16 @@ export function LaporanPenjualanScreen() {
                 key={tab.key}
                 onPress={() => setPeriod(tab.key)}
                 className={`rounded-full border px-3.5 py-1.5 ${
-                  active ? 'border-ink bg-ink' : 'border-border bg-canvas'
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
                 }`}
               >
-                <Text className={`font-mono text-xs ${active ? 'text-paper' : 'text-ink'}`}>
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
                   {tab.label}
                 </Text>
               </Pressable>
@@ -274,9 +280,9 @@ export function LaporanPenjualanScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 

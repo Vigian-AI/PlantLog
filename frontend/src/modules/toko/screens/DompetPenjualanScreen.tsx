@@ -135,47 +135,47 @@ export function DompetPenjualanScreen() {
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
             <Icon3D name="wallet" size={26} />
-            <Text className="font-bold text-base text-ink">Saldo Dompet Penjualan</Text>
+            <Text className="font-bold text-base text-ink dark:text-ink-dark">Saldo Dompet Penjualan</Text>
           </View>
           <Badge tone="moss">Aktif</Badge>
         </View>
 
-        <Text className="font-display text-3xl text-rust">
+        <Text className="font-display text-3xl text-rust dark:text-rust-dark">
           {rupiah(metrics.availableBalance)}
         </Text>
 
-        <View className="flex-row gap-3 border-t border-line pt-3">
+        <View className="flex-row gap-3 border-t border-line pt-3 dark:border-line-dark">
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">PEMASUKAN LUNAS</Text>
-            <Text className="font-bold text-base text-moss">{rupiah(metrics.grossPaid)}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">PEMASUKAN LUNAS</Text>
+            <Text className="font-bold text-base text-moss dark:text-moss-dark">{rupiah(metrics.grossPaid)}</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted">MENUNGGU BAYAR</Text>
-            <Text className="font-bold text-base text-ink">{rupiah(metrics.pendingAmount)}</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">MENUNGGU BAYAR</Text>
+            <Text className="font-bold text-base text-ink dark:text-ink-dark">{rupiah(metrics.pendingAmount)}</Text>
           </View>
         </View>
       </Card>
 
       <Card className="gap-2.5">
-        <Text className="font-bold text-sm text-ink">Rincian per Metode Pembayaran</Text>
-        <View className="flex-row justify-between border-b border-line py-1.5">
-          <Text className="font-body text-sm text-muted">Tunai</Text>
-          <Text className="font-mono text-sm text-ink">{rupiah(metrics.tunai)}</Text>
+        <Text className="font-bold text-sm text-ink dark:text-ink-dark">Rincian per Metode Pembayaran</Text>
+        <View className="flex-row justify-between border-b border-line py-1.5 dark:border-line-dark">
+          <Text className="font-body text-sm text-muted dark:text-muted-dark">Tunai</Text>
+          <Text className="font-mono text-sm text-ink dark:text-ink-dark">{rupiah(metrics.tunai)}</Text>
         </View>
-        <View className="flex-row justify-between border-b border-line py-1.5">
-          <Text className="font-body text-sm text-muted">Transfer Bank (TF)</Text>
-          <Text className="font-mono text-sm text-ink">{rupiah(metrics.tf)}</Text>
+        <View className="flex-row justify-between border-b border-line py-1.5 dark:border-line-dark">
+          <Text className="font-body text-sm text-muted dark:text-muted-dark">Transfer Bank (TF)</Text>
+          <Text className="font-mono text-sm text-ink dark:text-ink-dark">{rupiah(metrics.tf)}</Text>
         </View>
         <View className="flex-row justify-between py-1.5">
-          <Text className="font-body text-sm text-muted">QRIS</Text>
-          <Text className="font-mono text-sm text-ink">{rupiah(metrics.qris)}</Text>
+          <Text className="font-body text-sm text-muted dark:text-muted-dark">QRIS</Text>
+          <Text className="font-mono text-sm text-ink dark:text-ink-dark">{rupiah(metrics.qris)}</Text>
         </View>
       </Card>
 
       <Card className="gap-3">
         <View className="flex-row items-center gap-2">
           <Icon3D name="bank" size={22} />
-          <Text className="font-bold text-sm text-ink">Catat Penarikan / Setor Kas</Text>
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">Catat Penarikan / Setor Kas</Text>
         </View>
         <TextInput
           value={withdrawAmount}
@@ -183,14 +183,14 @@ export function DompetPenjualanScreen() {
           keyboardType="numeric"
           placeholder="Nominal penarikan (Rp)"
           placeholderTextColor={colors.muted}
-          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
         <TextInput
           value={withdrawTarget}
           onChangeText={setWithdrawTarget}
           placeholder="Tujuan rekening / kas"
           placeholderTextColor={colors.muted}
-          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
         <Button title="Catat Penarikan" icon="check" onPress={handleRecordPayout} />
       </Card>
@@ -201,17 +201,17 @@ export function DompetPenjualanScreen() {
     <View className="gap-3">
       {payouts.length > 0 ? (
         <Card className="gap-2.5">
-          <Text className="font-bold text-sm text-ink">Riwayat Penarikan ({payouts.length})</Text>
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">Riwayat Penarikan ({payouts.length})</Text>
           {payouts.map((p) => (
             <View
               key={p.id}
-              className="flex-row items-center justify-between border-t border-line pt-2"
+              className="flex-row items-center justify-between border-t border-line pt-2 dark:border-line-dark"
             >
               <View>
-                <Text className="font-medium text-sm text-ink">{p.tujuan}</Text>
-                <Text className="font-mono text-xs text-muted">{p.waktu}</Text>
+                <Text className="font-medium text-sm text-ink dark:text-ink-dark">{p.tujuan}</Text>
+                <Text className="font-mono text-xs text-muted dark:text-muted-dark">{p.waktu}</Text>
               </View>
-              <Text className="font-mono text-sm text-rust">-{rupiah(p.jumlah)}</Text>
+              <Text className="font-mono text-sm text-rust dark:text-rust-dark">-{rupiah(p.jumlah)}</Text>
             </View>
           ))}
         </Card>
@@ -219,14 +219,14 @@ export function DompetPenjualanScreen() {
 
       <Card className="gap-2.5">
         <View className="flex-row items-center justify-between">
-          <Text className="font-bold text-sm text-ink">
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">
             Transaksi Penjualan ({orders.length})
           </Text>
-          {loading ? <Text className="font-mono text-xs text-moss">Memuat...</Text> : null}
+          {loading ? <Text className="font-mono text-xs text-moss dark:text-moss-dark">Memuat...</Text> : null}
         </View>
 
         {orders.length === 0 ? (
-          <Text className="py-6 text-center font-body text-sm text-muted">
+          <Text className="py-6 text-center font-body text-sm text-muted dark:text-muted-dark">
             Belum ada transaksi penjualan toko.
           </Text>
         ) : (
@@ -238,16 +238,16 @@ export function DompetPenjualanScreen() {
               <Pressable
                 key={order.id}
                 onPress={() => router.push(`/pesanan/${order.id}`)}
-                className="flex-row items-center justify-between border-t border-line py-2.5"
+                className="flex-row items-center justify-between border-t border-line py-2.5 dark:border-line-dark"
               >
                 <View className="flex-1 gap-0.5 pr-2">
-                  <Text className="font-mono text-sm text-ink">{order.kode}</Text>
-                  <Text className="font-body text-xs text-muted">
+                  <Text className="font-mono text-sm text-ink dark:text-ink-dark">{order.kode}</Text>
+                  <Text className="font-body text-xs text-muted dark:text-muted-dark">
                     {order.alamat_kirim.penerima} · {metode}
                   </Text>
                 </View>
                 <View className="items-end gap-1">
-                  <Text className="font-bold text-sm text-ink">{rupiah(order.total)}</Text>
+                  <Text className="font-bold text-sm text-ink dark:text-ink-dark">{rupiah(order.total)}</Text>
                   <Badge tone={isPaid ? 'moss' : 'rust'}>
                     {isPaid ? 'Masuk' : 'Pending'}
                   </Badge>
@@ -261,8 +261,8 @@ export function DompetPenjualanScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -271,7 +271,7 @@ export function DompetPenjualanScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Dompet Penjualan</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Dompet Penjualan</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -289,16 +289,16 @@ export function DompetPenjualanScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 
         {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3 dark:border-leaf-dark/40 dark:bg-paper-dark">
             <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+            <Text className="flex-1 font-body text-xs text-leaf dark:text-leaf-dark">{message}</Text>
           </View>
         ) : null}
 

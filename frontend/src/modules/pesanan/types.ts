@@ -28,12 +28,16 @@ export type ShippingAddressSnapshot = {
   alamat_lengkap: string;
   kode_pos?: string;
   area_id?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type Order = {
   id: string;
   kode: string;
   pembeli_id: string;
+  penjual_id?: string;
+  nama_toko?: string;
   status: OrderStatus;
   subtotal: number;
   biaya_packing: number;

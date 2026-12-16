@@ -51,10 +51,22 @@ function RootNavigator() {
           <Stack.Screen name="profile/alamat/index" />
           <Stack.Screen name="profile/alamat/form" />
           <Stack.Screen name="profile/media" />
+          <Stack.Screen name="toko/index" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/buka" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/produk" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/pesanan" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/dompet" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/laporan" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/identitas" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/pengiriman" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/pembayaran" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="toko/pengambilan" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="jurnal/index" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="jurnal/[tanamanId]" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
 
         <Stack.Protected guard={isAuthenticated && isSeller}>
-          <Stack.Screen name="profile/toko" />
+          <Stack.Screen name="profile/toko" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
       </Stack>
     </View>

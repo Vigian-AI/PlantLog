@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
@@ -6,26 +6,45 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Input, Screen } from '../../../shared/ui';
 import { AuthGuard, useAuth } from '../../auth';
+import { createAlamat } from '../../auth/services/alamat';
 import { openStore } from '../services/storeService';
 
 export function BukaTokoScreen() {
   const { colors } = useThemeColors();
   const { isTablet } = useResponsive();
-  const { session, profile, activateStore, setAppMode } = useAuth();
+  const { session, profile, hasStore, activateStore, setAppMode, updateProfile } = useAuth();
   const token = session?.access_token;
 
+  const personalPhone = profile?.no_hp?.trim() ?? '';
   const [namaToko, setNamaToko] = useState(
     profile?.nama ? `Kebun ${profile.nama}` : '',
   );
   const [alamatToko, setAlamatToko] = useState('');
-  const [noHp, setNoHp] = useState(profile?.no_hp ?? '');
+  const [kota, setKota] = useState('');
+  const [provinsi, setProvinsi] = useState('');
+  const [kodePos, setKodePos] = useState('');
+  const [noHp, setNoHp] = useState(personalPhone);
   const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (hasStore) {
+      router.replace('/toko');
+    }
+  }, [hasStore]);
+
+  useEffect(() => {
+    if (personalPhone) {
+      setNoHp(personalPhone);
+    }
+  }, [personalPhone]);
+
+  const effectivePhone = personalPhone || noHp.trim();
+
   const handleOpenStore = async () => {
-    if (!namaToko.trim() || !alamatToko.trim() || !noHp.trim()) {
-      setError('Nama toko, alamat toko, dan nomor HP wajib diisi.');
+    if (!namaToko.trim() || !alamatToko.trim() || !kota.trim() || !provinsi.trim() || !effectivePhone) {
+      setError('Nama toko, alamat lengkap, kota, provinsi, dan nomor HP wajib diisi.');
       return;
     }
     setSaving(true);
@@ -35,7 +54,7 @@ export function BukaTokoScreen() {
         {
           nama_toko: namaToko.trim(),
           alamat_toko: alamatToko.trim(),
-          no_hp: noHp.trim(),
+          no_hp: effectivePhone,
           jam_buka: jamBuka.trim() || '08:00 - 17:00 WIB',
           rekening_bank: '',
           qris_info: '',
@@ -44,6 +63,27 @@ export function BukaTokoScreen() {
         },
         token,
       );
+      if (!personalPhone && profile) {
+        try {
+          await updateProfile({ nama: profile.nama, no_hp: effectivePhone });
+        } catch {
+          // Abaikan bila sinkronisasi profil gagal saat jaringan bermasalah
+        }
+      }
+      try {
+        await createAlamat({
+          label: namaToko.trim(),
+          penerima: profile?.nama || namaToko.trim(),
+          no_hp: effectivePhone,
+          alamat_lengkap: alamatToko.trim(),
+          kota: kota.trim(),
+          provinsi: provinsi.trim(),
+          kode_pos: kodePos.trim() || null,
+          is_toko: true,
+        });
+      } catch {
+        // Alamat asal pengiriman tetap bisa diatur ulang dari Pengaturan Alamat Toko
+      }
       await activateStore();
       await setAppMode('toko');
       router.replace('/toko');
@@ -111,12 +151,43 @@ export function BukaTokoScreen() {
         multiline
         required
       />
+      <View className="flex-row gap-3">
+        <Input
+          label="Kota / Kabupaten"
+          placeholder="Kota Bogor"
+          value={kota}
+          onChangeText={setKota}
+          required
+          containerClassName="flex-1"
+        />
+        <Input
+          label="Provinsi"
+          placeholder="Jawa Barat"
+          value={provinsi}
+          onChangeText={setProvinsi}
+          required
+          containerClassName="flex-1"
+        />
+      </View>
+      <Input
+        label="Kode Pos (Untuk Hitung Ongkir)"
+        placeholder="16111"
+        keyboardType="number-pad"
+        value={kodePos}
+        onChangeText={setKodePos}
+      />
       <Input
         label="Nomor HP / WhatsApp Toko"
         placeholder="081234567890"
         keyboardType="phone-pad"
-        value={noHp}
+        value={effectivePhone}
         onChangeText={setNoHp}
+        editable={!personalPhone}
+        helperText={
+          personalPhone
+            ? 'Otomatis menggunakan nomor HP akun pribadi Anda.'
+            : 'Nomor HP ini juga akan disimpan ke akun pribadi Anda.'
+        }
         required
       />
       <Input
@@ -145,7 +216,21 @@ export function BukaTokoScreen() {
         scroll
         keyboardAvoiding
       >
-        {isTablet ? (
+        {hasStore ? (
+          <Card elevated className="items-center gap-3 py-8">
+            <Ionicons name="storefront" size={40} color={colors.leaf} />
+            <Text className="font-display text-[20px] text-ink dark:text-ink-dark">
+              Toko Anda Sudah Aktif
+            </Text>
+            <Text className="text-center font-body text-[13px] text-muted dark:text-muted-dark">
+              Anda sudah terdaftar sebagai pemilik toko. Mengarahkan ke Dashboard Toko...
+            </Text>
+            <Button
+              label="Buka Dashboard Toko"
+              onPress={() => router.replace('/toko')}
+            />
+          </Card>
+        ) : isTablet ? (
           <View className="flex-row items-start gap-5">
             <View className="flex-1">{heroCard}</View>
             <View className="flex-[1.3]">{formCard}</View>

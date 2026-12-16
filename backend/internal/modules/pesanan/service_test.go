@@ -331,3 +331,24 @@ func TestCheckoutBlocksSelfOrderAndMixedStores(t *testing.T) {
 		t.Fatalf("expected ErrValidation for mixed stores in single checkout, got %v", err)
 	}
 }
+
+func TestEstimateShippingByDistanceAndWeight(t *testing.T) {
+	svc := NewService(&stubOrderRepo{}, &stubPaymentSvc{}, 30)
+	oLat, oLng := -6.5971, 106.8060
+	dLat, dLng := -6.2088, 106.8456
+
+	options := svc.EstimateShipping(ShippingEstimateRequest{
+		OriginLat:  &oLat,
+		OriginLng:  &oLng,
+		DestLat:    &dLat,
+		DestLng:    &dLng,
+		WeightGram: 2500,
+		KurirAktif: []string{"jne", "sicepat"},
+	})
+	if len(options) != 2 {
+		t.Fatalf("expected 2 filtered courier options, got %d", len(options))
+	}
+	if options[0].Kurir != "jne" || options[0].Ongkir <= 0 || options[0].JarakKm <= 10 {
+		t.Fatalf("unexpected first courier estimate: %+v", options[0])
+	}
+}

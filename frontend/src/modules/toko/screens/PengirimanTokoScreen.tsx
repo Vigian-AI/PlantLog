@@ -7,7 +7,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
-import { getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { getMyStoreProfile, getStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 const courierChoices = [
@@ -25,7 +25,7 @@ const packingChoices = [
 
 export function PengirimanTokoScreen() {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const { isTablet } = useResponsive();
   const token = session?.access_token;
 
@@ -40,7 +40,8 @@ export function PengirimanTokoScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const data = await getStoreProfile(token);
+      const mine = await getMyStoreProfile(token, user?.id);
+      const data = mine ?? (await getStoreProfile(token));
       setProfile(data);
       if (data.kurir_aktif && data.kurir_aktif.length > 0) {
         setKurirAktif(data.kurir_aktif);
@@ -54,7 +55,7 @@ export function PengirimanTokoScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan pengiriman.');
     }
-  }, [token]);
+  }, [token, user?.id]);
 
   useEffect(() => {
     void load();

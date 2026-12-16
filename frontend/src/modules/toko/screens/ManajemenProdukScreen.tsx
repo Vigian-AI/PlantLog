@@ -107,12 +107,12 @@ export function ManajemenProdukScreen() {
   const editPanel = editingPlant ? (
     <Card className="gap-3">
       <View className="flex-row items-center justify-between">
-        <Text className="font-bold text-sm text-ink">Edit Produk</Text>
+        <Text className="font-bold text-sm text-ink dark:text-ink-dark">Edit Produk</Text>
         <Pressable
           onPress={() => setEditingPlant(null)}
-          className="rounded bg-canvas px-2.5 py-1"
+          className="rounded bg-canvas px-2.5 py-1 dark:bg-canvas-dark"
         >
-          <Text className="font-mono text-xs text-rust">Tutup</Text>
+          <Text className="font-mono text-xs text-rust dark:text-rust-dark">Tutup</Text>
         </Pressable>
       </View>
 
@@ -121,7 +121,7 @@ export function ManajemenProdukScreen() {
         onChangeText={setEditNama}
         placeholder="Nama tanaman"
         placeholderTextColor={colors.muted}
-        className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+        className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
       />
 
       <View className="flex-row gap-2.5">
@@ -131,7 +131,7 @@ export function ManajemenProdukScreen() {
           keyboardType="numeric"
           placeholder="Harga (Rp)"
           placeholderTextColor={colors.muted}
-          className="h-11 flex-1 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-11 flex-1 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
         <TextInput
           value={editStok}
@@ -139,7 +139,7 @@ export function ManajemenProdukScreen() {
           keyboardType="numeric"
           placeholder="Stok"
           placeholderTextColor={colors.muted}
-          className="h-11 w-24 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-11 w-24 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
       </View>
 
@@ -151,10 +151,16 @@ export function ManajemenProdukScreen() {
               key={opt.value}
               onPress={() => setEditDiff(opt.value)}
               className={`rounded-full border px-3 py-1.5 ${
-                active ? 'border-ink bg-ink' : 'border-border bg-canvas'
+                active
+                  ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                  : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
               }`}
             >
-              <Text className={`font-mono text-xs ${active ? 'text-paper' : 'text-ink'}`}>
+              <Text
+                className={`font-mono text-xs ${
+                  active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                }`}
+              >
                 {opt.label}
               </Text>
             </Pressable>
@@ -173,15 +179,15 @@ export function ManajemenProdukScreen() {
     <Card className="gap-3">
       <View className="flex-row items-center gap-2">
         <Icon3D name="plant" size={22} />
-        <Text className="font-bold text-sm text-ink">Ringkasan Stok Toko</Text>
+        <Text className="font-bold text-sm text-ink dark:text-ink-dark">Ringkasan Stok Toko</Text>
       </View>
-      <View className="flex-row justify-between border-t border-line pt-2.5">
-        <Text className="font-body text-sm text-muted">Total Jenis Produk</Text>
-        <Text className="font-mono text-sm text-ink">{plants.length}</Text>
+      <View className="flex-row justify-between border-t border-line pt-2.5 dark:border-line-dark">
+        <Text className="font-body text-sm text-muted dark:text-muted-dark">Total Jenis Produk</Text>
+        <Text className="font-mono text-sm text-ink dark:text-ink-dark">{plants.length}</Text>
       </View>
       <View className="flex-row justify-between">
-        <Text className="font-body text-sm text-muted">Total Stok Pot</Text>
-        <Text className="font-mono text-sm text-moss">
+        <Text className="font-body text-sm text-muted dark:text-muted-dark">Total Stok Pot</Text>
+        <Text className="font-mono text-sm text-moss dark:text-moss-dark">
           {plants.reduce((sum, p) => sum + p.stok_pot, 0)} pot
         </Text>
       </View>
@@ -195,21 +201,21 @@ export function ManajemenProdukScreen() {
 
   const productList = (
     <View className="gap-3">
-      <View className="h-11 flex-row items-center gap-2 rounded border border-border bg-paper px-3">
+      <View className="h-11 flex-row items-center gap-2 rounded border border-border bg-paper px-3 dark:border-border-dark dark:bg-paper-dark">
         <Icon3D name="search" size={18} />
         <TextInput
           value={search}
           onChangeText={setSearch}
           placeholder="Cari nama produk..."
           placeholderTextColor={colors.muted}
-          className="flex-1 font-body text-sm text-ink"
+          className="flex-1 font-body text-sm text-ink dark:text-ink-dark"
         />
       </View>
 
       {filteredPlants.length === 0 ? (
         <Card className="items-center gap-2 py-10">
           <Icon3D name="plant" size={40} />
-          <Text className="font-display text-base text-ink">Belum ada produk</Text>
+          <Text className="font-display text-base text-ink dark:text-ink-dark">Belum ada produk</Text>
         </Card>
       ) : (
         filteredPlants.map((plant) => (
@@ -222,10 +228,10 @@ export function ManajemenProdukScreen() {
                 width={52}
               />
               <View className="flex-1 gap-0.5">
-                <Text className="font-display text-base text-ink" numberOfLines={1}>
+                <Text className="font-display text-base text-ink dark:text-ink-dark" numberOfLines={1}>
                   {plant.nama_tanaman}
                 </Text>
-                <Text className="font-bold text-sm text-rust">{rupiah(plant.harga)}</Text>
+                <Text className="font-bold text-sm text-rust dark:text-rust-dark">{rupiah(plant.harga)}</Text>
                 <View className="flex-row items-center gap-2 pt-0.5">
                   <Badge tone={plant.stok_pot > 0 ? 'moss' : 'rust'}>
                     {plant.stok_pot > 0 ? `Stok ${plant.stok_pot}` : 'Habis'}
@@ -236,40 +242,40 @@ export function ManajemenProdukScreen() {
               <View className="flex-row items-center gap-1.5">
                 <Pressable
                   onPress={() => void handleAdjustStock(plant, -1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark"
                 >
-                  <Text className="font-bold text-base text-ink">-</Text>
+                  <Text className="font-bold text-base text-ink dark:text-ink-dark">-</Text>
                 </Pressable>
-                <Text className="w-7 text-center font-mono text-sm text-ink">
+                <Text className="w-7 text-center font-mono text-sm text-ink dark:text-ink-dark">
                   {plant.stok_pot}
                 </Text>
                 <Pressable
                   onPress={() => void handleAdjustStock(plant, 1)}
-                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
+                  className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark"
                 >
-                  <Text className="font-bold text-base text-ink">+</Text>
+                  <Text className="font-bold text-base text-ink dark:text-ink-dark">+</Text>
                 </Pressable>
               </View>
             </View>
 
-            <View className="flex-row items-center justify-end gap-2 border-t border-line pt-2.5">
+            <View className="flex-row items-center justify-end gap-2 border-t border-line pt-2.5 dark:border-line-dark">
               <Pressable
                 onPress={() => router.push(`/tanaman/${plant.id}`)}
-                className="rounded border border-border bg-canvas px-3 py-1.5"
+                className="rounded border border-border bg-canvas px-3 py-1.5 dark:border-border-dark dark:bg-canvas-dark"
               >
-                <Text className="font-medium text-xs text-ink">Detail</Text>
+                <Text className="font-medium text-xs text-ink dark:text-ink-dark">Detail</Text>
               </Pressable>
               <Pressable
                 onPress={() => startEdit(plant)}
-                className="rounded border border-border bg-canvas px-3 py-1.5"
+                className="rounded border border-border bg-canvas px-3 py-1.5 dark:border-border-dark dark:bg-canvas-dark"
               >
-                <Text className="font-medium text-xs text-ink">Edit</Text>
+                <Text className="font-medium text-xs text-ink dark:text-ink-dark">Edit</Text>
               </Pressable>
               <Pressable
                 onPress={() => void handleDelete(plant)}
-                className="rounded border border-rust/40 bg-canvas px-3 py-1.5"
+                className="rounded border border-rust/40 bg-canvas px-3 py-1.5 dark:border-rust-dark/40 dark:bg-canvas-dark"
               >
-                <Text className="font-medium text-xs text-rust">Hapus</Text>
+                <Text className="font-medium text-xs text-rust dark:text-rust-dark">Hapus</Text>
               </Pressable>
             </View>
           </Card>
@@ -279,8 +285,8 @@ export function ManajemenProdukScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -289,14 +295,14 @@ export function ManajemenProdukScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Manajemen Produk</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Manajemen Produk</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tambah Produk"
           onPress={() => router.push('/tanaman/tambah')}
-          className="h-9 items-center justify-center rounded border border-ink bg-ink px-3"
+          className="h-9 items-center justify-center rounded border border-ink bg-ink px-3 dark:border-leaf-dark dark:bg-leaf-dark"
         >
-          <Text className="font-medium text-xs text-paper">+ Produk</Text>
+          <Text className="font-medium text-xs text-paper dark:text-canvas-dark">+ Produk</Text>
         </Pressable>
       </View>
 
@@ -307,16 +313,16 @@ export function ManajemenProdukScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 
         {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3 dark:border-leaf-dark/40 dark:bg-paper-dark">
             <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+            <Text className="flex-1 font-body text-xs text-leaf dark:text-leaf-dark">{message}</Text>
           </View>
         ) : null}
 

@@ -54,12 +54,33 @@ type CheckoutItemInput struct {
 }
 
 type ShippingAddressInput struct {
-	Label         string `json:"label"`
-	Penerima      string `json:"penerima"`
-	NoHP          string `json:"no_hp"`
-	AlamatLengkap string `json:"alamat_lengkap"`
-	KodePos       string `json:"kode_pos,omitempty"`
-	AreaID        string `json:"area_id,omitempty"`
+	Label         string   `json:"label"`
+	Penerima      string   `json:"penerima"`
+	NoHP          string   `json:"no_hp"`
+	AlamatLengkap string   `json:"alamat_lengkap"`
+	KodePos       string   `json:"kode_pos,omitempty"`
+	AreaID        string   `json:"area_id,omitempty"`
+	Latitude      *float64 `json:"latitude,omitempty"`
+	Longitude     *float64 `json:"longitude,omitempty"`
+}
+
+type ShippingEstimateRequest struct {
+	OriginLat  *float64 `json:"origin_lat,omitempty"`
+	OriginLng  *float64 `json:"origin_lng,omitempty"`
+	DestLat    *float64 `json:"dest_lat,omitempty"`
+	DestLng    *float64 `json:"dest_lng,omitempty"`
+	WeightGram int      `json:"weight_gram"`
+	KurirAktif []string `json:"kurir_aktif,omitempty"`
+}
+
+type ShippingEstimateOption struct {
+	Kurir      string  `json:"kurir"`
+	Layanan    string  `json:"layanan"`
+	Label      string  `json:"label"`
+	Estimasi   string  `json:"estimasi"`
+	Ongkir     float64 `json:"ongkir"`
+	JarakKm    float64 `json:"jarak_km"`
+	BeratGram  int     `json:"berat_gram"`
 }
 
 type CheckoutRequest struct {

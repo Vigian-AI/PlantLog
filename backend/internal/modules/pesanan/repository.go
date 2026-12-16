@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -79,8 +80,13 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 	}
 	body, err := r.client.RPC(ctx, "checkout_pesanan", payload)
 	if err != nil {
-		if strings.Contains(err.Error(), "STOK_TIDAK_CUKUP") {
+		msg := err.Error()
+		if strings.Contains(msg, "STOK_TIDAK_CUKUP") {
 			return Order{}, ErrInsufficientStock
+		}
+		if strings.Contains(msg, "TANAMAN_TIDAK_DITEMUKAN") ||
+			strings.Contains(msg, "invalid input syntax for type uuid") {
+			return Order{}, fmt.Errorf("%w: produk tidak ditemukan atau belum tersedia di server", ErrValidation)
 		}
 		return Order{}, err
 	}

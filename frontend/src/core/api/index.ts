@@ -3,6 +3,7 @@ export {
   ApiError,
   getApiBaseUrl,
   isApiConfigured,
+  isApiNetworkError,
   setAuthTokenProvider,
   setUnauthorizedHandler,
   type ApiEnvelope,

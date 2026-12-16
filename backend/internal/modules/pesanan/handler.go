@@ -3,6 +3,7 @@ package pesanan
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 
 	"plantlog/backend/internal/platform/httpx"
@@ -22,6 +23,7 @@ func NewHandler(service *Service, auth ActorResolver) *Handler {
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/ongkir/estimasi", h.estimateShipping)
 	mux.HandleFunc("POST /api/v1/pesanan", h.checkout)
 	mux.HandleFunc("GET /api/v1/pesanan", h.list)
 	mux.HandleFunc("GET /api/v1/pesanan/{id}", h.get)
@@ -31,6 +33,15 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/pesanan/{id}/resi", h.inputResi)
 	mux.HandleFunc("POST /api/v1/pesanan/{id}/selesai", h.complete)
 	mux.HandleFunc("POST /api/v1/pesanan/{id}/klaim", h.claim)
+}
+
+func (h *Handler) estimateShipping(w http.ResponseWriter, r *http.Request) {
+	var req ShippingEstimateRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	options := h.service.EstimateShipping(req)
+	httpx.WriteJSON(w, http.StatusOK, options, nil)
 }
 
 func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +204,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrOrderNotFound):
 		httpx.WriteError(w, http.StatusNotFound, err.Error())
 	default:
+		log.Printf("pesanan service error: %v", err)
 		httpx.WriteError(w, http.StatusBadGateway, "Terjadi kesalahan pada layanan pesanan")
 	}
 }

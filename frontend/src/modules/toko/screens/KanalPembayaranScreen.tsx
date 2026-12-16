@@ -61,8 +61,8 @@ export function KanalPembayaranScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -71,7 +71,7 @@ export function KanalPembayaranScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Kanal Pembayaran Toko</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Kanal Pembayaran Toko</Text>
         <View className="h-9 w-9" />
       </View>
 
@@ -82,21 +82,21 @@ export function KanalPembayaranScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 
         {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3 dark:border-leaf-dark/40 dark:bg-paper-dark">
             <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+            <Text className="flex-1 font-body text-xs text-leaf dark:text-leaf-dark">{message}</Text>
           </View>
         ) : null}
 
         <Card className="gap-3">
-          <Text className="font-bold text-sm text-ink">Metode Pembayaran Aktif</Text>
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">Metode Pembayaran Aktif</Text>
           <View className="flex-row gap-2">
             {[
               { label: 'Tunai', icon: 'wallet' as const },
@@ -105,16 +105,16 @@ export function KanalPembayaranScreen() {
             ].map((m) => (
               <View
                 key={m.label}
-                className="flex-1 items-center gap-1 rounded border border-leaf/30 bg-leaf/5 py-3"
+                className="flex-1 items-center gap-1 rounded border border-leaf/30 bg-leaf/5 py-3 dark:border-leaf-dark/30 dark:bg-leaf-dark/10"
               >
                 <Icon3D name={m.icon} size={24} />
-                <Text className="font-mono text-xs text-moss">{m.label}</Text>
+                <Text className="font-mono text-xs text-moss dark:text-moss-dark">{m.label}</Text>
               </View>
             ))}
           </View>
 
           <View className="gap-1 pt-1">
-            <Text className="font-mono text-xs uppercase text-muted">
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">
               Rekening Transfer Bank (TF)
             </Text>
             <TextInput
@@ -122,12 +122,12 @@ export function KanalPembayaranScreen() {
               onChangeText={setRekeningBank}
               placeholder="Contoh: BCA 1234567890 a.n. PlantLog Nursery"
               placeholderTextColor={colors.muted}
-              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 
           <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted">
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">
               Nama Merchant / Info QRIS
             </Text>
             <TextInput
@@ -135,7 +135,7 @@ export function KanalPembayaranScreen() {
               onChangeText={setQrisInfo}
               placeholder="Contoh: PlantLog Nursery QRIS"
               placeholderTextColor={colors.muted}
-              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 

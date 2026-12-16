@@ -40,7 +40,7 @@ export function TokoBottomNav({ active }: { active: TokoTabKey }) {
             >
               <Icon3D name={tab.icon} size={24} />
               <Text
-                className={`font-mono text-[10px] ${
+                className={`font-mono text-[11px] ${
                   isActive
                     ? 'font-bold text-ink dark:text-ink-dark'
                     : 'text-muted dark:text-muted-dark'

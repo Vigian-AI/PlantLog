@@ -4,18 +4,22 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
+import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
-import { getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { useAuth } from '../../auth';
+import { getMyStoreProfile, getStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function IdentitasTokoScreen() {
   const router = useRouter();
   const { isTablet } = useResponsive();
+  const { colors } = useThemeColors();
+  const { profile: authProfile, session, user, updateProfile } = useAuth();
 
+  const personalPhone = authProfile?.no_hp?.trim() ?? '';
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [namaToko, setNamaToko] = useState('PlantLog Nursery');
-  const [noHp, setNoHp] = useState('0812-3456-7890');
+  const [noHp, setNoHp] = useState(personalPhone);
   const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
   const [alamatToko, setAlamatToko] = useState('Jl. Cempaka No. 14');
   const [saving, setSaving] = useState(false);
@@ -25,23 +29,32 @@ export function IdentitasTokoScreen() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const data = await getStoreProfile();
+      const mine = await getMyStoreProfile(session?.access_token, user?.id);
+      const data = mine ?? (await getStoreProfile(session?.access_token));
       setProfile(data);
       setNamaToko(data.nama_toko);
-      setNoHp(data.no_hp);
+      setNoHp(personalPhone || data.no_hp);
       setJamBuka(data.jam_buka ?? '');
       setAlamatToko(data.alamat_toko);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat identitas toko.');
     }
-  }, []);
+  }, [personalPhone, session?.access_token, user?.id]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (personalPhone) {
+      setNoHp(personalPhone);
+    }
+  }, [personalPhone]);
+
+  const effectivePhone = personalPhone || noHp.trim();
+
   const handleSave = async () => {
-    if (!namaToko.trim() || !alamatToko.trim() || !noHp.trim()) {
+    if (!namaToko.trim() || !alamatToko.trim() || !effectivePhone) {
       setError('Nama toko, alamat toko, dan nomor HP wajib diisi.');
       return;
     }
@@ -49,16 +62,26 @@ export function IdentitasTokoScreen() {
     setError('');
     setMessage('');
     try {
-      const updated = await updateStoreProfile({
-        nama_toko: namaToko.trim(),
-        alamat_toko: alamatToko.trim(),
-        no_hp: noHp.trim(),
-        jam_buka: jamBuka.trim(),
-        rekening_bank: profile?.rekening_bank ?? '',
-        qris_info: profile?.qris_info ?? '',
-        aktif_ambil_sendiri: profile?.aktif_ambil_sendiri ?? true,
-        catatan_pickup: profile?.catatan_pickup ?? '',
-      });
+      const updated = await updateStoreProfile(
+        {
+          nama_toko: namaToko.trim(),
+          alamat_toko: alamatToko.trim(),
+          no_hp: effectivePhone,
+          jam_buka: jamBuka.trim(),
+          rekening_bank: profile?.rekening_bank ?? '',
+          qris_info: profile?.qris_info ?? '',
+          aktif_ambil_sendiri: profile?.aktif_ambil_sendiri ?? true,
+          catatan_pickup: profile?.catatan_pickup ?? '',
+        },
+        session?.access_token,
+      );
+      if (!personalPhone && authProfile) {
+        try {
+          await updateProfile({ nama: authProfile.nama, no_hp: effectivePhone });
+        } catch {
+          // Abaikan bila sinkronisasi nomor HP pribadi gagal
+        }
+      }
       setProfile(updated);
       setMessage('Identitas & lokasi toko berhasil disimpan.');
     } catch (err) {
@@ -69,8 +92,8 @@ export function IdentitasTokoScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -79,7 +102,7 @@ export function IdentitasTokoScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Identitas & Lokasi Toko</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Identitas & Lokasi Toko</Text>
         <View className="h-9 w-9" />
       </View>
 
@@ -90,63 +113,69 @@ export function IdentitasTokoScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 
         {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3 dark:border-leaf-dark/40 dark:bg-paper-dark">
             <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+            <Text className="flex-1 font-body text-xs text-leaf dark:text-leaf-dark">{message}</Text>
           </View>
         ) : null}
 
         <Card className="gap-3">
           <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted">Nama Toko</Text>
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Nama Toko</Text>
             <TextInput
               value={namaToko}
               onChangeText={setNamaToko}
               placeholder="Nama toko / nursery"
               placeholderTextColor={colors.muted}
-              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 
           <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted">Nomor HP / WhatsApp</Text>
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Nomor HP / WhatsApp</Text>
             <TextInput
-              value={noHp}
+              value={effectivePhone}
               onChangeText={setNoHp}
+              editable={!personalPhone}
               keyboardType="phone-pad"
               placeholder="0812-3456-7890"
               placeholderTextColor={colors.muted}
-              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
+            <Text className="font-body text-[11px] text-muted dark:text-muted-dark">
+              {personalPhone
+                ? 'Terhubung otomatis dengan nomor HP akun pribadi Anda.'
+                : 'Nomor HP ini juga akan disimpan ke akun pribadi Anda.'}
+            </Text>
           </View>
 
           <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted">Jam Operasional</Text>
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Jam Operasional</Text>
             <TextInput
               value={jamBuka}
               onChangeText={setJamBuka}
               placeholder="08:00 - 17:00 WIB"
               placeholderTextColor={colors.muted}
-              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+              className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 
           <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted">Alamat Toko</Text>
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Alamat Toko</Text>
             <TextInput
               value={alamatToko}
               onChangeText={setAlamatToko}
               multiline
               placeholder="Alamat lengkap toko (titik pengambilan & asal kirim)"
               placeholderTextColor={colors.muted}
-              className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink"
+              className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 

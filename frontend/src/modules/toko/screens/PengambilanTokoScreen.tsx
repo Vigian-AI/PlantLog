@@ -63,8 +63,8 @@ export function PengambilanTokoScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -73,7 +73,7 @@ export function PengambilanTokoScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Pengambilan di Toko</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Pengambilan di Toko</Text>
         <View className="h-9 w-9" />
       </View>
 
@@ -84,24 +84,24 @@ export function PengambilanTokoScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 
         {message ? (
-          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-leaf/40 bg-paper p-3 dark:border-leaf-dark/40 dark:bg-paper-dark">
             <Icon3D name="check" size={20} />
-            <Text className="flex-1 font-body text-xs text-leaf">{message}</Text>
+            <Text className="flex-1 font-body text-xs text-leaf dark:text-leaf-dark">{message}</Text>
           </View>
         ) : null}
 
         <Card className="gap-3">
           <View className="flex-row items-center justify-between">
             <View className="flex-1 pr-3">
-              <Text className="font-bold text-base text-ink">Aktifkan Ambil Sendiri</Text>
-              <Text className="font-body text-xs text-muted">
+              <Text className="font-bold text-base text-ink dark:text-ink-dark">Aktifkan Ambil Sendiri</Text>
+              <Text className="font-body text-xs text-muted dark:text-muted-dark">
                 Pembeli dapat mengambil tanaman langsung di toko tanpa ongkos kirim.
               </Text>
             </View>
@@ -112,8 +112,8 @@ export function PengambilanTokoScreen() {
             />
           </View>
 
-          <View className="gap-1 border-t border-line pt-3">
-            <Text className="font-mono text-xs uppercase text-muted">
+          <View className="gap-1 border-t border-line pt-3 dark:border-line-dark">
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">
               Instruksi Pengambilan di Toko
             </Text>
             <TextInput
@@ -122,7 +122,7 @@ export function PengambilanTokoScreen() {
               multiline
               placeholder="Contoh: Tunjukkan kode pesanan saat mengambil tanaman di kasir."
               placeholderTextColor={colors.muted}
-              className="min-h-[84px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink"
+              className="min-h-[84px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 

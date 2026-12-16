@@ -5,8 +5,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
+import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import type { Plant } from '../../tanaman/types';
 import {
   createJournalEntry,
@@ -57,6 +58,9 @@ export function JurnalDetailScreen() {
   const { tanamanId } = useLocalSearchParams<{ tanamanId: string }>();
   const plantId = tanamanId ?? '';
   const { isTablet, isWideTablet } = useResponsive();
+  const { colors } = useThemeColors();
+  const { session } = useAuth();
+  const token = session?.access_token;
 
   const [plant, setPlant] = useState<Plant | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
@@ -82,7 +86,7 @@ export function JurnalDetailScreen() {
     try {
       const [allPlants, plantEntries] = await Promise.all([
         listMonitorablePlants(),
-        listJournalEntries({ tanamanId: plantId }),
+        listJournalEntries({ tanamanId: plantId }, token),
       ]);
       const found = allPlants.find((p) => p.id === plantId) ?? null;
       setPlant(found);
@@ -92,7 +96,7 @@ export function JurnalDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [plantId]);
+  }, [plantId, token]);
 
   useEffect(() => {
     void loadData();
@@ -149,10 +153,10 @@ export function JurnalDetailScreen() {
         update_foto_tanaman: Boolean(plantId && fotoUrl.trim() && updateFotoTanaman),
       };
       if (editingId) {
-        await updateJournalEntry(editingId, payload);
+        await updateJournalEntry(editingId, payload, token);
         setMessage('Riwayat jurnal diperbarui.');
       } else {
-        await createJournalEntry(payload);
+        await createJournalEntry(payload, token);
         setMessage(
           payload.update_foto_tanaman
             ? 'Riwayat dicatat dan foto utama produk diperbarui.'
@@ -185,7 +189,7 @@ export function JurnalDetailScreen() {
     setError('');
     setMessage('');
     try {
-      await deleteJournalEntry(id);
+      await deleteJournalEntry(id, token);
       if (editingId === id) {
         resetForm();
       }
@@ -494,13 +498,19 @@ export function JurnalDetailScreen() {
             </ScrollView>
 
             {showMobileForm ? (
-              <View className="border-t border-line bg-canvas/95 px-4 pt-3 pb-4 shadow-lg">
+              <View
+                key="mobile-form-panel"
+                className="border-t border-line bg-paper px-4 pt-3 pb-4 dark:border-line-dark dark:bg-paper-dark"
+              >
                 <ScrollView className="max-h-[420px]" showsVerticalScrollIndicator={false}>
                   {formCard}
                 </ScrollView>
               </View>
             ) : (
-              <View className="border-t border-line bg-paper px-4 py-3">
+              <View
+                key="mobile-form-cta"
+                className="border-t border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark"
+              >
                 <Button
                   title="Catat Perkembangan"
                   icon="book"

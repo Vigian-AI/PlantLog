@@ -93,8 +93,8 @@ export function JurnalScreen() {
   }, [entries]);
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -103,7 +103,7 @@ export function JurnalScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Jurnal Produk</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Jurnal Produk</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Muat ulang"
@@ -115,23 +115,23 @@ export function JurnalScreen() {
       </View>
 
       <View className="mx-auto w-full max-w-6xl px-4 pt-3 pb-1">
-        <View className="h-11 flex-row items-center gap-2 rounded border border-border bg-paper px-3">
+        <View className="h-11 flex-row items-center gap-2 rounded border border-border bg-paper px-3 dark:border-border-dark dark:bg-paper-dark">
           <Icon3D name="search" size={18} />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Cari produk untuk lihat jurnalnya..."
             placeholderTextColor={colors.muted}
-            className="flex-1 font-body text-sm text-ink"
+            className="flex-1 font-body text-sm text-ink dark:text-ink-dark"
           />
         </View>
       </View>
 
       {error ? (
         <View className="mx-auto mt-2 w-full max-w-6xl px-4">
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         </View>
       ) : null}
@@ -150,8 +150,8 @@ export function JurnalScreen() {
             <View className="px-2">
               <Card className="items-center gap-2 py-10">
                 <Icon3D name="book" size={40} />
-                <Text className="font-display text-base text-ink">Produk tidak ditemukan</Text>
-                <Text className="text-center font-body text-xs text-muted">
+                <Text className="font-display text-base text-ink dark:text-ink-dark">Produk tidak ditemukan</Text>
+                <Text className="text-center font-body text-xs text-muted dark:text-muted-dark">
                   Tambahkan produk di katalog untuk mulai mencatat jurnal perkembangannya.
                 </Text>
               </Card>
@@ -176,7 +176,7 @@ export function JurnalScreen() {
                 <Card className="gap-2.5">
                   <View className="flex-row items-center gap-3">
                     <View
-                      className="items-center justify-center overflow-hidden rounded border border-line bg-canvas"
+                      className="items-center justify-center overflow-hidden rounded border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
                       style={{ width: 56, aspectRatio: 3 / 4 }}
                     >
                       {item.foto_tanaman ? (
@@ -191,10 +191,10 @@ export function JurnalScreen() {
                     </View>
 
                     <View className="flex-1 gap-1">
-                      <Text className="font-display text-base text-ink" numberOfLines={1}>
+                      <Text className="font-display text-base text-ink dark:text-ink-dark" numberOfLines={1}>
                         {item.nama_tanaman}
                       </Text>
-                      <Text className="font-mono text-[10px] text-muted">
+                      <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
                         {item.kode_spesimen ? `PL · ${item.kode_spesimen}` : 'SPESIMEN'} · STOK {item.stok_pot}
                       </Text>
                       <View className="flex-row items-center gap-2 pt-0.5">
@@ -208,8 +208,8 @@ export function JurnalScreen() {
                     </View>
                   </View>
 
-                  <View className="flex-row items-center justify-between border-t border-line pt-2">
-                    <Text className="flex-1 pr-2 font-body text-xs text-muted" numberOfLines={1}>
+                  <View className="flex-row items-center justify-between border-t border-line pt-2 dark:border-line-dark">
+                    <Text className="flex-1 pr-2 font-body text-xs text-muted dark:text-muted-dark" numberOfLines={1}>
                       {latest
                         ? `${latest.judul} · ${formatShortDate(latest.dicatat_pada)}`
                         : 'Belum ada catatan perkembangan'}

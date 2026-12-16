@@ -95,47 +95,47 @@ export function AddPlantScreen() {
     <Card className="gap-3">
       <View className="flex-row items-center gap-2">
         <Icon3D name="plant" size={22} />
-        <Text className="font-bold text-sm text-ink">Informasi Produk</Text>
+        <Text className="font-bold text-sm text-ink dark:text-ink-dark">Informasi Produk</Text>
       </View>
 
       <View className="gap-1">
-        <Text className="font-mono text-[10px] uppercase text-muted">Nama Tanaman</Text>
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Nama Tanaman</Text>
         <TextInput
           value={namaTanaman}
           onChangeText={setNamaTanaman}
           placeholder="Contoh: Monstera Thai Constellation"
           placeholderTextColor={colors.muted}
-          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
       </View>
 
       <View className="flex-row gap-3">
         <View className="flex-1 gap-1">
-          <Text className="font-mono text-[10px] uppercase text-muted">Harga (Rp)</Text>
+          <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Harga (Rp)</Text>
           <TextInput
             value={harga}
             onChangeText={setHarga}
             keyboardType="numeric"
             placeholder="150000"
             placeholderTextColor={colors.muted}
-            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
           />
         </View>
         <View className="w-28 gap-1">
-          <Text className="font-mono text-[10px] uppercase text-muted">Stok Pot</Text>
+          <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Stok Pot</Text>
           <TextInput
             value={stokPot}
             onChangeText={setStokPot}
             keyboardType="numeric"
             placeholder="5"
             placeholderTextColor={colors.muted}
-            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
           />
         </View>
       </View>
 
       <View className="gap-1.5">
-        <Text className="font-mono text-[10px] uppercase text-muted">Kategori Perawatan</Text>
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Kategori Perawatan</Text>
         <View className="flex-row flex-wrap gap-2">
           {difficultyOptions.map((opt) => {
             const active = tingkatKesulitan === opt.value;
@@ -144,10 +144,16 @@ export function AddPlantScreen() {
                 key={opt.value}
                 onPress={() => setTingkatKesulitan(opt.value)}
                 className={`rounded-full border px-3.5 py-2 ${
-                  active ? 'border-ink bg-ink' : 'border-border bg-canvas'
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
                 }`}
               >
-                <Text className={`font-mono text-xs ${active ? 'text-paper' : 'text-ink'}`}>
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
                   {opt.label}
                 </Text>
               </Pressable>
@@ -157,25 +163,25 @@ export function AddPlantScreen() {
       </View>
 
       <View className="gap-1">
-        <Text className="font-mono text-[10px] uppercase text-muted">Kode Spesimen (Opsional)</Text>
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Kode Spesimen (Opsional)</Text>
         <TextInput
           value={kodeSpesimen}
           onChangeText={setKodeSpesimen}
           placeholder="Contoh: MON-02"
           placeholderTextColor={colors.muted}
-          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink"
+          className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
       </View>
 
       <View className="gap-1">
-        <Text className="font-mono text-[10px] uppercase text-muted">Deskripsi (Opsional)</Text>
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Deskripsi (Opsional)</Text>
         <TextInput
           value={deskripsi}
           onChangeText={setDeskripsi}
           multiline
           placeholder="Catatan tinggi tanaman, kondisi daun, atau jenis pot..."
           placeholderTextColor={colors.muted}
-          className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink"
+          className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
       </View>
     </Card>
@@ -186,19 +192,19 @@ export function AddPlantScreen() {
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           <Icon3D name="camera" size={22} />
-          <Text className="font-bold text-sm text-ink">
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">
             Foto Produk ({photos.length})
           </Text>
         </View>
         {photos.length > 0 ? (
           <Pressable onPress={() => setPhotos([])}>
-            <Text className="font-mono text-[10px] text-rust">Hapus Semua</Text>
+            <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">Hapus Semua</Text>
           </Pressable>
         ) : null}
       </View>
 
       <View
-        className="w-44 self-center items-center justify-center overflow-hidden rounded border border-line bg-canvas"
+        className="w-44 self-center items-center justify-center overflow-hidden rounded border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
         style={{ aspectRatio: 3 / 4 }}
       >
         {photos[0] ? (
@@ -210,7 +216,7 @@ export function AddPlantScreen() {
         ) : (
           <View className="items-center gap-1.5 px-4">
             <Icon3D name="plant" size={44} />
-            <Text className="text-center font-mono text-[10px] text-muted">
+            <Text className="text-center font-mono text-[10px] text-muted dark:text-muted-dark">
               Pratinjau 3:4
             </Text>
           </View>
@@ -223,7 +229,7 @@ export function AddPlantScreen() {
             <View key={`${uri}-${idx}`} className="gap-1">
               <Image
                 source={{ uri }}
-                className="w-14 rounded border border-line"
+                className="w-14 rounded border border-line dark:border-line-dark"
                 style={{ aspectRatio: 3 / 4 }}
                 resizeMode="cover"
               />
@@ -231,7 +237,7 @@ export function AddPlantScreen() {
                 onPress={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
                 className="items-center"
               >
-                <Text className="font-mono text-[9px] text-rust">Hapus</Text>
+                <Text className="font-mono text-[9px] text-rust dark:text-rust-dark">Hapus</Text>
               </Pressable>
             </View>
           ))}
@@ -263,7 +269,7 @@ export function AddPlantScreen() {
           onChangeText={setUrlInput}
           placeholder="Atau tempel URL foto tanaman"
           placeholderTextColor={colors.muted}
-          className="h-10 flex-1 rounded border border-border bg-canvas px-3 font-body text-xs text-ink"
+          className="h-10 flex-1 rounded border border-border bg-canvas px-3 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
         />
         <Pressable
           onPress={() => {
@@ -273,9 +279,9 @@ export function AddPlantScreen() {
               setUrlInput('');
             }
           }}
-          className="h-10 items-center justify-center rounded border border-border bg-canvas px-3"
+          className="h-10 items-center justify-center rounded border border-border bg-canvas px-3 dark:border-border-dark dark:bg-canvas-dark"
         >
-          <Text className="font-medium text-xs text-ink">+ URL</Text>
+          <Text className="font-medium text-xs text-ink dark:text-ink-dark">+ URL</Text>
         </Pressable>
       </View>
 
@@ -289,8 +295,8 @@ export function AddPlantScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -299,7 +305,7 @@ export function AddPlantScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Tambah Produk</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Tambah Produk</Text>
         <View className="h-9 w-9" />
       </View>
 
@@ -310,9 +316,9 @@ export function AddPlantScreen() {
         }
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
 

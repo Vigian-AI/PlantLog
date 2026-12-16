@@ -10,6 +10,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { confirmOrderPayment } from '../../pesanan/services/orderService';
 import { PaymentCountdown } from '../components/PaymentCountdown';
+import { QrisCodeCard } from '../components/QrisCodeCard';
 import { fetchPaymentStatus } from '../services/paymentService';
 import type { Payment } from '../types';
 
@@ -31,18 +32,18 @@ const supportedChannels: { label: string; icon: Icon3DName }[] = [
 
 const methodMeta: Record<string, { title: string; desc: string; icon: Icon3DName }> = {
   qris: {
-    title: 'Pembayaran QRIS',
-    desc: 'Tunjukkan QRIS toko kepada pembeli atau buka halaman QRIS, lalu konfirmasi setelah pembayaran masuk.',
+    title: 'Pembayaran QRIS Otomatis',
+    desc: 'Scan kode QRIS di bawah menggunakan aplikasi e-wallet atau mobile banking Anda. Status akan terverifikasi otomatis.',
     icon: 'qr',
   },
   tf: {
-    title: 'Transfer Bank (TF)',
-    desc: 'Pastikan transfer dari pembeli telah masuk ke rekening toko / VA, lalu konfirmasi lunas.',
+    title: 'Transfer Bank / Virtual Account',
+    desc: 'Lakukan transfer sesuai nominal tagihan. Setelah selesai, tekan verifikasi atau buka halaman pembayaran.',
     icon: 'bank',
   },
   tunai: {
-    title: 'Pembayaran Tunai',
-    desc: 'Terima pembayaran tunai langsung dari pembeli di toko, lalu konfirmasi lunas.',
+    title: 'Bayar Tunai di Toko',
+    desc: 'Tunjukkan kode pesanan ini saat mengambil tanaman di toko penjual.',
     icon: 'wallet',
   },
 };
@@ -105,6 +106,20 @@ export function PaymentScreen() {
       active = false;
     };
   }, [pesananId]);
+
+  useEffect(() => {
+    if (!pesananId || payment?.status === 'paid' || payment?.status === 'expired') {
+      return;
+    }
+    const timer = setInterval(() => {
+      void fetchPaymentStatus(pesananId)
+        .then((data) => {
+          setPayment(data);
+        })
+        .catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [payment?.status, pesananId]);
 
   const paymentUrl = payment?.payment_url ?? params.paymentUrl ?? '';
   const totalAmount = payment?.jumlah ?? (params.total ? Number(params.total) : 0);
@@ -170,8 +185,8 @@ export function PaymentScreen() {
 
   if (showWebView && paymentUrl) {
     return (
-      <SafeAreaView className="flex-1 bg-canvas">
-        <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+      <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+        <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -182,7 +197,7 @@ export function PaymentScreen() {
           >
             <Icon3D name="close" size={28} />
           </Pressable>
-          <Text className="font-display text-lg text-ink">Midtrans Sandbox</Text>
+          <Text className="font-display text-lg text-ink dark:text-ink-dark">Midtrans Sandbox</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void refreshStatus()}
@@ -202,8 +217,8 @@ export function PaymentScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas">
-      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3">
+    <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Kembali"
@@ -212,7 +227,7 @@ export function PaymentScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-lg text-ink">Tagihan & Pembayaran</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Tagihan & Pembayaran</Text>
         <View className="h-9 w-9 items-center justify-center">
           <Icon3D name="shield" size={26} />
         </View>
@@ -231,17 +246,17 @@ export function PaymentScreen() {
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Icon3D name="wallet" size={26} />
-              <Text className="font-mono text-xs uppercase text-muted">Total Tagihan</Text>
+              <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Total Tagihan</Text>
             </View>
             <Badge tone={badgeInfo.tone}>{badgeInfo.label}</Badge>
           </View>
 
-          <Text className="font-display text-3xl text-ink">{rupiah(totalAmount)}</Text>
+          <Text className="font-display text-3xl text-ink dark:text-ink-dark">{rupiah(totalAmount)}</Text>
 
           {payment?.referensi ? (
             <View className="flex-row items-center gap-1.5">
               <Icon3D name="receipt" size={16} />
-              <Text className="font-mono text-xs text-muted">{payment.referensi}</Text>
+              <Text className="font-mono text-xs text-muted dark:text-muted-dark">{payment.referensi}</Text>
             </View>
           ) : null}
 
@@ -249,9 +264,9 @@ export function PaymentScreen() {
         </Card>
 
         {error ? (
-          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3">
+          <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
             <Icon3D name="alert" size={20} />
-            <Text className="flex-1 font-body text-xs text-rust">{error}</Text>
+            <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
           </View>
         ) : null}
         </View>
@@ -260,15 +275,15 @@ export function PaymentScreen() {
         <Card className="gap-3">
           <View className="flex-row items-center gap-2">
             <Icon3D name={activeMethodInfo?.icon ?? 'shield'} size={24} />
-            <Text className="font-bold text-sm text-ink">
+            <Text className="font-bold text-sm text-ink dark:text-ink-dark">
               {activeMethodInfo?.title ?? 'Metode Pembayaran'}
             </Text>
           </View>
 
           {activeMethodInfo ? (
-            <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2.5">
+            <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2.5 dark:bg-canvas-dark">
               <Icon3D name={activeMethodInfo.icon} size={18} />
-              <Text className="flex-1 font-body text-xs text-muted">
+              <Text className="flex-1 font-body text-xs text-muted dark:text-muted-dark">
                 {activeMethodInfo.desc}
               </Text>
             </View>
@@ -278,27 +293,38 @@ export function PaymentScreen() {
                 {supportedChannels.map((ch) => (
                   <View
                     key={ch.label}
-                    className="flex-1 items-center gap-1 rounded border border-line bg-canvas py-2.5"
+                    className="flex-1 items-center gap-1 rounded border border-line bg-canvas py-2.5 dark:border-line-dark dark:bg-canvas-dark"
                   >
                     <Icon3D name={ch.icon} size={24} />
-                    <Text className="font-mono text-[10px] text-ink">{ch.label}</Text>
+                    <Text className="font-mono text-[10px] text-ink dark:text-ink-dark">{ch.label}</Text>
                   </View>
                 ))}
               </View>
 
-              <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2">
+              <View className="flex-row items-center gap-2 rounded bg-canvas px-3 py-2 dark:bg-canvas-dark">
                 <Icon3D name="check" size={18} />
-                <Text className="flex-1 font-body text-xs text-muted">
+                <Text className="flex-1 font-body text-xs text-muted dark:text-muted-dark">
                   Status pembayaran diverifikasi otomatis setelah transaksi selesai.
                 </Text>
               </View>
             </>
           )}
 
+          {activeMethod === 'qris' && payment?.status !== 'expired' ? (
+            <QrisCodeCard
+              reference={payment?.referensi || `PL-${pesananId.slice(0, 8).toUpperCase()}`}
+              amountLabel={rupiah(totalAmount)}
+            />
+          ) : null}
+
           {payment?.status !== 'paid' && payment?.status !== 'expired' ? (
             <>
               <Button
-                title="Konfirmasi Pembayaran Diterima"
+                title={
+                  activeMethod === 'tunai'
+                    ? 'Tandai Bayar di Toko'
+                    : 'Saya Sudah Bayar (Verifikasi)'
+                }
                 icon="check"
                 loading={confirming}
                 onPress={() => void handleConfirmPaid()}

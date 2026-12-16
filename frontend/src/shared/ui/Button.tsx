@@ -140,6 +140,7 @@ export function Button({
         )
       ) : null}
       <Text
+        numberOfLines={1}
         className={cn(
           'font-bold tracking-wide',
           textVariantClasses[variant],

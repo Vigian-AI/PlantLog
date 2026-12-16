@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { ApiError } from '../../../core/api';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Input } from '../../../shared/ui';
+import {
+  OpenStreetMapPicker,
+  type MapPickedLocation,
+} from '../../pesanan/components/OpenStreetMapPicker';
 import type { Alamat, AlamatPayload } from '../types';
 
 export type AlamatFormProps = {
@@ -42,6 +46,39 @@ export function AlamatForm({
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+
+  const handleMapLocation = (loc: MapPickedLocation) => {
+    setLatitude(String(loc.latitude));
+    setLongitude(String(loc.longitude));
+    if (loc.kabupaten) setKota(loc.kabupaten);
+    if (loc.provinsi) setProvinsi(loc.provinsi);
+    if (loc.kodePos) setKodePos(loc.kodePos);
+    const composed = [loc.alamatLengkap, loc.kecamatan].filter(Boolean).join(', ');
+    if (composed) setAlamatLengkap(composed);
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.geolocation) {
+      setFormError('Isi Latitude dan Longitude secara manual dari Google Maps untuk titik ongkir.');
+      return;
+    }
+    setLocating(true);
+    setFormError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6));
+        setLongitude(pos.coords.longitude.toFixed(6));
+        setLocating(false);
+      },
+      () => {
+        setFormError('Gagal mengambil lokasi otomatis. Pastikan izin lokasi aktif atau isi koordinat manual.');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  };
 
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
@@ -182,45 +219,89 @@ export function AlamatForm({
         />
       </View>
 
-      <View className="flex-row gap-3">
-        <Input
-          label="Kode Pos"
-          placeholder="40115"
-          keyboardType="number-pad"
-          value={kodePos}
-          onChangeText={setKodePos}
-          error={fieldErrors.kode_pos}
-          containerClassName="flex-1"
-        />
-        <Input
-          label="Area ID Kurir"
-          placeholder="Opsional"
-          value={areaId}
-          onChangeText={setAreaId}
-          error={fieldErrors.area_id}
-          containerClassName="flex-1"
-        />
-      </View>
+      <View className="gap-3 rounded-2xl border border-line bg-canvas/60 p-3.5 dark:border-line-dark dark:bg-canvas-dark/60">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1">
+            <Text className="font-bold text-[13px] text-ink dark:text-ink-dark">
+              Titik Lokasi Ongkir
+            </Text>
+            <Text className="font-body text-[11px] text-muted dark:text-muted-dark">
+              Digunakan untuk menghitung estimasi ongkos kirim antara toko dan pembeli.
+            </Text>
+          </View>
+          <View className="flex-row gap-1.5">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setShowMap((prev) => !prev)}
+              className="flex-row items-center gap-1 rounded-xl border border-border bg-paper px-2.5 py-2 active:opacity-80 dark:border-border-dark dark:bg-paper-dark"
+            >
+              <Ionicons name="map-outline" size={14} color={colors.ink} />
+              <Text className="font-mono text-[11px] text-ink dark:text-ink-dark">
+                {showMap ? 'Tutup Peta' : 'Pilih Peta'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleUseCurrentLocation}
+              disabled={locating}
+              className="flex-row items-center gap-1 rounded-xl border border-leaf/40 bg-paper px-2.5 py-2 active:opacity-80 dark:border-leaf-dark/40 dark:bg-paper-dark"
+            >
+              <Ionicons name="navigate-outline" size={14} color={colors.leaf} />
+              <Text className="font-mono text-[11px] text-leaf dark:text-leaf-dark">
+                {locating ? 'Mencari...' : 'GPS'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
-      <View className="flex-row gap-3">
-        <Input
-          label="Latitude (Opsional)"
-          placeholder="-6.917464"
-          keyboardType="numbers-and-punctuation"
-          value={latitude}
-          onChangeText={setLatitude}
-          error={fieldErrors.latitude}
-          containerClassName="flex-1"
-        />
-        <Input
-          label="Longitude (Opsional)"
-          placeholder="107.619123"
-          keyboardType="numbers-and-punctuation"
-          value={longitude}
-          onChangeText={setLongitude}
-          error={fieldErrors.longitude}
-          containerClassName="flex-1"
-        />
+        {showMap ? (
+          <OpenStreetMapPicker
+            latitude={latitude.trim() ? Number(latitude.trim()) : null}
+            longitude={longitude.trim() ? Number(longitude.trim()) : null}
+            onSelectLocation={handleMapLocation}
+          />
+        ) : null}
+
+        <View className="flex-row gap-3">
+          <Input
+            label="Kode Pos"
+            placeholder="40115"
+            keyboardType="number-pad"
+            value={kodePos}
+            onChangeText={setKodePos}
+            error={fieldErrors.kode_pos}
+            containerClassName="flex-1"
+          />
+          <Input
+            label="Area ID Kurir"
+            placeholder="Opsional"
+            value={areaId}
+            onChangeText={setAreaId}
+            error={fieldErrors.area_id}
+            containerClassName="flex-1"
+          />
+        </View>
+
+        <View className="flex-row gap-3">
+          <Input
+            label="Latitude"
+            placeholder="-6.917464"
+            keyboardType="numbers-and-punctuation"
+            value={latitude}
+            onChangeText={setLatitude}
+            error={fieldErrors.latitude}
+            containerClassName="flex-1"
+          />
+          <Input
+            label="Longitude"
+            placeholder="107.619123"
+            keyboardType="numbers-and-punctuation"
+            value={longitude}
+            onChangeText={setLongitude}
+            error={fieldErrors.longitude}
+            containerClassName="flex-1"
+          />
+        </View>
       </View>
 
       <Button

@@ -11,12 +11,14 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import {
   isApiConfigured,
+  isApiNetworkError,
   queryClient,
   setAuthTokenProvider,
   setUnauthorizedHandler,
 } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import { asyncStorageAdapter } from '../../../core/supabase/storage';
+import { getMyStoreProfile } from '../../toko/services/storeService';
 import {
   fetchMe,
   signInWithEmail,
@@ -34,6 +36,75 @@ import type {
 } from '../types';
 
 const APP_MODE_STORAGE_KEY = 'plantlog_app_mode';
+const profileCacheKey = (userId: string) => `plantlog_profile_${userId}`;
+
+async function readCachedProfile(userId: string): Promise<Profile | null> {
+  try {
+    const raw = await asyncStorageAdapter.getItem(profileCacheKey(userId));
+    if (!raw) return null;
+    return JSON.parse(raw) as Profile;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedProfile(profile: Profile): Promise<void> {
+  try {
+    await asyncStorageAdapter.setItem(profileCacheKey(profile.id), JSON.stringify(profile));
+  } catch {
+    // Abaikan kegagalan cache lokal
+  }
+}
+
+async function fetchFallbackProfile(activeSession: Session): Promise<Profile> {
+  const userId = activeSession.user.id;
+  const cached = await readCachedProfile(userId);
+  let resolvedRole: UserRole = cached?.peran ?? 'pembeli';
+  let resolvedNama = cached?.nama;
+  let resolvedNoHp = cached?.no_hp ?? null;
+  let resolvedCreatedAt = cached?.created_at ?? activeSession.user.created_at;
+
+  if (isSupabaseConfigured) {
+    try {
+      const [{ data: profileRow }, { data: storeRow }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id,nama,no_hp,peran,created_at')
+          .eq('id', userId)
+          .maybeSingle(),
+        supabase
+          .from('toko_profil')
+          .select('pemilik_id')
+          .eq('pemilik_id', userId)
+          .maybeSingle(),
+      ]);
+
+      if (profileRow) {
+        resolvedNama = profileRow.nama || resolvedNama;
+        resolvedNoHp = profileRow.no_hp ?? resolvedNoHp;
+        resolvedCreatedAt = profileRow.created_at || resolvedCreatedAt;
+        if (profileRow.peran === 'penjual') {
+          resolvedRole = 'penjual';
+        }
+      }
+      if (storeRow) {
+        resolvedRole = 'penjual';
+      }
+    } catch {
+      // Gunakan cache/metadata sesi jika Supabase juga tidak terjangkau
+    }
+  }
+
+  const meta = activeSession.user.user_metadata as { nama?: string; no_hp?: string } | undefined;
+  return {
+    id: userId,
+    email: activeSession.user.email,
+    nama: resolvedNama || meta?.nama || activeSession.user.email?.split('@')[0] || 'Pengguna',
+    no_hp: resolvedNoHp ?? meta?.no_hp ?? null,
+    peran: resolvedRole,
+    created_at: resolvedCreatedAt,
+  };
+}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -82,16 +153,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     if (!isApiConfigured()) {
-      // Fallback preview profile derived from Supabase user metadata when backend API URL is unset
-      const meta = activeSession.user.user_metadata as { nama?: string } | undefined;
-      setProfile({
-        id: activeSession.user.id,
-        email: activeSession.user.email,
-        nama: meta?.nama || activeSession.user.email?.split('@')[0] || 'Pengguna',
-        no_hp: null,
-        peran: 'pembeli',
-        created_at: activeSession.user.created_at,
-      });
+      const fallback = await fetchFallbackProfile(activeSession);
+      setProfile(fallback);
+      await writeCachedProfile(fallback);
       setProfileError(null);
       return;
     }
@@ -100,12 +164,33 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setProfileError(null);
     try {
       const me = await fetchMe();
-      setProfile({
+      let resolvedPeran: UserRole = me.peran;
+      if (resolvedPeran !== 'penjual') {
+        try {
+          const myStore = await getMyStoreProfile(activeSession.access_token, activeSession.user.id);
+          if (myStore) {
+            resolvedPeran = 'penjual';
+          }
+        } catch {
+          // Abaikan bila pengecekan toko gagal
+        }
+      }
+      const nextProfile: Profile = {
         ...me,
+        peran: resolvedPeran,
         email: me.email ?? activeSession.user.email,
-      });
+      };
+      setProfile(nextProfile);
+      await writeCachedProfile(nextProfile);
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Gagal memuat profil.');
+      if (isApiNetworkError(err)) {
+        const fallback = await fetchFallbackProfile(activeSession);
+        setProfile(fallback);
+        await writeCachedProfile(fallback);
+        setProfileError(null);
+      } else {
+        setProfileError(err instanceof Error ? err.message : 'Gagal memuat profil.');
+      }
     } finally {
       setIsProfileLoading(false);
     }
@@ -245,10 +330,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return next;
       }
       const updated = await updateMe(payload);
-      setProfile((prev) => ({
+      const nextProfile: Profile = {
         ...updated,
-        email: updated.email ?? prev?.email ?? sessionRef.current?.user.email,
-      }));
+        email: updated.email ?? profile?.email ?? sessionRef.current?.user.email,
+      };
+      setProfile(nextProfile);
+      await writeCachedProfile(nextProfile);
       return updated;
     },
     [isPreviewMode, profile],
@@ -260,22 +347,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [isPreviewMode, loadProfile]);
 
   const activateStore = useCallback(async () => {
-    setProfile((prev) =>
-      prev
-        ? { ...prev, peran: 'penjual' }
-        : {
-            id: sessionRef.current?.user.id ?? 'preview-user',
-            email: sessionRef.current?.user.email ?? 'indah@plantlog.id',
-            nama: 'Pengguna PlantLog',
-            no_hp: null,
-            peran: 'penjual',
-            created_at: new Date().toISOString(),
-          },
-    );
-    if (!isPreviewMode) {
+    const nextProfile: Profile = profile
+      ? { ...profile, peran: 'penjual' }
+      : {
+          id: sessionRef.current?.user.id ?? 'preview-user',
+          email: sessionRef.current?.user.email ?? 'indah@plantlog.id',
+          nama: 'Pengguna PlantLog',
+          no_hp: null,
+          peran: 'penjual',
+          created_at: new Date().toISOString(),
+        };
+    setProfile(nextProfile);
+    if (!isPreviewMode && nextProfile.id !== 'preview-user') {
+      await writeCachedProfile(nextProfile);
       await loadProfile(sessionRef.current);
+      setProfile((prev) => (prev ? { ...prev, peran: 'penjual' } : nextProfile));
     }
-  }, [isPreviewMode, loadProfile]);
+  }, [isPreviewMode, loadProfile, profile]);
 
   const value = useMemo<AuthContextValue>(() => {
     const role = profile?.peran ?? null;
