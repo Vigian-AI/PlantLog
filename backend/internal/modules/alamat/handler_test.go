@@ -71,6 +71,7 @@ func (r *memAlamatRepo) Create(_ context.Context, userID string, input AlamatInp
 		Penerima:      input.Penerima,
 		NoHP:          input.NoHP,
 		AlamatLengkap: input.AlamatLengkap,
+		Kecamatan:     input.Kecamatan,
 		Kota:          input.Kota,
 		Provinsi:      input.Provinsi,
 		KodePos:       input.KodePos,
@@ -102,6 +103,7 @@ func (r *memAlamatRepo) Update(_ context.Context, id, userID string, input Alama
 	existing.Penerima = input.Penerima
 	existing.NoHP = input.NoHP
 	existing.AlamatLengkap = input.AlamatLengkap
+	existing.Kecamatan = input.Kecamatan
 	existing.Kota = input.Kota
 	existing.Provinsi = input.Provinsi
 	existing.KodePos = input.KodePos
@@ -160,12 +162,13 @@ func TestAlamatCRUDCrossUserIsolationAndStorePermission(t *testing.T) {
 		t.Fatalf("expected 403 when buyer sets is_toko=true, got %d", rec.Code)
 	}
 
-	// Buyer creates normal address with kota & provinsi
+	// Buyer creates normal address with kecamatan, kota & provinsi
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/alamat", strings.NewReader(`{
 		"label":"Rumah",
 		"penerima":"Indah",
 		"no_hp":"08123456789",
 		"alamat_lengkap":"Jl. Melati No. 7",
+		"kecamatan":"Coblong",
 		"kota":"Bandung",
 		"provinsi":"Jawa Barat",
 		"kode_pos":"40115"
@@ -183,8 +186,8 @@ func TestAlamatCRUDCrossUserIsolationAndStorePermission(t *testing.T) {
 		t.Fatalf("decode created alamat: %v", err)
 	}
 	createdID := createdResp.Data.ID
-	if createdResp.Data.Kota != "Bandung" || createdResp.Data.Provinsi != "Jawa Barat" {
-		t.Fatalf("expected kota/provinsi saved, got %+v", createdResp.Data)
+	if createdResp.Data.Kecamatan != "Coblong" || createdResp.Data.Kota != "Bandung" || createdResp.Data.Provinsi != "Jawa Barat" {
+		t.Fatalf("expected kecamatan/kota/provinsi saved, got %+v", createdResp.Data)
 	}
 
 	// Another user cannot GET, PUT, or DELETE buyer-1's address -> 404 (filtered by user_id)

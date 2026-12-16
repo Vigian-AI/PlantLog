@@ -44,7 +44,7 @@ export function PlantDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const plantId = id ?? '';
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
   const catalog = useLocalCatalog();
   const { items: cartItems, addToCart } = useCart();
@@ -398,20 +398,25 @@ export function PlantDetailScreen() {
                 }
                 void openOrCreateConversation({
                   buyerId: user.id,
+                  buyerName: profile?.nama || user.email?.split('@')[0] || 'Pembeli',
                   sellerId: plant.penjual_id || 'plantlog-official',
                   sellerName: plant.nama_toko || 'PlantLog Nursery',
                   tanamanId: plant.id,
                   plantName: plant.nama_tanaman,
-                }).then((conv) => {
-                  router.push({
-                    pathname: '/chat/[id]',
-                    params: {
-                      id: conv.id,
-                      title: conv.nama_lawan || plant.nama_toko || 'Chat Penjual',
-                      plantName: plant.nama_tanaman,
-                    },
-                  } as never);
-                });
+                })
+                  .then((conv) => {
+                    router.push({
+                      pathname: '/chat/[id]',
+                      params: {
+                        id: conv.id,
+                        title: conv.nama_lawan || plant.nama_toko || 'Chat Penjual',
+                        plantName: plant.nama_tanaman,
+                      },
+                    } as never);
+                  })
+                  .catch((err) => {
+                    setError(err instanceof Error ? err.message : 'Gagal membuka percakapan.');
+                  });
               }}
               className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark"
             >

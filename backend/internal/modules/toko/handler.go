@@ -3,6 +3,7 @@ package toko
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 
 	"plantlog/backend/internal/modules/pesanan"
@@ -30,6 +31,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	profile, err := h.service.GetProfile(r.Context())
 	if err != nil {
+		log.Printf("toko.get error: %v", err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko")
 		return
 	}
@@ -39,6 +41,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 	stores, err := h.service.SearchStores(r.Context(), r.URL.Query().Get("search"))
 	if err != nil {
+		log.Printf("toko.listPublic error: %v", err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat daftar toko")
 		return
 	}
@@ -57,6 +60,7 @@ func (h *Handler) getMine(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusNotFound, "Anda belum membuka toko")
 			return
 		}
+		log.Printf("toko.getMine error (user=%s): %v", actor.UserID, err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat profil toko Anda")
 		return
 	}
@@ -75,6 +79,7 @@ func (h *Handler) getByOwner(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusNotFound, "Toko tidak ditemukan")
 			return
 		}
+		log.Printf("toko.getByOwner error (owner=%s): %v", ownerID, err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat etalase toko")
 		return
 	}
@@ -99,6 +104,7 @@ func (h *Handler) openStore(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		log.Printf("toko.openStore error (user=%s): %v", actor.UserID, err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal membuka toko")
 		return
 	}
@@ -125,6 +131,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrForbidden):
 			httpx.WriteError(w, http.StatusForbidden, err.Error())
 		default:
+			log.Printf("toko.update error (user=%s): %v", actor.UserID, err)
 			httpx.WriteError(w, http.StatusBadGateway, "Gagal menyimpan profil toko")
 		}
 		return

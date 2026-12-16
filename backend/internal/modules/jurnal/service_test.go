@@ -9,9 +9,10 @@ import (
 )
 
 type stubRepo struct {
-	entries         []Entry
-	updatedPlantID  string
-	updatedPlantURL string
+	entries           []Entry
+	updatedPlantID    string
+	updatedPlantOwner string
+	updatedPlantURL   string
 }
 
 func (s *stubRepo) List(_ context.Context, _, aktivitas string) ([]Entry, error) {
@@ -65,8 +66,9 @@ func (s *stubRepo) Delete(_ context.Context, id string) error {
 	return ErrNotFound
 }
 
-func (s *stubRepo) UpdatePlantPhoto(_ context.Context, tanamanID, fotoURL string) error {
+func (s *stubRepo) UpdatePlantPhoto(_ context.Context, tanamanID, penjualID, fotoURL string) error {
 	s.updatedPlantID = tanamanID
+	s.updatedPlantOwner = penjualID
 	s.updatedPlantURL = fotoURL
 	return nil
 }
@@ -99,8 +101,20 @@ func TestJurnalCRUDAndRoleGuard(t *testing.T) {
 	if created.Aktivitas != "pupuk" {
 		t.Fatalf("expected aktivitas pupuk, got %s", created.Aktivitas)
 	}
-	if repo.updatedPlantID != "plant-1" || repo.updatedPlantURL != "https://example.com/monstera-baru.jpg" {
-		t.Fatalf("expected plant photo to be updated, got id=%q url=%q", repo.updatedPlantID, repo.updatedPlantURL)
+	if repo.updatedPlantID != "plant-1" || repo.updatedPlantOwner != "s-1" || repo.updatedPlantURL != "https://example.com/monstera-baru.jpg" {
+		t.Fatalf("expected plant photo to be updated for owner s-1, got id=%q owner=%q url=%q", repo.updatedPlantID, repo.updatedPlantOwner, repo.updatedPlantURL)
+	}
+
+	otherSeller := pesanan.UserActor{UserID: "s-2", Role: "penjual"}
+	if _, err := svc.Update(context.Background(), otherSeller, created.ID, UpsertRequest{
+		Judul:     "Edit ilegal",
+		Catatan:   "Bukan milik penjual ini",
+		Aktivitas: "perawatan",
+	}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden when another seller updates jurnal, got %v", err)
+	}
+	if err := svc.Delete(context.Background(), otherSeller, created.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden when another seller deletes jurnal, got %v", err)
 	}
 
 	updated, err := svc.Update(context.Background(), seller, created.ID, UpsertRequest{

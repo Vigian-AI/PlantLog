@@ -185,6 +185,8 @@ export default function App() {
   const [matchedStores, setMatchedStores] = useState<StoreProfile[]>([]);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
+  const [isOfflinePreview, setIsOfflinePreview] = useState(!apiUrl);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -218,12 +220,16 @@ export default function App() {
         .then(([items, stores]) => {
           setRemotePlants(items.length === 0 && !search.trim() ? null : items);
           setMatchedStores(stores);
+          setIsOfflinePreview(false);
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setRemotePlants(null);
             setMatchedStores([]);
-            setError('');
+            setIsOfflinePreview(true);
+            setError(
+              'Gagal terhubung ke server katalog. Menampilkan katalog lokal/preview untuk sementara.',
+            );
           }
         })
         .finally(() => {
@@ -237,7 +243,7 @@ export default function App() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [search]);
+  }, [retryTick, search]);
 
   const plants = remotePlants ?? (localCatalog.length > 0 ? localCatalog : previewPlants);
 
@@ -652,9 +658,24 @@ export default function App() {
               </Text>
             </View>
 
-            {error ? (
-              <View className="mb-2 rounded-xl border border-rust/30 bg-paper px-3 py-2">
-                <Text className="font-body text-xs text-rust">{error}</Text>
+            {error || isOfflinePreview ? (
+              <View className="mb-2 flex-row items-center justify-between gap-2 rounded-xl border border-rust/30 bg-paper px-3 py-2 dark:border-rust-dark/40 dark:bg-paper-dark">
+                <View className="flex-1 flex-row items-center gap-2">
+                  <Icon3D name="alert" size={18} />
+                  <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
+                    {error || 'Mode offline/preview: menampilkan katalog tanaman lokal.'}
+                  </Text>
+                </View>
+                {apiUrl ? (
+                  <Pressable
+                    onPress={() => setRetryTick((t) => t + 1)}
+                    className="rounded-lg border border-rust/40 px-2.5 py-1"
+                  >
+                    <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">
+                      Muat Ulang
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
           </View>

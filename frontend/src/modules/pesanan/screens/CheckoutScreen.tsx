@@ -153,7 +153,17 @@ export function CheckoutScreen() {
   const [longitude, setLongitude] = useState<number | null | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [batchResults, setBatchResults] = useState<CheckoutResult[]>([]);
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
   const [paidBatchIds, setPaidBatchIds] = useState<string[]>([]);
   const [batchPaying, setBatchPaying] = useState(false);
 
@@ -352,7 +362,18 @@ export function CheckoutScreen() {
       );
       return;
     }
-    if (!penerima.trim() || !noHp.trim() || (!isSelfPickup && !alamatLengkap.trim())) {
+    const nextFieldErrors: Record<string, string> = {};
+    if (!penerima.trim()) {
+      nextFieldErrors.penerima = 'Nama pembeli wajib diisi.';
+    }
+    if (!noHp.trim()) {
+      nextFieldErrors.no_hp = 'Nomor HP pembeli wajib diisi.';
+    }
+    if (!isSelfPickup && !alamatLengkap.trim()) {
+      nextFieldErrors.alamat_lengkap = 'Alamat pengiriman wajib diisi.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
       setError(
         isSelfPickup
           ? 'Lengkapi nama pembeli dan nomor HP.'
@@ -360,6 +381,7 @@ export function CheckoutScreen() {
       );
       return;
     }
+    setFieldErrors({});
     setSubmitting(true);
     setError('');
     try {
@@ -777,27 +799,51 @@ export function CheckoutScreen() {
             </View>
           ) : null}
 
-          <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-            <Icon3D name="person" size={18} />
-            <TextInput
-              value={penerima}
-              onChangeText={setPenerima}
-              placeholder="Nama pembeli"
-              placeholderTextColor={colors.muted}
-              className="h-10 flex-1 font-body text-sm text-ink"
-            />
+          <View className="gap-1">
+            <View
+              className={`flex-row items-center gap-2 rounded border bg-canvas px-3 ${
+                fieldErrors.penerima ? 'border-rust' : 'border-border'
+              }`}
+            >
+              <Icon3D name="person" size={18} />
+              <TextInput
+                value={penerima}
+                onChangeText={(v) => {
+                  setPenerima(v);
+                  clearFieldError('penerima');
+                }}
+                placeholder="Nama pembeli"
+                placeholderTextColor={colors.muted}
+                className="h-10 flex-1 font-body text-sm text-ink"
+              />
+            </View>
+            {fieldErrors.penerima ? (
+              <Text className="font-body text-[11px] text-rust">{fieldErrors.penerima}</Text>
+            ) : null}
           </View>
 
-          <View className="flex-row items-center gap-2 rounded border border-border bg-canvas px-3">
-            <Icon3D name="phone" size={18} />
-            <TextInput
-              value={noHp}
-              onChangeText={setNoHp}
-              keyboardType="phone-pad"
-              placeholder="Nomor HP pembeli"
-              placeholderTextColor={colors.muted}
-              className="h-10 flex-1 font-body text-sm text-ink"
-            />
+          <View className="gap-1">
+            <View
+              className={`flex-row items-center gap-2 rounded border bg-canvas px-3 ${
+                fieldErrors.no_hp ? 'border-rust' : 'border-border'
+              }`}
+            >
+              <Icon3D name="phone" size={18} />
+              <TextInput
+                value={noHp}
+                onChangeText={(v) => {
+                  setNoHp(v);
+                  clearFieldError('no_hp');
+                }}
+                keyboardType="phone-pad"
+                placeholder="Nomor HP pembeli"
+                placeholderTextColor={colors.muted}
+                className="h-10 flex-1 font-body text-sm text-ink"
+              />
+            </View>
+            {fieldErrors.no_hp ? (
+              <Text className="font-body text-[11px] text-rust">{fieldErrors.no_hp}</Text>
+            ) : null}
           </View>
 
           {isSelfPickup ? (
@@ -829,18 +875,34 @@ export function CheckoutScreen() {
                   />
                 </View>
               </View>
-              <View className="flex-row items-start gap-2 rounded border border-border bg-canvas px-3 py-2 dark:border-border-dark dark:bg-canvas-dark">
-                <View style={{ marginTop: 4 }}>
-                  <Icon3D name="home" size={18} />
+              <View className="gap-1">
+                <View
+                  className={`flex-row items-start gap-2 rounded border bg-canvas px-3 py-2 dark:bg-canvas-dark ${
+                    fieldErrors.alamat_lengkap
+                      ? 'border-rust dark:border-rust-dark'
+                      : 'border-border dark:border-border-dark'
+                  }`}
+                >
+                  <View style={{ marginTop: 4 }}>
+                    <Icon3D name="home" size={18} />
+                  </View>
+                  <TextInput
+                    value={alamatLengkap}
+                    onChangeText={(v) => {
+                      setAlamatLengkap(v);
+                      clearFieldError('alamat_lengkap');
+                    }}
+                    multiline
+                    placeholder="Alamat lengkap (jalan, nomor rumah, RT/RW, kode pos)"
+                    placeholderTextColor={colors.muted}
+                    className="min-h-[60px] flex-1 font-body text-sm text-ink dark:text-ink-dark"
+                  />
                 </View>
-                <TextInput
-                  value={alamatLengkap}
-                  onChangeText={setAlamatLengkap}
-                  multiline
-                  placeholder="Alamat lengkap (jalan, nomor rumah, RT/RW, kode pos)"
-                  placeholderTextColor={colors.muted}
-                  className="min-h-[60px] flex-1 font-body text-sm text-ink dark:text-ink-dark"
-                />
+                {fieldErrors.alamat_lengkap ? (
+                  <Text className="font-body text-[11px] text-rust dark:text-rust-dark">
+                    {fieldErrors.alamat_lengkap}
+                  </Text>
+                ) : null}
               </View>
             </View>
           )}
@@ -861,95 +923,7 @@ export function CheckoutScreen() {
 
           {availableCourierOptions.map((opt, idx) => {
             const active = selectedCourierIdx === idx;
-            const orderItemsCard = (
-    <Card className="gap-3">
-      <View className="flex-row items-center justify-between border-b border-line pb-2">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="store" size={20} />
-          <Text className="font-bold text-sm text-ink">
-            Daftar Tanaman ({orderItems.reduce((sum, i) => sum + i.jumlah, 0)})
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-3 py-1.5"
-        >
-          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
-        </Pressable>
-      </View>
-
-      {orderItems.length === 0 ? (
-        <Text className="font-body text-xs text-muted">
-          Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
-        </Text>
-      ) : (
-        <View className="gap-4">
-          {storeGroups.map((group, groupIdx) => (
-            <View
-              key={group.storeKey}
-              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
-            >
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <Icon3D name="store" size={16} />
-                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
-                    {group.nama_toko}
-                  </Text>
-                </View>
-                <Text className="font-mono text-xs text-muted">
-                  Subtotal {rupiah(group.subtotal)}
-                </Text>
-              </View>
-
-              {group.items.map((item) => (
-                <View key={item.tanaman_id} className="flex-row items-center gap-3">
-                  <ProductThumb
-                    fotoTanaman={item.foto_tanaman}
-                    tanamanId={item.tanaman_id}
-                    namaTanaman={item.nama_tanaman}
-                    width={46}
-                  />
-                  <View className="flex-1 gap-0.5">
-                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                      {item.nama_tanaman}
-                    </Text>
-                    <Text className="font-bold text-sm text-rust">
-                      {rupiah(item.harga * item.jumlah)}
-                    </Text>
-                  </View>
-                  {cartItems.length > 0 ? (
-                    <View className="flex-row items-center gap-1.5">
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, -1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">-</Text>
-                      </Pressable>
-                      <Text className="w-6 text-center font-mono text-sm text-ink">
-                        {item.jumlah}
-                      </Text>
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, 1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">+</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <View className="rounded bg-canvas px-2.5 py-1">
-                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-                    </View>
-                  )}
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
-    </Card>
-  );
-
-  return (
+            return (
               <Pressable
                 key={`${opt.kurir}-${opt.layanan}`}
                 disabled={opt.kurir === 'ambil_sendiri' && isPickupOutOfRange}

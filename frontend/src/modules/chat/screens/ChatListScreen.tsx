@@ -26,13 +26,17 @@ export function ChatListScreen() {
   const { isTablet } = useResponsive();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
+    setError('');
     try {
       const rows = await listConversations(user.id);
       setConversations(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat daftar percakapan.');
     } finally {
       setLoading(false);
     }
@@ -77,6 +81,24 @@ export function ChatListScreen() {
         keyExtractor={(item) => item.id}
         refreshing={loading}
         onRefresh={() => void load()}
+        ListHeaderComponent={
+          error ? (
+            <View className="flex-row items-center justify-between gap-2 rounded-xl border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
+              <View className="flex-1 flex-row items-center gap-2">
+                <Icon3D name="alert" size={20} />
+                <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
+                  {error}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => void load()}
+                className="rounded-lg border border-rust/40 px-2.5 py-1"
+              >
+                <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">Coba Lagi</Text>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           !loading ? (
             <Card className="items-center gap-2 py-10">

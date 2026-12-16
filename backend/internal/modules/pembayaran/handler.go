@@ -3,6 +3,7 @@ package pembayaran
 import (
 	"errors"
 	"io"
+	"log"
 	"net/http"
 
 	"plantlog/backend/internal/platform/httpx"
@@ -44,6 +45,7 @@ func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrNotFound):
 			httpx.WriteError(w, http.StatusNotFound, err.Error())
 		default:
+			log.Printf("pembayaran.webhook error: %v", err)
 			httpx.WriteError(w, http.StatusBadGateway, "Gagal memproses webhook pembayaran")
 		}
 		return
@@ -67,6 +69,7 @@ func (h *Handler) statusByOrder(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusNotFound, err.Error())
 			return
 		}
+		log.Printf("pembayaran.statusByOrder error (order=%s): %v", orderID, err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal mengambil status pembayaran")
 		return
 	}

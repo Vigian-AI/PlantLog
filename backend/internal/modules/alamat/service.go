@@ -94,6 +94,11 @@ func sanitizeAndValidate(in AlamatInput) (AlamatInput, error) {
 		fields["alamat_lengkap"] = "Alamat lengkap maksimal 500 karakter"
 	}
 
+	in.Kecamatan = strings.TrimSpace(in.Kecamatan)
+	if len([]rune(in.Kecamatan)) > 100 {
+		fields["kecamatan"] = "Kecamatan maksimal 100 karakter"
+	}
+
 	in.Kota = strings.TrimSpace(in.Kota)
 	if in.Kota == "" {
 		fields["kota"] = "Kota / Kabupaten wajib diisi"

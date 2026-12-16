@@ -114,9 +114,11 @@ export function OrderDetailScreen() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSaved, setReviewSaved] = useState(false);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [claimNote, setClaimNote] = useState('');
   const [claimSubmitting, setClaimSubmitting] = useState(false);
+  const [claimActionId, setClaimActionId] = useState<string | null>(null);
 
   const isSellerOfOrder = Boolean(user?.id && order?.penjual_id && user.id === order.penjual_id);
   const token = session?.access_token;
@@ -139,14 +141,14 @@ export function OrderDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, token]);
 
   useEffect(() => {
     if (!orderId) {
       return;
     }
     let active = true;
-    getOrderDetail(orderId)
+    getOrderDetail(orderId, token)
       .then((data) => {
         if (active) {
           setOrder(data);
@@ -161,7 +163,7 @@ export function OrderDetailScreen() {
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, token]);
 
   useFocusEffect(
     useCallback(() => {
@@ -254,6 +256,216 @@ export function OrderDetailScreen() {
 
   const hero = order ? statusHeadline[order.status] : null;
   const activeStep = order ? stepProgressIndex(order.status) : -1;
+
+  const warrantyClaimCard =
+    order && order.status === 'selesai' ? (
+      <Card className="gap-2.5">
+        <View className="flex-row items-center gap-2">
+          <Icon3D name="shield" size={20} />
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+            {isSellerOfOrder ? 'Klaim Garansi Masuk' : 'Klaim Garansi Tanaman'}
+          </Text>
+        </View>
+        {claims.length > 0 ? (
+          <View className="gap-2">
+            {claims.map((claim) => (
+              <View
+                key={claim.id}
+                className="gap-1.5 rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark"
+              >
+                <View className="flex-row items-center justify-between">
+                  <Text className="font-mono text-[10px] uppercase text-rust dark:text-rust-dark">
+                    Status: {claim.status}
+                  </Text>
+                </View>
+                <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                  {claim.catatan}
+                </Text>
+                {isSellerOfOrder && claim.status === 'diajukan' ? (
+                  <View className="mt-1 flex-row gap-2">
+                    <View className="flex-1">
+                      <Button
+                        title="Setujui"
+                        size="sm"
+                        loading={claimActionId === `${claim.id}:disetujui`}
+                        disabled={claimActionId !== null}
+                        onPress={() => {
+                          setError('');
+                          setMessage('');
+                          setClaimActionId(`${claim.id}:disetujui`);
+                          void updateWarrantyClaimStatus(claim.id, 'disetujui')
+                            .then(() => {
+                              setMessage('Klaim garansi disetujui.');
+                              return loadOrder();
+                            })
+                            .catch((err) => {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Gagal memperbarui status klaim garansi.',
+                              );
+                            })
+                            .finally(() => setClaimActionId(null));
+                        }}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Button
+                        title="Tolak"
+                        size="sm"
+                        variant="danger"
+                        loading={claimActionId === `${claim.id}:ditolak`}
+                        disabled={claimActionId !== null}
+                        onPress={() => {
+                          setError('');
+                          setMessage('');
+                          setClaimActionId(`${claim.id}:ditolak`);
+                          void updateWarrantyClaimStatus(claim.id, 'ditolak')
+                            .then(() => {
+                              setMessage('Klaim garansi ditolak.');
+                              return loadOrder();
+                            })
+                            .catch((err) => {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Gagal memperbarui status klaim garansi.',
+                              );
+                            })
+                            .finally(() => setClaimActionId(null));
+                        }}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : isSellerOfOrder ? (
+          <Text className="font-body text-xs text-muted dark:text-muted-dark">
+            Tidak ada pengajuan klaim garansi pada pesanan ini.
+          </Text>
+        ) : (
+          <>
+            <TextInput
+              value={claimNote}
+              onChangeText={setClaimNote}
+              multiline
+              placeholder="Jelaskan kondisi tanaman jika rusak/layu saat tiba..."
+              placeholderTextColor={colors.muted}
+              className="min-h-[64px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+            />
+            <Button
+              title="Ajukan Klaim Garansi"
+              icon="shield"
+              size="sm"
+              variant="secondary"
+              loading={claimSubmitting}
+              onPress={() => {
+                if (!claimNote.trim()) {
+                  setError('Tuliskan alasan klaim garansi terlebih dahulu.');
+                  return;
+                }
+                setError('');
+                setMessage('');
+                setClaimSubmitting(true);
+                void submitWarrantyClaim(
+                  order.id,
+                  {
+                    catatan: claimNote.trim(),
+                    foto_bukti: order.items?.[0]?.foto_tanaman || 'klaim-bukti',
+                  },
+                  token,
+                )
+                  .then(() => {
+                    setClaimNote('');
+                    setMessage('Klaim garansi berhasil dikirim ke penjual.');
+                    return loadOrder();
+                  })
+                  .catch((err) => {
+                    setError(
+                      err instanceof Error ? err.message : 'Gagal mengirim klaim garansi.',
+                    );
+                  })
+                  .finally(() => setClaimSubmitting(false));
+              }}
+            />
+          </>
+        )}
+      </Card>
+    ) : null;
+
+  const reviewCard =
+    order && order.status === 'selesai' && !isSellerOfOrder && order.items?.[0]?.tanaman_id ? (
+      <Card className="gap-2.5">
+        <View className="flex-row items-center gap-2">
+          <Icon3D name="star" size={20} />
+          <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+            Beri Ulasan Produk
+          </Text>
+        </View>
+        {reviewSaved ? (
+          <Text className="font-body text-xs text-leaf dark:text-leaf-dark">
+            Terima kasih! Ulasan Anda sudah tersimpan.
+          </Text>
+        ) : (
+          <>
+            <View className="flex-row gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Pressable
+                  key={star}
+                  onPress={() => setReviewRating(star)}
+                  className={`h-9 w-9 items-center justify-center rounded-lg border ${
+                    star <= reviewRating
+                      ? 'border-rust bg-rust/15 dark:border-rust-dark'
+                      : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                  }`}
+                >
+                  <Text className="font-bold text-sm text-rust dark:text-rust-dark">★</Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextInput
+              value={reviewComment}
+              onChangeText={setReviewComment}
+              multiline
+              placeholder="Bagikan kondisi tanaman saat tiba..."
+              placeholderTextColor={colors.muted}
+              className="min-h-[68px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+            />
+            <Button
+              title="Kirim Ulasan"
+              icon="check"
+              size="sm"
+              loading={reviewSubmitting}
+              onPress={() => {
+                const firstPlantId = order.items?.[0]?.tanaman_id;
+                if (!firstPlantId || !user?.id) return;
+                setError('');
+                setMessage('');
+                setReviewSubmitting(true);
+                void submitPlantReview({
+                  pesananId: order.id,
+                  tanamanId: firstPlantId,
+                  pembeliId: user.id,
+                  penjualId: order.penjual_id,
+                  rating: reviewRating,
+                  komentar: reviewComment,
+                })
+                  .then(() => {
+                    setReviewSaved(true);
+                    setMessage('Ulasan produk berhasil disimpan.');
+                  })
+                  .catch((err) => {
+                    setError(err instanceof Error ? err.message : 'Gagal mengirim ulasan produk.');
+                  })
+                  .finally(() => setReviewSubmitting(false));
+              }}
+            />
+          </>
+        )}
+      </Card>
+    ) : null;
 
   return (
     <SafeAreaView className="flex-1 bg-canvas">
@@ -595,6 +807,9 @@ export function OrderDetailScreen() {
                 </Card>
               )
             ) : null}
+
+            {!isTablet ? warrantyClaimCard : null}
+            {!isTablet ? reviewCard : null}
             </View>
 
             {isTablet ? (
@@ -713,166 +928,9 @@ export function OrderDetailScreen() {
                   </Card>
                 ) : null}
 
-                {order.status === 'selesai' ? (
-                  <Card className="gap-2.5">
-                    <View className="flex-row items-center gap-2">
-                      <Icon3D name="shield" size={20} />
-                      <Text className="font-bold text-sm text-ink dark:text-ink-dark">
-                        {isSellerOfOrder ? 'Klaim Garansi Masuk' : 'Klaim Garansi Tanaman'}
-                      </Text>
-                    </View>
-                    {claims.length > 0 ? (
-                      <View className="gap-2">
-                        {claims.map((claim) => (
-                          <View
-                            key={claim.id}
-                            className="gap-1.5 rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark"
-                          >
-                            <View className="flex-row items-center justify-between">
-                              <Text className="font-mono text-[10px] uppercase text-rust dark:text-rust-dark">
-                                Status: {claim.status}
-                              </Text>
-                            </View>
-                            <Text className="font-body text-xs text-ink dark:text-ink-dark">
-                              {claim.catatan}
-                            </Text>
-                            {isSellerOfOrder && claim.status === 'diajukan' ? (
-                              <View className="mt-1 flex-row gap-2">
-                                <View className="flex-1">
-                                  <Button
-                                    title="Setujui"
-                                    size="sm"
-                                    onPress={() =>
-                                      void updateWarrantyClaimStatus(claim.id, 'disetujui').then(() =>
-                                        loadOrder(),
-                                      )
-                                    }
-                                  />
-                                </View>
-                                <View className="flex-1">
-                                  <Button
-                                    title="Tolak"
-                                    size="sm"
-                                    variant="danger"
-                                    onPress={() =>
-                                      void updateWarrantyClaimStatus(claim.id, 'ditolak').then(() =>
-                                        loadOrder(),
-                                      )
-                                    }
-                                  />
-                                </View>
-                              </View>
-                            ) : null}
-                          </View>
-                        ))}
-                      </View>
-                    ) : isSellerOfOrder ? (
-                      <Text className="font-body text-xs text-muted dark:text-muted-dark">
-                        Tidak ada pengajuan klaim garansi pada pesanan ini.
-                      </Text>
-                    ) : (
-                      <>
-                        <TextInput
-                          value={claimNote}
-                          onChangeText={setClaimNote}
-                          multiline
-                          placeholder="Jelaskan kondisi tanaman jika rusak/layu saat tiba..."
-                          placeholderTextColor={colors.muted}
-                          className="min-h-[64px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
-                        />
-                        <Button
-                          title="Ajukan Klaim Garansi"
-                          icon="shield"
-                          size="sm"
-                          variant="secondary"
-                          loading={claimSubmitting}
-                          onPress={() => {
-                            if (!claimNote.trim()) {
-                              setError('Tuliskan alasan klaim garansi terlebih dahulu.');
-                              return;
-                            }
-                            setClaimSubmitting(true);
-                            void submitWarrantyClaim(
-                              order.id,
-                              {
-                                catatan: claimNote.trim(),
-                                foto_bukti: order.items?.[0]?.foto_tanaman || 'klaim-bukti',
-                              },
-                              token,
-                            )
-                              .then(() => {
-                                setClaimNote('');
-                                setMessage('Klaim garansi berhasil dikirim ke penjual.');
-                                return loadOrder();
-                              })
-                              .finally(() => setClaimSubmitting(false));
-                          }}
-                        />
-                      </>
-                    )}
-                  </Card>
-                ) : null}
+                {warrantyClaimCard}
 
-                {order.status === 'selesai' && !isSellerOfOrder && order.items?.[0]?.tanaman_id ? (
-                  <Card className="gap-2.5">
-                    <View className="flex-row items-center gap-2">
-                      <Icon3D name="star" size={20} />
-                      <Text className="font-bold text-sm text-ink dark:text-ink-dark">
-                        Beri Ulasan Produk
-                      </Text>
-                    </View>
-                    {reviewSaved ? (
-                      <Text className="font-body text-xs text-leaf dark:text-leaf-dark">
-                        Terima kasih! Ulasan Anda sudah tersimpan.
-                      </Text>
-                    ) : (
-                      <>
-                        <View className="flex-row gap-2">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Pressable
-                              key={star}
-                              onPress={() => setReviewRating(star)}
-                              className={`h-9 w-9 items-center justify-center rounded-lg border ${
-                                star <= reviewRating
-                                  ? 'border-rust bg-rust/15 dark:border-rust-dark'
-                                  : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
-                              }`}
-                            >
-                              <Text className="font-bold text-sm text-rust dark:text-rust-dark">
-                                ★
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                        <TextInput
-                          value={reviewComment}
-                          onChangeText={setReviewComment}
-                          multiline
-                          placeholder="Bagikan kondisi tanaman saat tiba..."
-                          placeholderTextColor={colors.muted}
-                          className="min-h-[68px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
-                        />
-                        <Button
-                          title="Kirim Ulasan"
-                          icon="check"
-                          size="sm"
-                          onPress={() => {
-                            const firstPlantId = order.items?.[0]?.tanaman_id;
-                            if (!firstPlantId || !user?.id) return;
-                            void submitPlantReview({
-                              pesananId: order.id,
-                              tanamanId: firstPlantId,
-                              pembeliId: user.id,
-                              penjualId: order.penjual_id,
-                              rating: reviewRating,
-                              komentar: reviewComment,
-                            }).then(() => setReviewSaved(true));
-                          }}
-                        />
-                      </>
-                    )}
-                  </Card>
-                ) : null}
+                {reviewCard}
               </View>
             ) : null}
           </View>

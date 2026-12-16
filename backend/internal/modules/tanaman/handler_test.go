@@ -147,3 +147,76 @@ func TestPlantOrderRejectsUnknownSort(t *testing.T) {
 		t.Fatalf("unexpected price sort %q", got)
 	}
 }
+
+func TestUpdateAndRemoveEnforceSellerOwnershipAndSelectGaleriFoto(t *testing.T) {
+	var lastQueryPenjualID string
+	var lastQuerySelect string
+	var lastBody Plant
+	returnEmpty := false
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/v1/user":
+			_, _ = w.Write([]byte(`{"id":"seller-1"}`))
+		case "/rest/v1/profiles":
+			_, _ = w.Write([]byte(`[{"peran":"penjual"}]`))
+		case "/rest/v1/tanaman":
+			lastQueryPenjualID = r.URL.Query().Get("penjual_id")
+			lastQuerySelect = r.URL.Query().Get("select")
+			_ = json.NewDecoder(r.Body).Decode(&lastBody)
+			if returnEmpty {
+				_, _ = w.Write([]byte(`[]`))
+				return
+			}
+			_, _ = w.Write([]byte(`[{"id":"plant-1","penjual_id":"seller-1","nama_tanaman":"Monstera","galeri_foto":["https://img/1.jpg"]}]`))
+		default:
+			t.Errorf("unexpected upstream path: %s", r.URL.Path)
+		}
+	}))
+	defer upstream.Close()
+
+	handler := NewHandler(supabase.New(upstream.URL, "api-key", "service-key"))
+
+	// PUT by owner: must scope penjual_id, prevent body spoofing, and select galeri_foto
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/tanaman/plant-1", strings.NewReader(
+		`{"penjual_id":"other-seller","nama_tanaman":"Monstera","harga":150000,"stok_pot":2,"galeri_foto":["https://img/1.jpg"]}`,
+	))
+	req.Header.Set("Authorization", "Bearer seller-token")
+	rec := httptest.NewRecorder()
+	handler.Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on owner update, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if lastQueryPenjualID != "eq.seller-1" {
+		t.Fatalf("expected penjual_id filter eq.seller-1, got %q", lastQueryPenjualID)
+	}
+	if !strings.Contains(lastQuerySelect, "galeri_foto") {
+		t.Fatalf("expected galeri_foto in select query, got %q", lastQuerySelect)
+	}
+	if lastBody.PenjualID != "seller-1" {
+		t.Fatalf("expected body penjual_id forced to seller-1, got %q", lastBody.PenjualID)
+	}
+
+	// PUT & DELETE on another seller's plant returns 404 when Supabase returns []
+	returnEmpty = true
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/tanaman/plant-other", strings.NewReader(
+		`{"nama_tanaman":"Monstera","harga":150000,"stok_pot":2}`,
+	))
+	req.Header.Set("Authorization", "Bearer seller-token")
+	rec = httptest.NewRecorder()
+	handler.Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on non-owner update, got %d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/api/v1/tanaman/plant-other", nil)
+	req.Header.Set("Authorization", "Bearer seller-token")
+	rec = httptest.NewRecorder()
+	handler.Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on non-owner delete, got %d", rec.Code)
+	}
+	if lastQueryPenjualID != "eq.seller-1" {
+		t.Fatalf("expected penjual_id filter eq.seller-1 on delete, got %q", lastQueryPenjualID)
+	}
+}

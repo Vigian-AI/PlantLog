@@ -43,14 +43,27 @@ async function writeLocalMessages(list: ChatMessage[]): Promise<void> {
   }
 }
 
+function resolveCounterpartyName(conv: ChatConversation, currentUserId?: string): string {
+  if (currentUserId) {
+    if (conv.pembeli_id === currentUserId) {
+      return conv.nama_penjual || conv.nama_lawan || 'Toko Penjual';
+    }
+    if (conv.penjual_id === currentUserId) {
+      return conv.nama_pembeli || conv.nama_lawan || 'Pembeli';
+    }
+  }
+  return conv.nama_lawan || conv.nama_penjual || conv.nama_pembeli || 'Percakapan';
+}
+
 export async function openOrCreateConversation(params: {
   buyerId: string;
+  buyerName?: string;
   sellerId: string;
   sellerName?: string;
   tanamanId?: string;
   plantName?: string;
 }): Promise<ChatConversation> {
-  const { buyerId, sellerId, sellerName, tanamanId, plantName } = params;
+  const { buyerId, buyerName, sellerId, sellerName, tanamanId, plantName } = params;
 
   if (isSupabaseConfigured && isUuid(buyerId) && isUuid(sellerId)) {
     try {
@@ -62,10 +75,20 @@ export async function openOrCreateConversation(params: {
         .maybeSingle();
 
       if (existing) {
+        const row = existing as ChatConversation;
+        const patch: Record<string, unknown> = {};
+        if (buyerName && !row.nama_pembeli) patch.nama_pembeli = buyerName;
+        if (sellerName && !row.nama_penjual) patch.nama_penjual = sellerName;
+        if (plantName && !row.nama_tanaman) patch.nama_tanaman = plantName;
+        if (Object.keys(patch).length > 0) {
+          await supabase.from('percakapan').update(patch).eq('id', row.id);
+        }
         return {
-          ...(existing as ChatConversation),
-          nama_lawan: sellerName || 'Penjual PlantLog',
-          nama_tanaman: plantName,
+          ...row,
+          nama_pembeli: row.nama_pembeli || buyerName || null,
+          nama_penjual: row.nama_penjual || sellerName || null,
+          nama_lawan: sellerName || row.nama_penjual || 'Penjual PlantLog',
+          nama_tanaman: plantName || row.nama_tanaman,
         };
       }
 
@@ -73,6 +96,9 @@ export async function openOrCreateConversation(params: {
         pembeli_id: buyerId,
         penjual_id: sellerId,
       };
+      if (buyerName) insertPayload.nama_pembeli = buyerName;
+      if (sellerName) insertPayload.nama_penjual = sellerName;
+      if (plantName) insertPayload.nama_tanaman = plantName;
       if (isUuid(tanamanId)) {
         insertPayload.tanaman_id = tanamanId;
       }
@@ -86,8 +112,8 @@ export async function openOrCreateConversation(params: {
       if (!error && created) {
         return {
           ...(created as ChatConversation),
-          nama_lawan: sellerName || 'Penjual PlantLog',
-          nama_tanaman: plantName,
+          nama_lawan: sellerName || (created as ChatConversation).nama_penjual || 'Penjual PlantLog',
+          nama_tanaman: plantName || (created as ChatConversation).nama_tanaman,
         };
       }
     } catch {
@@ -100,7 +126,9 @@ export async function openOrCreateConversation(params: {
   if (found) {
     return {
       ...found,
-      nama_lawan: sellerName || found.nama_lawan || 'Penjual PlantLog',
+      nama_pembeli: found.nama_pembeli || buyerName || null,
+      nama_penjual: found.nama_penjual || sellerName || null,
+      nama_lawan: sellerName || found.nama_penjual || found.nama_lawan || 'Penjual PlantLog',
       nama_tanaman: plantName || found.nama_tanaman,
     };
   }
@@ -110,6 +138,8 @@ export async function openOrCreateConversation(params: {
     pembeli_id: buyerId,
     penjual_id: sellerId,
     tanaman_id: tanamanId ?? null,
+    nama_pembeli: buyerName || null,
+    nama_penjual: sellerName || null,
     nama_lawan: sellerName || 'Penjual PlantLog',
     nama_tanaman: plantName,
     last_message: null,
@@ -132,8 +162,7 @@ export async function listConversations(userId: string): Promise<ChatConversatio
       if (!error && Array.isArray(data)) {
         return (data as ChatConversation[]).map((c) => ({
           ...c,
-          nama_lawan:
-            c.pembeli_id === userId ? c.nama_lawan || 'Toko Penjual' : c.nama_lawan || 'Pembeli',
+          nama_lawan: resolveCounterpartyName(c, userId),
         }));
       }
     } catch {
@@ -144,10 +173,17 @@ export async function listConversations(userId: string): Promise<ChatConversatio
   const local = await readLocalConvs();
   return local
     .filter((c) => c.pembeli_id === userId || c.penjual_id === userId)
+    .map((c) => ({
+      ...c,
+      nama_lawan: resolveCounterpartyName(c, userId),
+    }))
     .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at));
 }
 
-export async function getConversationById(id: string): Promise<ChatConversation | null> {
+export async function getConversationById(
+  id: string,
+  currentUserId?: string,
+): Promise<ChatConversation | null> {
   if (isSupabaseConfigured && isUuid(id)) {
     try {
       const { data, error } = await supabase
@@ -156,14 +192,23 @@ export async function getConversationById(id: string): Promise<ChatConversation 
         .eq('id', id)
         .maybeSingle();
       if (!error && data) {
-        return data as ChatConversation;
+        const conv = data as ChatConversation;
+        return {
+          ...conv,
+          nama_lawan: resolveCounterpartyName(conv, currentUserId),
+        };
       }
     } catch {
       // Fallback ke lokal
     }
   }
   const local = await readLocalConvs();
-  return local.find((c) => c.id === id) ?? null;
+  const found = local.find((c) => c.id === id) ?? null;
+  if (!found) return null;
+  return {
+    ...found,
+    nama_lawan: resolveCounterpartyName(found, currentUserId),
+  };
 }
 
 export async function listMessages(conversationId: string): Promise<ChatMessage[]> {

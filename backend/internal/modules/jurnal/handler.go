@@ -3,6 +3,7 @@ package jurnal
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 
 	"plantlog/backend/internal/modules/pesanan"
@@ -29,6 +30,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	entries, err := h.service.List(r.Context(), q.Get("tanaman_id"), q.Get("aktivitas"))
 	if err != nil {
+		log.Printf("jurnal.list error: %v", err)
 		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat jurnal kebun")
 		return
 	}
@@ -108,6 +110,7 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, err.Error())
 	default:
+		log.Printf("jurnal handler upstream error: %v", err)
 		httpx.WriteError(w, http.StatusBadGateway, "Permintaan jurnal gagal diproses")
 	}
 }

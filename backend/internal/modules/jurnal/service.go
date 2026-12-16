@@ -71,7 +71,7 @@ func (s *Service) Create(ctx context.Context, actor pesanan.UserActor, req Upser
 		return Entry{}, err
 	}
 	if req.UpdateFotoTanaman && tanamanID != "" && fotoURL != "" {
-		if err := s.repo.UpdatePlantPhoto(ctx, tanamanID, fotoURL); err != nil {
+		if err := s.repo.UpdatePlantPhoto(ctx, tanamanID, actor.UserID, fotoURL); err != nil {
 			return Entry{}, err
 		}
 	}

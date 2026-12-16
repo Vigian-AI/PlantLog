@@ -30,21 +30,27 @@ export function ChatRoomScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
 
   const loadRoom = useCallback(async () => {
     if (!conversationId) return;
-    const [conv, msgs] = await Promise.all([
-      getConversationById(conversationId),
-      listMessages(conversationId),
-    ]);
-    if (conv?.nama_lawan && !params.title) {
-      setHeaderTitle(conv.nama_lawan);
+    setError('');
+    try {
+      const [conv, msgs] = await Promise.all([
+        getConversationById(conversationId, user?.id),
+        listMessages(conversationId),
+      ]);
+      if (conv?.nama_lawan && !params.title) {
+        setHeaderTitle(conv.nama_lawan);
+      }
+      if (conv?.nama_tanaman && !params.plantName) {
+        setPlantLabel(conv.nama_tanaman);
+      }
+      setMessages(msgs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat riwayat pesan.');
     }
-    if (conv?.nama_tanaman && !params.plantName) {
-      setPlantLabel(conv.nama_tanaman);
-    }
-    setMessages(msgs);
-  }, [conversationId, params.plantName, params.title]);
+  }, [conversationId, params.plantName, params.title, user?.id]);
 
   useEffect(() => {
     void loadRoom();
@@ -62,7 +68,7 @@ export function ChatRoomScreen() {
     const clean = draft.trim();
     if (!clean || !conversationId || !user?.id || sending) return;
     setSending(true);
-    setDraft('');
+    setError('');
     try {
       const sent = await sendMessage({
         conversationId,
@@ -70,6 +76,9 @@ export function ChatRoomScreen() {
         text: clean,
       });
       setMessages((prev) => [...prev, sent]);
+      setDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim pesan. Coba lagi.');
     } finally {
       setSending(false);
     }
@@ -103,6 +112,25 @@ export function ChatRoomScreen() {
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {error ? (
+          <View className="mx-auto w-full max-w-4xl px-4 pt-3">
+            <View className="flex-row items-center justify-between gap-2 rounded-xl border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
+              <View className="flex-1 flex-row items-center gap-2">
+                <Icon3D name="alert" size={18} />
+                <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
+                  {error}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => void loadRoom()}
+                className="rounded-lg border border-rust/40 px-2.5 py-1"
+              >
+                <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">Muat Ulang</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         <FlatList
           className="mx-auto w-full max-w-4xl flex-1"
           contentContainerStyle={{ padding: 16, gap: 10 }}

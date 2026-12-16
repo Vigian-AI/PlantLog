@@ -1,15 +1,15 @@
 import '../../global.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
 import { Karla_400Regular } from '@expo-google-fonts/karla/400Regular';
 import { Karla_600SemiBold } from '@expo-google-fonts/karla/600SemiBold';
 import { Karla_700Bold } from '@expo-google-fonts/karla/700Bold';
-import { ActivityIndicator, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { queryClient } from '../core/api';
 import { AuthProvider, useAuth } from '../modules/auth';
 import { useThemeColors } from '../shared/theme/colors';
@@ -72,6 +72,44 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
     </View>
+  );
+}
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView className="flex-1 items-center justify-center bg-canvas px-6 dark:bg-canvas-dark">
+        <View className="w-full max-w-md gap-4 rounded-3xl border border-rust/30 bg-paper p-6 dark:border-rust-dark/40 dark:bg-paper-dark">
+          <Text className="font-mono text-[11px] uppercase tracking-wider text-rust dark:text-rust-dark">
+            Terjadi Kesalahan Aplikasi
+          </Text>
+          <Text className="font-display text-2xl text-ink dark:text-ink-dark">
+            Maaf, halaman mengalami gangguan
+          </Text>
+          <Text className="font-body text-sm leading-5 text-muted dark:text-muted-dark">
+            {error?.message || 'Terjadi kesalahan tak terduga saat menampilkan layar ini.'}
+          </Text>
+          <View className="mt-2 gap-2.5">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void retry()}
+              className="h-11 items-center justify-center rounded-xl bg-ink dark:bg-leaf-dark"
+            >
+              <Text className="font-bold text-sm text-paper dark:text-canvas-dark">Muat Ulang</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/')}
+              className="h-11 items-center justify-center rounded-xl border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark"
+            >
+              <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                Kembali ke Beranda
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

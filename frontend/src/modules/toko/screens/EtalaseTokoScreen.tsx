@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getApiUrl } from '../../../core/api/client';
+import { ApiError, getApiUrl } from '../../../core/api/client';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import { rupiah } from '../../../shared/lib';
 import { goBack } from '../../../shared/lib/navigation';
@@ -39,11 +39,16 @@ export function EtalaseTokoScreen() {
   const [plants, setPlants] = useState<Plant[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [storeError, setStoreError] = useState('');
+  const [storeNotFound, setStoreNotFound] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
+    setStoreError('');
+    setStoreNotFound(false);
     const apiUrl = getApiUrl();
     const isOfficialFallback = !ownerId || ownerId === 'plantlog-official';
 
@@ -100,23 +105,40 @@ export function EtalaseTokoScreen() {
       return filterLocal(storeData);
     };
 
-    getPublicStoreProfile(ownerId)
-      .catch(() => null)
-      .then(async (storeData) => {
-        const plantData = await loadPlants(storeData);
-        if (!active) return;
-        setStore(storeData);
-        setPlants(plantData);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const loadAll = async () => {
+      let storeData: StoreProfile | null = null;
+      if (!isOfficialFallback) {
+        try {
+          storeData = await getPublicStoreProfile(ownerId);
+        } catch (err) {
+          if (!active) return;
+          if (err instanceof ApiError && err.status === 404) {
+            setStore(null);
+            setPlants([]);
+            setStoreNotFound(true);
+            setStoreError('Toko tidak ditemukan atau belum aktif.');
+            return;
+          }
+          setStoreError(
+            err instanceof Error ? err.message : 'Gagal memuat profil toko. Menampilkan data tersedia.',
+          );
+        }
+      }
+      const plantData = await loadPlants(storeData);
+      if (!active) return;
+      setStore(storeData);
+      setPlants(plantData);
+    };
+
+    void loadAll().finally(() => {
+      if (active) setLoading(false);
+    });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [localCatalog, ownerId, search]);
+  }, [localCatalog, ownerId, reloadTick, search]);
 
   const visiblePlants = useMemo(() => {
     if (!search.trim()) return plants;
@@ -157,6 +179,26 @@ export function EtalaseTokoScreen() {
         </Pressable>
       </View>
 
+      {storeNotFound ? (
+        <View className="mx-auto flex-1 w-full max-w-md items-center justify-center gap-3 px-6">
+          <Icon3D name="store" size={52} />
+          <Text className="text-center font-display text-xl text-ink dark:text-ink-dark">
+            Toko Tidak Ditemukan
+          </Text>
+          <Text className="text-center font-body text-sm text-muted dark:text-muted-dark">
+            {storeError || 'Profil toko yang Anda cari tidak tersedia atau sudah ditutup.'}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => goBack(router, '/')}
+            className="mt-2 h-11 items-center justify-center rounded-xl bg-ink px-6 dark:bg-leaf-dark"
+          >
+            <Text className="font-bold text-sm text-paper dark:text-canvas-dark">
+              Kembali ke Katalog
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
       <FlatList
         key={`etalase-${numColumns}`}
         className="mx-auto w-full max-w-6xl flex-1"
@@ -166,6 +208,25 @@ export function EtalaseTokoScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={
           <View className="mb-4 gap-3">
+            {storeError ? (
+              <View className="flex-row items-center justify-between gap-2 rounded-xl border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
+                <View className="flex-1 flex-row items-center gap-2">
+                  <Icon3D name="alert" size={18} />
+                  <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
+                    {storeError}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setReloadTick((t) => t + 1)}
+                  className="rounded-lg border border-rust/40 px-2.5 py-1"
+                >
+                  <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">
+                    Coba Lagi
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
             <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 dark:border-border-dark dark:bg-paper-dark">
               <View pointerEvents="none" className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-leaf/25" />
               <View className="flex-row items-center gap-3.5">
@@ -280,6 +341,7 @@ export function EtalaseTokoScreen() {
           )
         }
       />
+      )}
     </SafeAreaView>
   );
 }

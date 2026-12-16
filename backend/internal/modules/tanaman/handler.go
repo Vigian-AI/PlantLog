@@ -13,7 +13,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
 
 type Handler struct {
 	supabase *supabase.Client
@@ -80,11 +80,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	body, headers, err := h.supabase.Get(r.Context(), "tanaman", query, "")
 	if err != nil {
+		log.Printf("tanaman.list supabase get error: %v", err)
 		writeError(w, http.StatusBadGateway, "Gagal mengambil katalog tanaman dari Supabase")
 		return
 	}
 	var plants []Plant
 	if err := json.Unmarshal(body, &plants); err != nil {
+		log.Printf("tanaman.list decode error: %v", err)
 		writeError(w, http.StatusBadGateway, "Respons katalog Supabase tidak valid")
 		return
 	}
@@ -99,11 +101,13 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	query := url.Values{"select": {plantSelect}, "id": {"eq." + r.PathValue("id")}, "aktif": {"eq.true"}, "limit": {"1"}}
 	body, _, err := h.supabase.Get(r.Context(), "tanaman", query, "")
 	if err != nil {
+		log.Printf("tanaman.get supabase get error (id=%s): %v", r.PathValue("id"), err)
 		writeError(w, http.StatusBadGateway, "Gagal mengambil detail tanaman dari Supabase")
 		return
 	}
 	var plants []Plant
 	if err := json.Unmarshal(body, &plants); err != nil {
+		log.Printf("tanaman.get decode error (id=%s): %v", r.PathValue("id"), err)
 		writeError(w, http.StatusBadGateway, "Respons tanaman Supabase tidak valid")
 		return
 	}
@@ -131,6 +135,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.supabase.Write(r.Context(), http.MethodPost, "tanaman", url.Values{"select": {plantSelect}}, body, "return=representation")
 	if err != nil {
+		log.Printf("tanaman.create supabase write error (user=%s): %v", userID, err)
 		writeError(w, http.StatusBadGateway, "Gagal menyimpan tanaman di Supabase")
 		return
 	}
@@ -146,6 +151,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	plant.PenjualID = userID
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -158,6 +164,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.supabase.Write(r.Context(), http.MethodPatch, "tanaman", query, body, "return=representation")
 	if err != nil {
+		log.Printf("tanaman.update supabase write error (id=%s, user=%s): %v", r.PathValue("id"), userID, err)
 		writeError(w, http.StatusBadGateway, "Gagal memperbarui tanaman di Supabase")
 		return
 	}
@@ -185,6 +192,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.supabase.Write(r.Context(), http.MethodPatch, "tanaman", query, body, "return=representation")
 	if err != nil {
+		log.Printf("tanaman.remove supabase write error (id=%s, user=%s): %v", r.PathValue("id"), userID, err)
 		writeError(w, http.StatusBadGateway, "Gagal menonaktifkan tanaman di Supabase")
 		return
 	}
@@ -210,11 +218,13 @@ func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) (string,
 	query := url.Values{"select": {"peran"}, "id": {"eq." + userID}, "limit": {"1"}}
 	body, _, err := h.supabase.Get(r.Context(), "profiles", query, "")
 	if err != nil {
+		log.Printf("tanaman.requireSeller supabase profile error (user=%s): %v", userID, err)
 		writeError(w, http.StatusBadGateway, "Gagal memverifikasi peran pengguna")
 		return "", false
 	}
 	var profiles []Profile
 	if err := json.Unmarshal(body, &profiles); err != nil {
+		log.Printf("tanaman.requireSeller decode profile error (user=%s): %v", userID, err)
 		writeError(w, http.StatusBadGateway, "Respons profil Supabase tidak valid")
 		return "", false
 	}

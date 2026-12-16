@@ -118,13 +118,19 @@ function mapSellerOrderToNotif(order: Order): NotificationItem | null {
   };
 }
 
+export type NotificationFetchResult = {
+  items: NotificationItem[];
+  error?: string;
+};
+
 export async function fetchUserNotifications(params: {
   userId?: string;
   hasStore: boolean;
   token?: string;
-}): Promise<NotificationItem[]> {
+}): Promise<NotificationFetchResult> {
   const { userId, hasStore, token } = params;
   const list: NotificationItem[] = [];
+  const errors: string[] = [];
 
   if (userId) {
     try {
@@ -133,8 +139,10 @@ export async function fetchUserNotifications(params: {
         const item = mapBuyerOrderToNotif(order);
         if (item) list.push(item);
       }
-    } catch {
-      // Abaikan bila gagal memuat pesanan pembeli
+    } catch (err) {
+      errors.push(
+        err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan pembeli.',
+      );
     }
 
     if (hasStore) {
@@ -144,8 +152,10 @@ export async function fetchUserNotifications(params: {
           const item = mapSellerOrderToNotif(order);
           if (item) list.push(item);
         }
-      } catch {
-        // Abaikan bila gagal memuat pesanan toko
+      } catch (err) {
+        errors.push(
+          err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan toko.',
+        );
       }
     }
   }
@@ -179,7 +189,10 @@ export async function fetchUserNotifications(params: {
     });
   }
 
-  return list;
+  return {
+    items: list,
+    error: errors.length > 0 ? errors.join(' ') : undefined,
+  };
 }
 
 export async function getReadNotificationIds(userId = 'guest'): Promise<Set<string>> {

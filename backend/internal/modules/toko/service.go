@@ -83,7 +83,9 @@ func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req Up
 	if err != nil {
 		return Profile{}, err
 	}
-	_ = s.repo.PromoteUserToSeller(ctx, actor.UserID)
+	if err := s.repo.PromoteUserToSeller(ctx, actor.UserID); err != nil {
+		return Profile{}, fmt.Errorf("promosikan peran penjual: %w", err)
+	}
 	return profile, nil
 }
 

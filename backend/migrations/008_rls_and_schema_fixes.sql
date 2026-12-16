@@ -50,3 +50,10 @@ alter table public.percakapan
 
 alter table public.percakapan
   add column if not exists nama_tanaman text;
+
+-- 4. Policy UPDATE percakapan untuk peserta agar last_message & nama cache dapat diperbarui
+drop policy if exists "percakapan_participant_update" on public.percakapan;
+create policy "percakapan_participant_update" on public.percakapan
+  for update
+  using (pembeli_id = auth.uid() or penjual_id = auth.uid())
+  with check (pembeli_id = auth.uid() or penjual_id = auth.uid());

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -153,7 +154,13 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		return CheckoutResponse{}, err
 	}
 	if sellerID != "" {
-		_ = s.repo.SetOrderSeller(ctx, order.ID, sellerID, namaToko)
+		if err := s.repo.SetOrderSeller(ctx, order.ID, sellerID, namaToko); err != nil {
+			log.Printf("pesanan.Checkout SetOrderSeller failed (order=%s, seller=%s): %v", order.ID, sellerID, err)
+			if cancelErr := s.repo.CancelAtomic(ctx, order.ID, actor.UserID); cancelErr != nil {
+				log.Printf("pesanan.Checkout rollback cancel failed (order=%s): %v", order.ID, cancelErr)
+			}
+			return CheckoutResponse{}, fmt.Errorf("tetapkan penjual pesanan: %w", err)
+		}
 		order.PenjualID = sellerID
 		order.NamaToko = namaToko
 	}
@@ -171,7 +178,9 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	})
 	if err != nil {
 		// Kembalikan stok bila pembuatan transaksi gateway gagal.
-		_ = s.repo.CancelAtomic(ctx, order.ID, actor.UserID)
+		if cancelErr := s.repo.CancelAtomic(ctx, order.ID, actor.UserID); cancelErr != nil {
+			log.Printf("pesanan.Checkout rollback cancel failed after payment error (order=%s): %v", order.ID, cancelErr)
+		}
 		return CheckoutResponse{}, fmt.Errorf("buat transaksi pembayaran: %w", err)
 	}
 

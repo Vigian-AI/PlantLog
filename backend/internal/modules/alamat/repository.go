@@ -15,7 +15,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const alamatSelect = "id,user_id,label,penerima,no_hp,alamat_lengkap,kota,provinsi,kode_pos,area_id,latitude,longitude,is_toko,created_at,updated_at"
+const alamatSelect = "id,user_id,label,penerima,no_hp,alamat_lengkap,kecamatan,kota,provinsi,kode_pos,area_id,latitude,longitude,is_toko,created_at,updated_at"
 
 // Repository defines persistence operations for public.alamat.
 // Every user-scoped query explicitly filters by userID because direct pgx connections bypass RLS.
@@ -38,7 +38,7 @@ func NewPGXRepository(pool *pgxpool.Pool) *PGXRepository {
 }
 
 func (r *PGXRepository) ListByUser(ctx context.Context, userID string, onlyToko *bool) ([]Alamat, error) {
-	query := `SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi,
+	query := `SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi,
 	                 kode_pos, area_id, latitude, longitude, is_toko, created_at, updated_at
 	          FROM public.alamat
 	          WHERE user_id = $1`
@@ -71,7 +71,7 @@ func (r *PGXRepository) ListByUser(ctx context.Context, userID string, onlyToko 
 
 func (r *PGXRepository) GetByID(ctx context.Context, id, userID string) (Alamat, error) {
 	row := r.pool.QueryRow(ctx,
-		`SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi,
+		`SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi,
 		        kode_pos, area_id, latitude, longitude, is_toko, created_at, updated_at
 		 FROM public.alamat
 		 WHERE id = $1 AND user_id = $2`,
@@ -89,7 +89,7 @@ func (r *PGXRepository) GetByID(ctx context.Context, id, userID string) (Alamat,
 
 func (r *PGXRepository) GetStoreAddress(ctx context.Context) (Alamat, error) {
 	row := r.pool.QueryRow(ctx,
-		`SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi,
+		`SELECT id, user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi,
 		        kode_pos, area_id, latitude, longitude, is_toko, created_at, updated_at
 		 FROM public.alamat
 		 WHERE is_toko = true
@@ -119,11 +119,11 @@ func (r *PGXRepository) Create(ctx context.Context, userID string, input AlamatI
 
 		row := tx.QueryRow(ctx,
 			`INSERT INTO public.alamat
-			   (user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi, kode_pos, area_id, latitude, longitude, is_toko)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-			 RETURNING id, user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi,
+			   (user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi, kode_pos, area_id, latitude, longitude, is_toko)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			 RETURNING id, user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi,
 			           kode_pos, area_id, latitude, longitude, is_toko, created_at, updated_at`,
-			userID, input.Label, input.Penerima, input.NoHP, input.AlamatLengkap,
+			userID, input.Label, input.Penerima, input.NoHP, input.AlamatLengkap, input.Kecamatan,
 			input.Kota, input.Provinsi, input.KodePos, input.AreaID, input.Latitude, input.Longitude, input.IsToko,
 		)
 		var scanErr error
@@ -151,12 +151,12 @@ func (r *PGXRepository) Update(ctx context.Context, id, userID string, input Ala
 		row := tx.QueryRow(ctx,
 			`UPDATE public.alamat
 			 SET label = $3, penerima = $4, no_hp = $5, alamat_lengkap = $6,
-			     kota = $7, provinsi = $8, kode_pos = $9, area_id = $10,
-			     latitude = $11, longitude = $12, is_toko = $13
+			     kecamatan = $7, kota = $8, provinsi = $9, kode_pos = $10, area_id = $11,
+			     latitude = $12, longitude = $13, is_toko = $14
 			 WHERE id = $1 AND user_id = $2
-			 RETURNING id, user_id, label, penerima, no_hp, alamat_lengkap, kota, provinsi,
+			 RETURNING id, user_id, label, penerima, no_hp, alamat_lengkap, kecamatan, kota, provinsi,
 			           kode_pos, area_id, latitude, longitude, is_toko, created_at, updated_at`,
-			id, userID, input.Label, input.Penerima, input.NoHP, input.AlamatLengkap,
+			id, userID, input.Label, input.Penerima, input.NoHP, input.AlamatLengkap, input.Kecamatan,
 			input.Kota, input.Provinsi, input.KodePos, input.AreaID, input.Latitude, input.Longitude, input.IsToko,
 		)
 		var scanErr error
@@ -191,7 +191,7 @@ func scanAlamat(row rowScanner) (Alamat, error) {
 	var a Alamat
 	err := row.Scan(
 		&a.ID, &a.UserID, &a.Label, &a.Penerima, &a.NoHP, &a.AlamatLengkap,
-		&a.Kota, &a.Provinsi, &a.KodePos, &a.AreaID, &a.Latitude, &a.Longitude,
+		&a.Kecamatan, &a.Kota, &a.Provinsi, &a.KodePos, &a.AreaID, &a.Latitude, &a.Longitude,
 		&a.IsToko, &a.CreatedAt, &a.UpdatedAt,
 	)
 	return a, err
@@ -297,6 +297,7 @@ func (r *SupabaseRepository) Create(ctx context.Context, userID string, input Al
 		"penerima":       input.Penerima,
 		"no_hp":          input.NoHP,
 		"alamat_lengkap": input.AlamatLengkap,
+		"kecamatan":      input.Kecamatan,
 		"kota":           input.Kota,
 		"provinsi":       input.Provinsi,
 		"kode_pos":       input.KodePos,
@@ -330,6 +331,7 @@ func (r *SupabaseRepository) Update(ctx context.Context, id, userID string, inpu
 		"penerima":       input.Penerima,
 		"no_hp":          input.NoHP,
 		"alamat_lengkap": input.AlamatLengkap,
+		"kecamatan":      input.Kecamatan,
 		"kota":           input.Kota,
 		"provinsi":       input.Provinsi,
 		"kode_pos":       input.KodePos,

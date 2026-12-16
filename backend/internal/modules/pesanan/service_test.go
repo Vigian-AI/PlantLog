@@ -10,11 +10,12 @@ import (
 )
 
 type stubOrderRepo struct {
-	lastCheckout CheckoutDBParams
-	order        Order
-	plantOwners  map[string]PlantOwnerInfo
-	cancelled    bool
-	released     int
+	lastCheckout     CheckoutDBParams
+	order            Order
+	plantOwners      map[string]PlantOwnerInfo
+	setOrderSellerErr error
+	cancelled        bool
+	released         int
 }
 
 func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParams) (Order, error) {
@@ -45,6 +46,9 @@ func (s *stubOrderRepo) FindPlantOwners(_ context.Context, _ []string) (map[stri
 }
 
 func (s *stubOrderRepo) SetOrderSeller(_ context.Context, _, sellerID, namaToko string) error {
+	if s.setOrderSellerErr != nil {
+		return s.setOrderSellerErr
+	}
 	s.order.PenjualID = sellerID
 	s.order.NamaToko = namaToko
 	return nil
@@ -355,5 +359,30 @@ func TestEstimateShippingByDistanceAndWeight(t *testing.T) {
 	}
 	if options[0].Kurir != "jne" || options[0].Ongkir <= 0 || options[0].JarakKm <= 10 {
 		t.Fatalf("unexpected first courier estimate: %+v", options[0])
+	}
+}
+
+func TestCheckoutRollbacksOnSetOrderSellerFailure(t *testing.T) {
+	repo := &stubOrderRepo{
+		plantOwners: map[string]PlantOwnerInfo{
+			"plant-1": {ID: "plant-1", PenjualID: "seller-1", NamaToko: "Kebun Hijau"},
+		},
+		setOrderSellerErr: errors.New("db write error"),
+	}
+	svc := NewService(repo, &stubPaymentSvc{}, 30)
+
+	_, err := svc.Checkout(context.Background(), UserActor{UserID: "buyer-1", Role: "pembeli"}, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati No. 1",
+		},
+	})
+	if err == nil {
+		t.Fatal("expected error when SetOrderSeller fails")
+	}
+	if !repo.cancelled {
+		t.Fatal("expected atomic cancel rollback when SetOrderSeller fails")
 	}
 }

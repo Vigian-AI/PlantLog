@@ -34,13 +34,15 @@ export function NotificationsScreen() {
   const [allItems, setAllItems] = useState<NotificationItem[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const userId = user?.id ?? 'guest';
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      const [rows, readSet] = await Promise.all([
+      const [result, readSet] = await Promise.all([
         fetchUserNotifications({
           userId: user?.id,
           hasStore,
@@ -48,8 +50,13 @@ export function NotificationsScreen() {
         }),
         getReadNotificationIds(userId),
       ]);
-      setAllItems(rows);
+      setAllItems(result.items);
       setReadIds(readSet);
+      if (result.error) {
+        setError(result.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat notifikasi.');
     } finally {
       setLoading(false);
     }
@@ -167,6 +174,24 @@ export function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         refreshing={loading}
         onRefresh={() => void loadNotifications()}
+        ListHeaderComponent={
+          error ? (
+            <View className="flex-row items-center justify-between gap-2 rounded-xl border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
+              <View className="flex-1 flex-row items-center gap-2">
+                <Icon3D name="alert" size={18} />
+                <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
+                  {error}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => void loadNotifications()}
+                className="rounded-lg border border-rust/40 px-2.5 py-1"
+              >
+                <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">Coba Lagi</Text>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           !loading ? (
             <Card className="items-center gap-2 py-10">

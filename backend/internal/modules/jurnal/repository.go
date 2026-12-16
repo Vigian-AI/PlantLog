@@ -19,7 +19,7 @@ type Repository interface {
 	Create(ctx context.Context, entry Entry) (Entry, error)
 	Update(ctx context.Context, id string, fields map[string]any) (Entry, error)
 	Delete(ctx context.Context, id string) error
-	UpdatePlantPhoto(ctx context.Context, tanamanID, fotoURL string) error
+	UpdatePlantPhoto(ctx context.Context, tanamanID, penjualID, fotoURL string) error
 }
 
 type SupabaseRepository struct {
@@ -132,7 +132,7 @@ func (r *SupabaseRepository) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-func (r *SupabaseRepository) UpdatePlantPhoto(ctx context.Context, tanamanID, fotoURL string) error {
+func (r *SupabaseRepository) UpdatePlantPhoto(ctx context.Context, tanamanID, penjualID, fotoURL string) error {
 	encoded, err := json.Marshal(map[string]any{
 		"foto_tanaman": fotoURL,
 		"updated_at":   time.Now().UTC(),
@@ -141,6 +141,9 @@ func (r *SupabaseRepository) UpdatePlantPhoto(ctx context.Context, tanamanID, fo
 		return err
 	}
 	query := url.Values{"id": {"eq." + tanamanID}}
+	if penjualID != "" {
+		query.Set("penjual_id", "eq."+penjualID)
+	}
 	_, err = r.client.Write(ctx, http.MethodPatch, "tanaman", query, encoded, "return=minimal")
 	return err
 }

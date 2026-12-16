@@ -3,8 +3,10 @@ export type ChatConversation = {
   pembeli_id: string;
   penjual_id: string;
   tanaman_id?: string | null;
+  nama_pembeli?: string | null;
+  nama_penjual?: string | null;
   nama_lawan?: string;
-  nama_tanaman?: string;
+  nama_tanaman?: string | null;
   last_message?: string | null;
   last_message_at: string;
   created_at?: string;

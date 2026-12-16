@@ -9,7 +9,8 @@ import (
 )
 
 type stubRepo struct {
-	profile *Profile
+	profile    *Profile
+	promoteErr error
 }
 
 func (s *stubRepo) GetPrimary(_ context.Context) (Profile, error) {
@@ -34,7 +35,7 @@ func (s *stubRepo) ListPublic(_ context.Context, _ string) ([]Profile, error) {
 }
 
 func (s *stubRepo) PromoteUserToSeller(_ context.Context, _ string) error {
-	return nil
+	return s.promoteErr
 }
 
 func (s *stubRepo) Upsert(_ context.Context, profile Profile) (Profile, error) {
@@ -92,5 +93,15 @@ func TestTokoProfileDefaultsAndUpdateGuard(t *testing.T) {
 	}
 	if opened.PemilikID != "b-1" || opened.NamaToko != "Toko Pembeli" {
 		t.Fatalf("unexpected opened store: %+v", opened)
+	}
+
+	// OpenStore returns error when PromoteUserToSeller fails
+	failingSvc := NewService(&stubRepo{promoteErr: errors.New("supabase patch error")})
+	if _, err := failingSvc.OpenStore(context.Background(), buyer, UpdateRequest{
+		NamaToko:   "Toko Gagal",
+		AlamatToko: "Jl. Mawar 1",
+		NoHP:       "081222222",
+	}); err == nil {
+		t.Fatal("expected error when PromoteUserToSeller fails")
 	}
 }

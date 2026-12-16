@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
+import { ApiError } from '../../../core/api/client';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Input, Screen } from '../../../shared/ui';
@@ -27,6 +28,16 @@ export function BukaTokoScreen() {
   const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (hasStore) {
@@ -43,17 +54,20 @@ export function BukaTokoScreen() {
   const effectivePhone = personalPhone || noHp.trim();
 
   const handleOpenStore = async () => {
-    if (
-      !namaToko.trim() ||
-      !alamatToko.trim() ||
-      !kota.trim() ||
-      !provinsi.trim() ||
-      !kodePos.trim() ||
-      !effectivePhone
-    ) {
-      setError('Nama toko, alamat lengkap, kota, provinsi, kode pos, dan nomor HP wajib diisi.');
+    const nextFieldErrors: Record<string, string> = {};
+    if (!namaToko.trim()) nextFieldErrors.nama_toko = 'Nama toko wajib diisi.';
+    if (!alamatToko.trim()) nextFieldErrors.alamat_toko = 'Alamat lengkap wajib diisi.';
+    if (!kota.trim()) nextFieldErrors.kota = 'Kota / Kabupaten wajib diisi.';
+    if (!provinsi.trim()) nextFieldErrors.provinsi = 'Provinsi wajib diisi.';
+    if (!kodePos.trim()) nextFieldErrors.kode_pos = 'Kode pos wajib diisi.';
+    if (!effectivePhone) nextFieldErrors.no_hp = 'Nomor HP / WhatsApp toko wajib diisi.';
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError('Mohon lengkapi kolom wajib yang ditandai di bawah.');
       return;
     }
+    setFieldErrors({});
     setSaving(true);
     setError('');
     try {
@@ -95,6 +109,9 @@ export function BukaTokoScreen() {
       await setAppMode('toko');
       router.replace('/toko');
     } catch (err) {
+      if (err instanceof ApiError && err.fields) {
+        setFieldErrors(err.fields);
+      }
       setError(err instanceof Error ? err.message : 'Gagal mengaktifkan toko.');
     } finally {
       setSaving(false);
@@ -147,14 +164,22 @@ export function BukaTokoScreen() {
         label="Nama Toko"
         placeholder="Contoh: Kebun Hijau Cempaka"
         value={namaToko}
-        onChangeText={setNamaToko}
+        onChangeText={(v) => {
+          setNamaToko(v);
+          clearFieldError('nama_toko');
+        }}
+        error={fieldErrors.nama_toko}
         required
       />
       <Input
         label="Alamat Kebun / Toko"
         placeholder="Jl. Mawar No. 12, Bogor"
         value={alamatToko}
-        onChangeText={setAlamatToko}
+        onChangeText={(v) => {
+          setAlamatToko(v);
+          clearFieldError('alamat_toko');
+        }}
+        error={fieldErrors.alamat_toko}
         multiline
         required
       />
@@ -163,7 +188,11 @@ export function BukaTokoScreen() {
           label="Kota / Kabupaten"
           placeholder="Kota Bogor"
           value={kota}
-          onChangeText={setKota}
+          onChangeText={(v) => {
+            setKota(v);
+            clearFieldError('kota');
+          }}
+          error={fieldErrors.kota}
           required
           containerClassName="flex-1"
         />
@@ -171,7 +200,11 @@ export function BukaTokoScreen() {
           label="Provinsi"
           placeholder="Jawa Barat"
           value={provinsi}
-          onChangeText={setProvinsi}
+          onChangeText={(v) => {
+            setProvinsi(v);
+            clearFieldError('provinsi');
+          }}
+          error={fieldErrors.provinsi}
           required
           containerClassName="flex-1"
         />
@@ -181,7 +214,11 @@ export function BukaTokoScreen() {
         placeholder="16111"
         keyboardType="number-pad"
         value={kodePos}
-        onChangeText={setKodePos}
+        onChangeText={(v) => {
+          setKodePos(v);
+          clearFieldError('kode_pos');
+        }}
+        error={fieldErrors.kode_pos}
         required
       />
       <Input
@@ -189,7 +226,11 @@ export function BukaTokoScreen() {
         placeholder="081234567890"
         keyboardType="phone-pad"
         value={effectivePhone}
-        onChangeText={setNoHp}
+        onChangeText={(v) => {
+          setNoHp(v);
+          clearFieldError('no_hp');
+        }}
+        error={fieldErrors.no_hp}
         editable={!personalPhone}
         helperText={
           personalPhone
