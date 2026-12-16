@@ -15,8 +15,13 @@ import type { StoreProfile } from '../../toko/types';
 import { OpenStreetMapPicker, type MapPickedLocation } from '../components/OpenStreetMapPicker';
 import { ProductThumb } from '../components/ProductThumb';
 import { groupCartByStore, useCart, type CartItem } from '../services/cartStore';
-import { createOrder, estimateShipping, type ShippingEstimateOption } from '../services/orderService';
-import type { PackingOption, PaymentMethod } from '../types';
+import {
+  confirmOrderPayment,
+  createOrder,
+  estimateShipping,
+  type ShippingEstimateOption,
+} from '../services/orderService';
+import type { CheckoutResult, PackingOption, PaymentMethod } from '../types';
 
 const packingOptions: {
   value: PackingOption;
@@ -146,6 +151,9 @@ export function CheckoutScreen() {
   const [longitude, setLongitude] = useState<number | null | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [batchResults, setBatchResults] = useState<CheckoutResult[]>([]);
+  const [paidBatchIds, setPaidBatchIds] = useState<string[]>([]);
+  const [batchPaying, setBatchPaying] = useState(false);
 
   const savedAddresses = useMemo(
     () => (alamatQuery.data ?? []).filter((a) => !a.is_toko),
@@ -386,7 +394,7 @@ export function CheckoutScreen() {
           },
         });
       } else {
-        router.replace('/pesanan');
+        setBatchResults(results);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout gagal diproses.');
@@ -482,6 +490,146 @@ export function CheckoutScreen() {
       )}
     </Card>
   );
+
+  const handlePayAllBatch = async () => {
+    const unpaid = batchResults.filter((r) => !paidBatchIds.includes(r.pesanan.id));
+    if (unpaid.length === 0) return;
+    setBatchPaying(true);
+    setError('');
+    try {
+      const newlyPaid: string[] = [];
+      for (const item of unpaid) {
+        await confirmOrderPayment(item.pesanan.id);
+        newlyPaid.push(item.pesanan.id);
+      }
+      setPaidBatchIds((prev) => Array.from(new Set([...prev, ...newlyPaid])));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sebagian pembayaran gagal dikonfirmasi.');
+    } finally {
+      setBatchPaying(false);
+    }
+  };
+
+  if (batchResults.length > 0) {
+    const batchTotal = batchResults.reduce((sum, r) => sum + r.pesanan.total, 0);
+    const allBatchPaid = batchResults.every((r) => paidBatchIds.includes(r.pesanan.id));
+
+    return (
+      <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+        <View className="flex-row items-center justify-between border-b border-line bg-paper px-4 py-3 dark:border-line-dark dark:bg-paper-dark">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+            onPress={() => router.replace('/pesanan')}
+            className="h-9 w-9 items-center justify-center"
+          >
+            <Icon3D name="back" size={32} />
+          </Pressable>
+          <Text className="font-display text-[21px] text-ink dark:text-ink-dark">
+            Ringkasan Tagihan
+          </Text>
+          <View className="h-9 w-9" />
+        </View>
+
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName={
+            isTablet ? 'mx-auto w-full max-w-3xl gap-4 p-6 pb-10' : 'gap-3 p-4 pb-8'
+          }
+        >
+          <Card className="gap-2">
+            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">
+              Total Tagihan ({batchResults.length} Toko)
+            </Text>
+            <Text className="font-display text-3xl text-rust dark:text-rust-dark">
+              {rupiah(batchTotal)}
+            </Text>
+            <Text className="font-body text-xs text-moss dark:text-moss-dark">
+              Pesanan berhasil dibuat terpisah per toko. Anda dapat membayar sekaligus atau per toko.
+            </Text>
+          </Card>
+
+          {error ? (
+            <View className="flex-row items-center gap-2 rounded border border-rust/40 bg-paper p-3 dark:border-rust-dark/40 dark:bg-paper-dark">
+              <Icon3D name="alert" size={20} />
+              <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">{error}</Text>
+            </View>
+          ) : null}
+
+          {batchResults.map((res) => {
+            const isPaid = paidBatchIds.includes(res.pesanan.id);
+            return (
+              <Card key={res.pesanan.id} className="gap-2.5">
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-2">
+                    <Icon3D name="store" size={20} />
+                    <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+                      {res.pesanan.nama_toko || 'Toko PlantLog'}
+                    </Text>
+                  </View>
+                  <Text
+                    className={`font-mono text-xs ${
+                      isPaid ? 'text-leaf dark:text-leaf-dark' : 'text-rust dark:text-rust-dark'
+                    }`}
+                  >
+                    {isPaid ? 'Lunas' : 'Menunggu Bayar'}
+                  </Text>
+                </View>
+
+                <View className="flex-row items-center justify-between border-t border-line pt-2 dark:border-line-dark">
+                  <View>
+                    <Text className="font-mono text-xs text-muted dark:text-muted-dark">
+                      {res.pesanan.kode}
+                    </Text>
+                    <Text className="font-bold text-base text-ink dark:text-ink-dark">
+                      {rupiah(res.pesanan.total)}
+                    </Text>
+                  </View>
+                  <Button
+                    title={isPaid ? 'Lihat Pesanan' : 'Bayar Toko Ini'}
+                    size="sm"
+                    variant={isPaid ? 'secondary' : 'primary'}
+                    onPress={() =>
+                      router.push(
+                        isPaid
+                          ? (`/pesanan/${res.pesanan.id}` as never)
+                          : ({
+                              pathname: '/pembayaran/[pesananId]',
+                              params: {
+                                pesananId: res.pesanan.id,
+                                paymentUrl: res.payment_url,
+                                expiresAt: res.pesanan.expires_at,
+                                total: String(res.pesanan.total),
+                                metode: paymentMethod,
+                              },
+                            } as never),
+                      )
+                    }
+                  />
+                </View>
+              </Card>
+            );
+          })}
+
+          {!allBatchPaid ? (
+            <Button
+              title="Bayar Semua Sekaligus"
+              icon="check"
+              loading={batchPaying}
+              onPress={() => void handlePayAllBatch()}
+            />
+          ) : null}
+
+          <Button
+            title="Lihat Semua Pesanan"
+            icon="receipt"
+            variant="secondary"
+            onPress={() => router.replace('/pesanan')}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-canvas">

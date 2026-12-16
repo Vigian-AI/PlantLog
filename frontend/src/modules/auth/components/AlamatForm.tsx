@@ -100,6 +100,9 @@ export function AlamatForm({
     if (!provinsi.trim()) {
       errors.provinsi = 'Provinsi wajib diisi.';
     }
+    if (!kodePos.trim()) {
+      errors.kode_pos = 'Kode pos wajib diisi.';
+    }
     if (latitude.trim()) {
       const lat = Number(latitude.trim());
       if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
@@ -270,6 +273,7 @@ export function AlamatForm({
             value={kodePos}
             onChangeText={setKodePos}
             error={fieldErrors.kode_pos}
+            required
             containerClassName="flex-1"
           />
           <Input

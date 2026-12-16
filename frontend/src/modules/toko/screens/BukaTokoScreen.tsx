@@ -43,8 +43,15 @@ export function BukaTokoScreen() {
   const effectivePhone = personalPhone || noHp.trim();
 
   const handleOpenStore = async () => {
-    if (!namaToko.trim() || !alamatToko.trim() || !kota.trim() || !provinsi.trim() || !effectivePhone) {
-      setError('Nama toko, alamat lengkap, kota, provinsi, dan nomor HP wajib diisi.');
+    if (
+      !namaToko.trim() ||
+      !alamatToko.trim() ||
+      !kota.trim() ||
+      !provinsi.trim() ||
+      !kodePos.trim() ||
+      !effectivePhone
+    ) {
+      setError('Nama toko, alamat lengkap, kota, provinsi, kode pos, dan nomor HP wajib diisi.');
       return;
     }
     setSaving(true);
@@ -170,11 +177,12 @@ export function BukaTokoScreen() {
         />
       </View>
       <Input
-        label="Kode Pos (Untuk Hitung Ongkir)"
+        label="Kode Pos"
         placeholder="16111"
         keyboardType="number-pad"
         value={kodePos}
         onChangeText={setKodePos}
+        required
       />
       <Input
         label="Nomor HP / WhatsApp Toko"

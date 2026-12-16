@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
-import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { openOrCreateConversation } from '../../chat/services/chatService';
 import { listJournalEntries } from '../../jurnal/services/journalService';
 import type { JournalActivity, JournalEntry } from '../../jurnal/types';
 import { useCart } from '../../pesanan/services/cartStore';
-import { getPlantPhotos, updatePlantPhotos, useLocalCatalog } from '../services/catalog';
+import { getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import type { Difficulty } from '../types';
 
 const difficultyLabel: Record<Difficulty, { label: string; tone: 'moss' | 'neutral' | 'rust' }> = {
@@ -57,7 +56,6 @@ export function PlantDetailScreen() {
   const photos = useMemo(() => (plant ? getPlantPhotos(plant) : []), [plant]);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [urlInput, setUrlInput] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [historyEntries, setHistoryEntries] = useState<JournalEntry[]>([]);
@@ -86,76 +84,11 @@ export function PlantDetailScreen() {
   const activePhoto = photos[safeIdx] ?? '';
   const qtyInCart = cartItems.find((c) => c.tanaman_id === plantId)?.jumlah ?? 0;
 
-  const appendPhoto = (uri: string) => {
-    if (!plant) {
-      return;
-    }
-    const clean = uri.trim();
-    if (!clean) {
-      return;
-    }
-    const next = [...photos, clean];
-    updatePlantPhotos(plant.id, next);
-    setSelectedIdx(next.length - 1);
-    setMessage('Foto produk ditambahkan.');
-    setError('');
-  };
-
-  const handlePickPhoto = async (useCamera: boolean) => {
-    setError('');
-    setMessage('');
-    const permission = useCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError('Izin kamera atau galeri diperlukan untuk menambah foto produk.');
-      return;
-    }
-    const result = useCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.75 })
-      : await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'],
-          allowsMultipleSelection: !useCamera,
-          quality: 0.75,
-        });
-    if (result.canceled || !result.assets?.length) {
-      return;
-    }
-    const newUris = result.assets.map((a) => a.uri).filter(Boolean);
-    if (plant && newUris.length > 0) {
-      const next = [...photos, ...newUris];
-      updatePlantPhotos(plant.id, next);
-      setSelectedIdx(next.length - 1);
-      setMessage(`${newUris.length} foto ditambahkan.`);
-    }
-  };
-
-  const handleRemovePhoto = (idx: number) => {
-    if (!plant) {
-      return;
-    }
-    const next = photos.filter((_, i) => i !== idx);
-    updatePlantPhotos(plant.id, next);
-    setSelectedIdx(0);
-    setMessage('Foto dihapus dari galeri produk.');
-  };
-
-  const handleSetMainPhoto = (idx: number) => {
-    if (!plant || idx === 0 || idx >= photos.length) {
-      return;
-    }
-    const target = photos[idx];
-    const next = [target, ...photos.filter((_, i) => i !== idx)];
-    updatePlantPhotos(plant.id, next);
-    setSelectedIdx(0);
-    setMessage('Foto utama produk diperbarui.');
-  };
-
   const galleryCard = (
     <Card className="gap-3">
       <View
-        className="w-full max-w-[340px] self-center items-center justify-center overflow-hidden rounded border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
-        style={{ aspectRatio: 3 / 4 }}
+        className="w-full max-w-[320px] self-center items-center justify-center overflow-hidden rounded border border-line bg-canvas dark:border-line-dark dark:bg-canvas-dark"
+        style={{ aspectRatio: 4 / 5 }}
       >
         {activePhoto ? (
           <Image
@@ -179,7 +112,7 @@ export function PlantDetailScreen() {
                 className={`overflow-hidden rounded border-2 ${
                   active ? 'border-ink dark:border-leaf-dark' : 'border-line dark:border-line-dark'
                 }`}
-                style={{ width: 56, aspectRatio: 3 / 4 }}
+                style={{ width: 56, aspectRatio: 4 / 5 }}
               >
                 <Image source={{ uri }} className="h-full w-full" resizeMode="cover" />
               </Pressable>
@@ -188,69 +121,11 @@ export function PlantDetailScreen() {
         </ScrollView>
       ) : null}
 
-      {photos.length > 0 ? (
-        <View className="flex-row items-center justify-between">
-          <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
-            Foto {safeIdx + 1} dari {photos.length}
-          </Text>
-          <View className="flex-row gap-2">
-            {safeIdx > 0 ? (
-              <Pressable
-                onPress={() => handleSetMainPhoto(safeIdx)}
-                className="rounded border border-border bg-canvas px-2.5 py-1 dark:border-border-dark dark:bg-canvas-dark"
-              >
-                <Text className="font-mono text-[10px] text-moss dark:text-moss-dark">Jadikan Utama</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              onPress={() => handleRemovePhoto(safeIdx)}
-              className="rounded border border-rust/40 bg-canvas px-2.5 py-1 dark:border-rust-dark/40 dark:bg-canvas-dark"
-            >
-              <Text className="font-mono text-[10px] text-rust dark:text-rust-dark">Hapus Foto</Text>
-            </Pressable>
-          </View>
-        </View>
+      {photos.length > 1 ? (
+        <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+          Foto {safeIdx + 1} dari {photos.length}
+        </Text>
       ) : null}
-
-      <View className="flex-row gap-2 border-t border-line pt-2.5 dark:border-line-dark">
-        <View className="flex-1">
-          <Button
-            title="Tambah Galeri"
-            icon="gallery"
-            variant="secondary"
-            onPress={() => void handlePickPhoto(false)}
-          />
-        </View>
-        <View className="flex-1">
-          <Button
-            title="Kamera"
-            icon="camera"
-            variant="secondary"
-            onPress={() => void handlePickPhoto(true)}
-          />
-        </View>
-      </View>
-
-      <View className="flex-row items-center gap-2">
-        <TextInput
-          value={urlInput}
-          onChangeText={setUrlInput}
-          placeholder="Atau tempel URL foto tambahan..."
-          placeholderTextColor={colors.muted}
-          className="h-10 flex-1 rounded border border-border bg-canvas px-3 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
-        />
-        <Pressable
-          onPress={() => {
-            if (urlInput.trim()) {
-              appendPhoto(urlInput);
-              setUrlInput('');
-            }
-          }}
-          className="h-10 items-center justify-center rounded bg-ink px-3 dark:bg-leaf-dark"
-        >
-          <Text className="font-medium text-xs text-paper dark:text-canvas-dark">Tambah</Text>
-        </Pressable>
-      </View>
     </Card>
   );
 
@@ -294,15 +169,15 @@ export function PlantDetailScreen() {
       </Card>
 
       <Card className="flex-row items-center justify-between gap-3">
-        <View className="flex-row items-center gap-3">
-          <View className="h-11 w-11 items-center justify-center rounded-2xl bg-canvas dark:bg-canvas-dark">
+        <View className="min-w-0 flex-1 flex-row items-center gap-3">
+          <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-canvas dark:bg-canvas-dark">
             <Icon3D name="store" size={24} />
           </View>
-          <View>
-            <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+          <View className="min-w-0 flex-1">
+            <Text className="font-bold text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
               {plant.nama_toko || 'PlantLog Nursery'}
             </Text>
-            <Text className="font-mono text-[10px] text-muted dark:text-muted-dark">
+            <Text className="font-mono text-[10px] text-muted dark:text-muted-dark" numberOfLines={1}>
               {isOwnPlant ? 'TOKO ANDA SENDIRI' : 'ETALASE PENJUAL'}
             </Text>
           </View>
@@ -314,9 +189,11 @@ export function PlantDetailScreen() {
               params: { pemilikId: plant.penjual_id || 'plantlog-official' },
             })
           }
-          className="rounded-xl border border-ink px-3 py-2 active:opacity-80 dark:border-leaf-dark"
+          className="shrink-0 rounded-xl border border-ink px-3 py-2 active:opacity-80 dark:border-leaf-dark"
         >
-          <Text className="font-bold text-xs text-ink dark:text-ink-dark">Kunjungi Toko</Text>
+          <Text className="font-bold text-xs text-ink dark:text-ink-dark" numberOfLines={1}>
+            Kunjungi Toko
+          </Text>
         </Pressable>
       </Card>
 
@@ -459,13 +336,33 @@ export function PlantDetailScreen() {
           <View className="mx-auto w-full max-w-5xl flex-row items-center gap-2.5">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Kunjungi Toko"
-              onPress={() =>
-                router.push({
-                  pathname: '/toko/etalase/[pemilikId]',
-                  params: { pemilikId: plant.penjual_id || 'plantlog-official' },
-                })
-              }
+              accessibilityLabel="Chat Penjual"
+              onPress={() => {
+                if (!user?.id) {
+                  router.push('/(auth)/login');
+                  return;
+                }
+                if (isOwnPlant) {
+                  router.push('/chat');
+                  return;
+                }
+                void openOrCreateConversation({
+                  buyerId: user.id,
+                  sellerId: plant.penjual_id || 'plantlog-official',
+                  sellerName: plant.nama_toko || 'PlantLog Nursery',
+                  tanamanId: plant.id,
+                  plantName: plant.nama_tanaman,
+                }).then((conv) => {
+                  router.push({
+                    pathname: '/chat/[id]',
+                    params: {
+                      id: conv.id,
+                      title: conv.nama_lawan || plant.nama_toko || 'Chat Penjual',
+                      plantName: plant.nama_tanaman,
+                    },
+                  } as never);
+                });
+              }}
               className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark"
             >
               <Icon3D name="chat" size={22} />
@@ -474,14 +371,17 @@ export function PlantDetailScreen() {
               <Button
                 title={
                   isOwnPlant
-                    ? 'Produk Toko Anda'
+                    ? 'Produk Anda'
                     : plant.stok_pot <= 0
                       ? 'Stok Habis'
                       : qtyInCart > 0
                         ? `Keranjang (${qtyInCart})`
                         : '+ Keranjang'
                 }
+                size="sm"
                 variant="secondary"
+                className="px-2.5"
+                textClassName="text-[12px]"
                 disabled={isOwnPlant || plant.stok_pot <= 0 || qtyInCart >= plant.stok_pot}
                 onPress={() => {
                   const res = addToCart(plant, user?.id);
@@ -494,6 +394,9 @@ export function PlantDetailScreen() {
             <View className="flex-1">
               <Button
                 title="Beli Sekarang"
+                size="sm"
+                className="px-2.5"
+                textClassName="text-[12px]"
                 disabled={isOwnPlant || plant.stok_pot <= 0}
                 onPress={() => {
                   if (qtyInCart === 0) {

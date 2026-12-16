@@ -51,6 +51,8 @@ function RootNavigator() {
           <Stack.Screen name="profile/alamat/index" />
           <Stack.Screen name="profile/alamat/form" />
           <Stack.Screen name="profile/media" />
+          <Stack.Screen name="chat/index" />
+          <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="toko/index" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="toko/buka" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="toko/produk" options={{ animation: 'fade', gestureEnabled: false }} />

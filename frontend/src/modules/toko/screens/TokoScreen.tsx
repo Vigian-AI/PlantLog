@@ -108,6 +108,12 @@ export function TokoScreen() {
       icon: 'star',
       route: '/toko/laporan',
     },
+    {
+      title: 'Chat Pembeli',
+      desc: 'Balas pertanyaan stok & pengiriman pembeli',
+      icon: 'chat',
+      route: '/chat',
+    },
   ];
 
   const settingMenus: {
