@@ -19,6 +19,7 @@ type Repository interface {
 	Create(ctx context.Context, entry Entry) (Entry, error)
 	Update(ctx context.Context, id string, fields map[string]any) (Entry, error)
 	Delete(ctx context.Context, id string) error
+	IsPlantOwnedBy(ctx context.Context, tanamanID, penjualID string) (bool, error)
 	UpdatePlantPhoto(ctx context.Context, tanamanID, penjualID, fotoURL string) error
 }
 
@@ -130,6 +131,28 @@ func (r *SupabaseRepository) Delete(ctx context.Context, id string) error {
 	query := url.Values{"id": {"eq." + id}}
 	_, err := r.client.Write(ctx, http.MethodDelete, "jurnal_tanaman", query, nil, "return=minimal")
 	return err
+}
+
+func (r *SupabaseRepository) IsPlantOwnedBy(ctx context.Context, tanamanID, penjualID string) (bool, error) {
+	query := url.Values{
+		"select": {"penjual_id"},
+		"id":     {"eq." + tanamanID},
+		"limit":  {"1"},
+	}
+	body, _, err := r.client.Get(ctx, "tanaman", query, "")
+	if err != nil {
+		return false, err
+	}
+	var rows []struct {
+		PenjualID string `json:"penjual_id"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return false, err
+	}
+	if len(rows) == 0 {
+		return false, nil
+	}
+	return rows[0].PenjualID == penjualID, nil
 }
 
 func (r *SupabaseRepository) UpdatePlantPhoto(ctx context.Context, tanamanID, penjualID, fotoURL string) error {

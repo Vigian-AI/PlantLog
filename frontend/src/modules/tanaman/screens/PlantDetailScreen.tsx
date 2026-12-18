@@ -13,7 +13,7 @@ import type { JournalActivity, JournalEntry } from '../../jurnal/types';
 import { useCart } from '../../pesanan/services/cartStore';
 import { getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import { listPlantReviews, type PlantReview } from '../services/reviewService';
-import type { Difficulty } from '../types';
+import { PLANT_CATEGORY_LABELS, type Difficulty } from '../types';
 
 const difficultyLabel: Record<Difficulty, { label: string; tone: 'moss' | 'neutral' | 'rust' }> = {
   mudah: { label: 'Mudah dirawat', tone: 'moss' },
@@ -66,20 +66,22 @@ export function PlantDetailScreen() {
   useEffect(() => {
     if (!plantId) return;
     let active = true;
-    setHistoryLoading(true);
-    Promise.all([
-      listJournalEntries({ tanamanId: plantId }).catch(() => []),
-      listPlantReviews(plantId).catch(() => []),
-    ])
-      .then(([rows, revs]) => {
+    const load = async () => {
+      setHistoryLoading(true);
+      try {
+        const [rows, revs] = await Promise.all([
+          listJournalEntries({ tanamanId: plantId }).catch(() => []),
+          listPlantReviews(plantId).catch(() => []),
+        ]);
         if (active) {
           setHistoryEntries(rows);
           setReviews(revs);
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setHistoryLoading(false);
-      });
+      }
+    };
+    void load();
     return () => {
       active = false;
     };
@@ -144,11 +146,16 @@ export function PlantDetailScreen() {
               {plant.kode_spesimen ? `PL · ${plant.kode_spesimen}` : 'TANAMAN PILIHAN'}
             </Text>
           </View>
-          {plant.tingkat_kesulitan ? (
-            <Badge tone={difficultyLabel[plant.tingkat_kesulitan].tone}>
-              {difficultyLabel[plant.tingkat_kesulitan].label}
-            </Badge>
-          ) : null}
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {plant.kategori ? (
+              <Badge tone="neutral">{PLANT_CATEGORY_LABELS[plant.kategori]}</Badge>
+            ) : null}
+            {plant.tingkat_kesulitan ? (
+              <Badge tone={difficultyLabel[plant.tingkat_kesulitan].tone}>
+                {difficultyLabel[plant.tingkat_kesulitan].label}
+              </Badge>
+            ) : null}
+          </View>
         </View>
 
         <View className="flex-row items-center justify-between border-y border-line py-3 dark:border-line-dark">
@@ -180,7 +187,7 @@ export function PlantDetailScreen() {
           </View>
           <View className="min-w-0 flex-1">
             <Text className="font-bold text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
-              {plant.nama_toko || 'PlantLog Nursery'}
+              {plant.nama_toko || 'Toko Penjual'}
             </Text>
             <Text className="font-mono text-[10px] text-muted dark:text-muted-dark" numberOfLines={1}>
               {isOwnPlant ? 'TOKO ANDA SENDIRI' : 'ETALASE PENJUAL'}
@@ -400,7 +407,7 @@ export function PlantDetailScreen() {
                   buyerId: user.id,
                   buyerName: profile?.nama || user.email?.split('@')[0] || 'Pembeli',
                   sellerId: plant.penjual_id || 'plantlog-official',
-                  sellerName: plant.nama_toko || 'PlantLog Nursery',
+                  sellerName: plant.nama_toko || 'Toko Penjual',
                   tanamanId: plant.id,
                   plantName: plant.nama_tanaman,
                 })

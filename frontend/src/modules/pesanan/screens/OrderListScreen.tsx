@@ -8,6 +8,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../../toko/components/TokoBottomNav';
+import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { ProductThumb } from '../components/ProductThumb';
 import { listOrders } from '../services/orderService';
@@ -274,7 +275,7 @@ export function OrderListScreen({
           </Pressable>
         )}
       />
-      {showTokoNav ? <TokoBottomNav active="pesanan" /> : null}
+      {showTokoNav ? <TokoBottomNav active="pesanan" /> : <BuyerBottomNav active="pesanan" />}
     </SafeAreaView>
   );
 }

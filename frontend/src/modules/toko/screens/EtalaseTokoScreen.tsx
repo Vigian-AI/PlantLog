@@ -46,9 +46,6 @@ export function EtalaseTokoScreen() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setLoading(true);
-    setStoreError('');
-    setStoreNotFound(false);
     const apiUrl = getApiUrl();
     const isOfficialFallback = !ownerId || ownerId === 'plantlog-official';
 
@@ -84,7 +81,7 @@ export function EtalaseTokoScreen() {
           let query = supabase
             .from('tanaman')
             .select(
-              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
+              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,kategori,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
             )
             .eq('aktif', true);
           if (!isOfficialFallback) {
@@ -106,6 +103,11 @@ export function EtalaseTokoScreen() {
     };
 
     const loadAll = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true);
+      setStoreError('');
+      setStoreNotFound(false);
       let storeData: StoreProfile | null = null;
       if (!isOfficialFallback) {
         try {

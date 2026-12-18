@@ -203,15 +203,18 @@ export function CheckoutScreen() {
 
   useEffect(() => {
     if (selectedAlamatId) return;
-    const buyerAddress = savedAddresses[0];
-    if (buyerAddress) {
-      applySavedAddress(buyerAddress);
-      return;
-    }
-    if (profile) {
-      setPenerima((prev) => prev || profile.nama || '');
-      setNoHp((prev) => prev || profile.no_hp || '');
-    }
+    const timer = setTimeout(() => {
+      const buyerAddress = savedAddresses[0];
+      if (buyerAddress) {
+        applySavedAddress(buyerAddress);
+        return;
+      }
+      if (profile) {
+        setPenerima((prev) => prev || profile.nama || '');
+        setNoHp((prev) => prev || profile.no_hp || '');
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [profile, savedAddresses, selectedAlamatId]);
 
   const { items: cartItems, updateCartQty, clearCart } = useCart();
@@ -238,18 +241,26 @@ export function CheckoutScreen() {
   const storeGroups = useMemo(() => groupCartByStore(orderItems), [orderItems]);
   const primarySellerId = storeGroups[0]?.penjual_id;
   const totalWeightGram = useMemo(
-    () => Math.max(500, orderItems.reduce((sum, item) => sum + 500 * item.jumlah, 0)),
+    () =>
+      Math.max(
+        500,
+        orderItems.reduce((sum, item) => sum + (item.berat_gram ?? 500) * item.jumlah, 0),
+      ),
     [orderItems],
   );
   const [storeProfile, setStoreProfile] = useState<StoreProfile | null>(null);
   const [remoteEstimates, setRemoteEstimates] = useState<ShippingEstimateOption[]>([]);
 
   useEffect(() => {
-    if (!primarySellerId || primarySellerId === 'plantlog-official') {
-      setStoreProfile(null);
-      return;
-    }
     let active = true;
+    if (!primarySellerId || primarySellerId === 'plantlog-official') {
+      void Promise.resolve().then(() => {
+        if (active) setStoreProfile(null);
+      });
+      return () => {
+        active = false;
+      };
+    }
     getPublicStoreProfile(primarySellerId)
       .then((data) => {
         if (active) setStoreProfile(data);
@@ -324,17 +335,13 @@ export function CheckoutScreen() {
   const isPickupOutOfRange =
     estimatedDistanceKm !== null && estimatedDistanceKm > MAX_SELF_PICKUP_KM;
 
-  useEffect(() => {
-    const current = availableCourierOptions[selectedCourierIdx];
-    if (isPickupOutOfRange && current?.kurir === 'ambil_sendiri') {
-      const nextIdx = availableCourierOptions.findIndex((o) => o.kurir !== 'ambil_sendiri');
-      if (nextIdx >= 0) {
-        setSelectedCourierIdx(nextIdx);
-      }
-    }
-  }, [availableCourierOptions, isPickupOutOfRange, selectedCourierIdx]);
+  const rawCourier = availableCourierOptions[selectedCourierIdx];
+  const effectiveCourierIdx =
+    isPickupOutOfRange && rawCourier?.kurir === 'ambil_sendiri'
+      ? Math.max(0, availableCourierOptions.findIndex((o) => o.kurir !== 'ambil_sendiri'))
+      : selectedCourierIdx;
 
-  const courier = availableCourierOptions[selectedCourierIdx] ?? availableCourierOptions[0];
+  const courier = availableCourierOptions[effectiveCourierIdx] ?? availableCourierOptions[0];
   const isSelfPickup = courier.kurir === 'ambil_sendiri';
   const shippingFee = courier.fee;
   const packingFee = useMemo(
@@ -850,7 +857,7 @@ export function CheckoutScreen() {
             <View className="flex-row items-center gap-2 rounded border border-leaf/30 bg-leaf/5 px-3 py-2.5">
               <Icon3D name="store" size={18} />
               <Text className="flex-1 font-body text-xs text-ink">
-                Pesanan diambil langsung di PlantLog Nursery tanpa ongkos kirim.
+                Pesanan diambil langsung di {storeProfile?.nama_toko || storeGroups[0]?.nama_toko || 'toko penjual'} tanpa ongkos kirim.
               </Text>
             </View>
           ) : (
@@ -976,95 +983,7 @@ export function CheckoutScreen() {
 
           {availablePackingOptions.map((opt) => {
             const active = packing === opt.value;
-            const orderItemsCard = (
-    <Card className="gap-3">
-      <View className="flex-row items-center justify-between border-b border-line pb-2">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="store" size={20} />
-          <Text className="font-bold text-sm text-ink">
-            Daftar Tanaman ({orderItems.reduce((sum, i) => sum + i.jumlah, 0)})
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-3 py-1.5"
-        >
-          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
-        </Pressable>
-      </View>
-
-      {orderItems.length === 0 ? (
-        <Text className="font-body text-xs text-muted">
-          Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
-        </Text>
-      ) : (
-        <View className="gap-4">
-          {storeGroups.map((group, groupIdx) => (
-            <View
-              key={group.storeKey}
-              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
-            >
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <Icon3D name="store" size={16} />
-                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
-                    {group.nama_toko}
-                  </Text>
-                </View>
-                <Text className="font-mono text-xs text-muted">
-                  Subtotal {rupiah(group.subtotal)}
-                </Text>
-              </View>
-
-              {group.items.map((item) => (
-                <View key={item.tanaman_id} className="flex-row items-center gap-3">
-                  <ProductThumb
-                    fotoTanaman={item.foto_tanaman}
-                    tanamanId={item.tanaman_id}
-                    namaTanaman={item.nama_tanaman}
-                    width={46}
-                  />
-                  <View className="flex-1 gap-0.5">
-                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                      {item.nama_tanaman}
-                    </Text>
-                    <Text className="font-bold text-sm text-rust">
-                      {rupiah(item.harga * item.jumlah)}
-                    </Text>
-                  </View>
-                  {cartItems.length > 0 ? (
-                    <View className="flex-row items-center gap-1.5">
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, -1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">-</Text>
-                      </Pressable>
-                      <Text className="w-6 text-center font-mono text-sm text-ink">
-                        {item.jumlah}
-                      </Text>
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, 1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">+</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <View className="rounded bg-canvas px-2.5 py-1">
-                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-                    </View>
-                  )}
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
-    </Card>
-  );
-
-  return (
+            return (
               <Pressable
                 key={opt.value}
                 onPress={() => setPacking(opt.value)}
@@ -1102,95 +1021,7 @@ export function CheckoutScreen() {
 
           {paymentOptions.map((opt) => {
             const active = paymentMethod === opt.value;
-            const orderItemsCard = (
-    <Card className="gap-3">
-      <View className="flex-row items-center justify-between border-b border-line pb-2">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="store" size={20} />
-          <Text className="font-bold text-sm text-ink">
-            Daftar Tanaman ({orderItems.reduce((sum, i) => sum + i.jumlah, 0)})
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => goBack(router, '/')}
-          className="rounded border border-border bg-canvas px-3 py-1.5"
-        >
-          <Text className="font-mono text-xs text-moss">+ Tambah</Text>
-        </Pressable>
-      </View>
-
-      {orderItems.length === 0 ? (
-        <Text className="font-body text-xs text-muted">
-          Belum ada tanaman dipilih. Kembali ke katalog untuk menambahkan produk.
-        </Text>
-      ) : (
-        <View className="gap-4">
-          {storeGroups.map((group, groupIdx) => (
-            <View
-              key={group.storeKey}
-              className={groupIdx > 0 ? 'gap-2.5 border-t border-line pt-3' : 'gap-2.5'}
-            >
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <Icon3D name="store" size={16} />
-                  <Text className="font-bold text-xs uppercase tracking-wider text-ink">
-                    {group.nama_toko}
-                  </Text>
-                </View>
-                <Text className="font-mono text-xs text-muted">
-                  Subtotal {rupiah(group.subtotal)}
-                </Text>
-              </View>
-
-              {group.items.map((item) => (
-                <View key={item.tanaman_id} className="flex-row items-center gap-3">
-                  <ProductThumb
-                    fotoTanaman={item.foto_tanaman}
-                    tanamanId={item.tanaman_id}
-                    namaTanaman={item.nama_tanaman}
-                    width={46}
-                  />
-                  <View className="flex-1 gap-0.5">
-                    <Text className="font-medium text-base text-ink" numberOfLines={2}>
-                      {item.nama_tanaman}
-                    </Text>
-                    <Text className="font-bold text-sm text-rust">
-                      {rupiah(item.harga * item.jumlah)}
-                    </Text>
-                  </View>
-                  {cartItems.length > 0 ? (
-                    <View className="flex-row items-center gap-1.5">
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, -1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">-</Text>
-                      </Pressable>
-                      <Text className="w-6 text-center font-mono text-sm text-ink">
-                        {item.jumlah}
-                      </Text>
-                      <Pressable
-                        onPress={() => updateCartQty(item.tanaman_id, 1)}
-                        className="h-9 w-9 items-center justify-center rounded border border-border bg-canvas"
-                      >
-                        <Text className="font-bold text-base text-ink">+</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <View className="rounded bg-canvas px-2.5 py-1">
-                      <Text className="font-mono text-sm text-muted">x{item.jumlah}</Text>
-                    </View>
-                  )}
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
-    </Card>
-  );
-
-  return (
+            return (
               <Pressable
                 key={opt.value}
                 onPress={() => setPaymentMethod(opt.value)}

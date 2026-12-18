@@ -31,6 +31,23 @@ func TestReadPlantValidatesAndAppliesDefaults(t *testing.T) {
 			wantStatus: http.StatusBadRequest,
 		},
 		{
+			name:       "valid plant with category and specimen code",
+			body:       `{"nama_tanaman":"Echeveria","harga":45000,"stok_pot":5,"kategori":"sukulen_kaktus","kode_spesimen":"SUC-01"}`,
+			wantStatus: http.StatusOK,
+			wantWeight: 500,
+			wantActive: true,
+		},
+		{
+			name:       "invalid category is rejected",
+			body:       `{"nama_tanaman":"Monstera","harga":120000,"stok_pot":1,"kategori":"tidak_valid"}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
+			name:       "negative watering frequency is rejected",
+			body:       `{"nama_tanaman":"Monstera","harga":120000,"stok_pot":1,"frekuensi_siram_hari":-1}`,
+			wantStatus: http.StatusBadRequest,
+		},
+		{
 			name:       "empty name is rejected",
 			body:       `{"nama_tanaman":" ","harga":120000,"stok_pot":1}`,
 			wantStatus: http.StatusBadRequest,
@@ -145,6 +162,9 @@ func TestPlantOrderRejectsUnknownSort(t *testing.T) {
 	}
 	if got := plantOrder("harga_asc"); got != "harga.asc" {
 		t.Fatalf("unexpected price sort %q", got)
+	}
+	if got := plantOrder("terbaru"); got != "created_at.desc" {
+		t.Fatalf("unexpected newest sort %q", got)
 	}
 }
 

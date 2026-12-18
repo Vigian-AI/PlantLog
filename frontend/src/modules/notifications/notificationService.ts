@@ -168,7 +168,7 @@ export async function fetchUserNotifications(params: {
       tag: 'STOK TERSEDIA',
       date: 'Hari ini',
       title: `${plant.nama_tanaman} tersedia (${plant.stok_pot} pot)`,
-      body: `Spesimen dari ${plant.nama_toko || 'PlantLog Nursery'} siap dipesan sebelum stok habis.`,
+      body: `Spesimen dari ${plant.nama_toko || 'Toko Penjual'} siap dipesan sebelum stok habis.`,
       previewTitle: plant.nama_tanaman,
       previewSubtitle: 'Lihat detail tanaman',
       icon: 'plant',

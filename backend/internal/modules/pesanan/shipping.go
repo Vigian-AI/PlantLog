@@ -33,6 +33,17 @@ func haversineKm(lat1, lng1, lat2, lng2 float64) float64 {
 	return 2 * earthRadiusKm * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 }
 
+// MinCourierFee returns the minimum base fee for a supported paid courier.
+func MinCourierFee(courier string) (float64, bool) {
+	code := strings.ToLower(strings.TrimSpace(courier))
+	for _, spec := range courierSpecs {
+		if spec.Code == code {
+			return spec.BaseFee, true
+		}
+	}
+	return 0, false
+}
+
 // EstimateShipping calculates dynamic courier rates using origin/destination coordinates and total weight.
 func (s *Service) EstimateShipping(req ShippingEstimateRequest) []ShippingEstimateOption {
 	weightGram := req.WeightGram

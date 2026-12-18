@@ -2,55 +2,80 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
-import { getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { useAuth } from '../../auth';
+import { getMyStoreProfile, getStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function KanalPembayaranScreen() {
   const router = useRouter();
+  const { session, user } = useAuth();
+  const token = session?.access_token;
+  const userId = user?.id;
   const { isTablet } = useResponsive();
 
   const [profile, setProfile] = useState<StoreProfile | null>(null);
-  const [rekeningBank, setRekeningBank] = useState('BCA 1234567890 a.n. PlantLog Nursery');
-  const [qrisInfo, setQrisInfo] = useState('PlantLog Nursery QRIS');
+  const [rekeningBank, setRekeningBank] = useState('');
+  const [qrisInfo, setQrisInfo] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
+    if (getApiUrl() && !token) {
+      return;
+    }
     setError('');
     try {
-      const data = await getStoreProfile();
+      const data = getApiUrl()
+        ? await getMyStoreProfile(token, userId)
+        : await getStoreProfile(token);
+      if (!data) {
+        setProfile(null);
+        setError('Profil toko Anda belum ditemukan. Silakan aktifkan toko terlebih dahulu.');
+        return;
+      }
       setProfile(data);
       setRekeningBank(data.rekening_bank ?? '');
       setQrisInfo(data.qris_info ?? '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat kanal pembayaran.');
     }
-  }, []);
+  }, [token, userId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const handleSave = async () => {
+    if (!profile) {
+      setError('Profil toko belum termuat. Silakan muat ulang terlebih dahulu.');
+      return;
+    }
     setSaving(true);
     setError('');
     setMessage('');
     try {
-      const updated = await updateStoreProfile({
-        nama_toko: profile?.nama_toko ?? 'PlantLog Nursery',
-        alamat_toko: profile?.alamat_toko ?? 'Jl. Cempaka No. 14',
-        no_hp: profile?.no_hp ?? '0812-3456-7890',
-        jam_buka: profile?.jam_buka ?? '08:00 - 17:00 WIB',
-        rekening_bank: rekeningBank.trim(),
-        qris_info: qrisInfo.trim(),
-        aktif_ambil_sendiri: profile?.aktif_ambil_sendiri ?? true,
-        catatan_pickup: profile?.catatan_pickup ?? '',
-      });
+      const updated = await updateStoreProfile(
+        {
+          nama_toko: profile.nama_toko,
+          alamat_toko: profile.alamat_toko,
+          no_hp: profile.no_hp,
+          jam_buka: profile.jam_buka ?? '08:00 - 17:00 WIB',
+          rekening_bank: rekeningBank.trim(),
+          qris_info: qrisInfo.trim(),
+          aktif_ambil_sendiri: profile.aktif_ambil_sendiri ?? true,
+          catatan_pickup: profile.catatan_pickup ?? '',
+        },
+        token,
+      );
       setProfile(updated);
       setMessage('Kanal pembayaran toko berhasil disimpan.');
     } catch (err) {

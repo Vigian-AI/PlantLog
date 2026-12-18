@@ -53,6 +53,8 @@ type Repository interface {
 	CancelAtomic(ctx context.Context, orderID, buyerID string) error
 	UpdateStatus(ctx context.Context, orderID, status string, extra map[string]any) (Order, error)
 	CreateClaim(ctx context.Context, claim WarrantyClaim) (WarrantyClaim, error)
+	HasClaim(ctx context.Context, orderID string) (bool, error)
+	IsSelfPickupEnabled(ctx context.Context, sellerID string) (bool, error)
 	ReleaseExpired(ctx context.Context) (int, error)
 }
 
@@ -272,6 +274,47 @@ func (r *SupabaseRepository) UpdateStatus(ctx context.Context, orderID, status s
 		return Order{}, ErrOrderNotFound
 	}
 	return rows[0], nil
+}
+
+func (r *SupabaseRepository) HasClaim(ctx context.Context, orderID string) (bool, error) {
+	query := url.Values{
+		"select":     {"id"},
+		"pesanan_id": {"eq." + orderID},
+		"limit":      {"1"},
+	}
+	body, _, err := r.client.Get(ctx, "klaim_garansi", query, "")
+	if err != nil {
+		return false, err
+	}
+	var rows []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return false, err
+	}
+	return len(rows) > 0, nil
+}
+
+func (r *SupabaseRepository) IsSelfPickupEnabled(ctx context.Context, sellerID string) (bool, error) {
+	query := url.Values{
+		"select":     {"aktif_ambil_sendiri"},
+		"pemilik_id": {"eq." + sellerID},
+		"limit":      {"1"},
+	}
+	body, _, err := r.client.Get(ctx, "toko_profil", query, "")
+	if err != nil {
+		return false, err
+	}
+	var rows []struct {
+		AktifAmbilSendiri bool `json:"aktif_ambil_sendiri"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return false, err
+	}
+	if len(rows) == 0 {
+		return true, nil
+	}
+	return rows[0].AktifAmbilSendiri, nil
 }
 
 func (r *SupabaseRepository) CreateClaim(ctx context.Context, claim WarrantyClaim) (WarrantyClaim, error) {

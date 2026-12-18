@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
   KeyboardAvoidingView,
@@ -13,7 +12,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { cn } from '../lib';
 import { useResponsive } from '../lib/useResponsive';
-import { useThemeColors } from '../theme/colors';
+import { Icon3D } from './Icon3D';
 
 export type ScreenProps = {
   children: ReactNode;
@@ -22,6 +21,7 @@ export type ScreenProps = {
   showBack?: boolean;
   onBack?: () => void;
   rightSlot?: ReactNode;
+  bottomSlot?: ReactNode;
   scroll?: boolean;
   keyboardAvoiding?: boolean;
   edges?: Edge[];
@@ -38,6 +38,7 @@ export function Screen({
   showBack = false,
   onBack,
   rightSlot,
+  bottomSlot,
   scroll = false,
   keyboardAvoiding = false,
   edges = ['top', 'left', 'right', 'bottom'],
@@ -46,7 +47,6 @@ export function Screen({
   maxWidthClassName,
   scrollProps,
 }: ScreenProps) {
-  const { colors } = useThemeColors();
   const { isTablet } = useResponsive();
 
   const handleBack = () => {
@@ -75,7 +75,7 @@ export function Screen({
               onPress={handleBack}
               className="h-11 w-11 items-center justify-center rounded-full border border-line bg-paper active:opacity-75 dark:border-line-dark dark:bg-paper-dark"
             >
-              <Ionicons name="arrow-back" size={20} color={colors.ink} />
+              <Icon3D name="back" size={24} />
             </Pressable>
           ) : null}
           <View className="flex-1">
@@ -146,6 +146,7 @@ export function Screen({
         )}
       >
         {inner}
+        {bottomSlot}
       </SafeAreaView>
     </View>
   );

@@ -2,37 +2,44 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
+import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { getMyStoreProfile, getStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function TokoScreen() {
   const router = useRouter();
   const { setAppMode, hasStore, session, user } = useAuth();
+  const token = session?.access_token;
+  const userId = user?.id;
   const { isTablet } = useResponsive();
   const [store, setStore] = useState<StoreProfile | null>(null);
   const [error, setError] = useState('');
 
   const loadProfile = useCallback(async () => {
+    if (getApiUrl() && !token) {
+      return;
+    }
     setError('');
     try {
-      const mine = await getMyStoreProfile(session?.access_token, user?.id);
-      if (mine) {
-        setStore(mine);
-        return;
-      }
-      const data = await getStoreProfile(session?.access_token);
+      const data = getApiUrl()
+        ? await getMyStoreProfile(token, userId)
+        : await getStoreProfile(token);
       setStore(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat profil toko.');
     }
-  }, [session?.access_token, user?.id]);
+  }, [token, userId]);
 
   useEffect(() => {
-    void loadProfile();
+    const timer = setTimeout(() => {
+      void loadProfile();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadProfile]);
 
   const handleSwitchToPersonal = async () => {
@@ -62,6 +69,7 @@ export function TokoScreen() {
             onPress={() => router.replace('/')}
           />
         </View>
+        <BuyerBottomNav active="toko" />
       </SafeAreaView>
     );
   }

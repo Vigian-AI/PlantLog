@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
@@ -28,6 +29,7 @@ export function PengirimanTokoScreen() {
   const { session, user } = useAuth();
   const { isTablet } = useResponsive();
   const token = session?.access_token;
+  const userId = user?.id;
 
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [kurirAktif, setKurirAktif] = useState<string[]>(['jne', 'sicepat', 'jnt']);
@@ -38,10 +40,19 @@ export function PengirimanTokoScreen() {
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
+    if (getApiUrl() && !token) {
+      return;
+    }
     setError('');
     try {
-      const mine = await getMyStoreProfile(token, user?.id);
-      const data = mine ?? (await getStoreProfile(token));
+      const data = getApiUrl()
+        ? await getMyStoreProfile(token, userId)
+        : await getStoreProfile(token);
+      if (!data) {
+        setProfile(null);
+        setError('Profil toko Anda belum ditemukan. Silakan aktifkan toko terlebih dahulu.');
+        return;
+      }
       setProfile(data);
       if (data.kurir_aktif && data.kurir_aktif.length > 0) {
         setKurirAktif(data.kurir_aktif);
@@ -55,10 +66,13 @@ export function PengirimanTokoScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan pengiriman.');
     }
-  }, [token, user?.id]);
+  }, [token, userId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const toggleItem = (list: string[], setList: (next: string[]) => void, key: string) => {
@@ -71,20 +85,24 @@ export function PengirimanTokoScreen() {
   };
 
   const handleSave = async () => {
+    if (!profile) {
+      setError('Profil toko belum termuat. Silakan muat ulang terlebih dahulu.');
+      return;
+    }
     setSaving(true);
     setError('');
     setMessage('');
     try {
       const updated = await updateStoreProfile(
         {
-          nama_toko: profile?.nama_toko ?? 'PlantLog Nursery',
-          alamat_toko: profile?.alamat_toko ?? 'Jl. Cempaka No. 14',
-          no_hp: profile?.no_hp ?? '0812-3456-7890',
-          jam_buka: profile?.jam_buka ?? '08:00 - 17:00 WIB',
-          rekening_bank: profile?.rekening_bank ?? '',
-          qris_info: profile?.qris_info ?? '',
-          aktif_ambil_sendiri: profile?.aktif_ambil_sendiri ?? true,
-          catatan_pickup: profile?.catatan_pickup ?? '',
+          nama_toko: profile.nama_toko,
+          alamat_toko: profile.alamat_toko,
+          no_hp: profile.no_hp,
+          jam_buka: profile.jam_buka ?? '08:00 - 17:00 WIB',
+          rekening_bank: profile.rekening_bank ?? '',
+          qris_info: profile.qris_info ?? '',
+          aktif_ambil_sendiri: profile.aktif_ambil_sendiri ?? true,
+          catatan_pickup: profile.catatan_pickup ?? '',
           kurir_aktif: kurirAktif,
           packing_aktif: packingAktif,
           estimasi_proses: estimasiProses.trim() || '1-2 hari kerja',

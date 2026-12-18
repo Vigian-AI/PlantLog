@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
@@ -15,22 +16,33 @@ export function IdentitasTokoScreen() {
   const { isTablet } = useResponsive();
   const { colors } = useThemeColors();
   const { profile: authProfile, session, user, updateProfile } = useAuth();
+  const token = session?.access_token;
+  const userId = user?.id;
 
   const personalPhone = authProfile?.no_hp?.trim() ?? '';
   const [profile, setProfile] = useState<StoreProfile | null>(null);
-  const [namaToko, setNamaToko] = useState('PlantLog Nursery');
+  const [namaToko, setNamaToko] = useState('');
   const [noHp, setNoHp] = useState(personalPhone);
-  const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
-  const [alamatToko, setAlamatToko] = useState('Jl. Cempaka No. 14');
+  const [jamBuka, setJamBuka] = useState('');
+  const [alamatToko, setAlamatToko] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
+    if (getApiUrl() && !token) {
+      return;
+    }
     setError('');
     try {
-      const mine = await getMyStoreProfile(session?.access_token, user?.id);
-      const data = mine ?? (await getStoreProfile(session?.access_token));
+      const data = getApiUrl()
+        ? await getMyStoreProfile(token, userId)
+        : await getStoreProfile(token);
+      if (!data) {
+        setProfile(null);
+        setError('Profil toko Anda belum ditemukan. Silakan aktifkan toko terlebih dahulu.');
+        return;
+      }
       setProfile(data);
       setNamaToko(data.nama_toko);
       setNoHp(personalPhone || data.no_hp);
@@ -39,17 +51,14 @@ export function IdentitasTokoScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat identitas toko.');
     }
-  }, [personalPhone, session?.access_token, user?.id]);
+  }, [personalPhone, token, userId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
-
-  useEffect(() => {
-    if (personalPhone) {
-      setNoHp(personalPhone);
-    }
-  }, [personalPhone]);
 
   const effectivePhone = personalPhone || noHp.trim();
 

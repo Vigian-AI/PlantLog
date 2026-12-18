@@ -210,7 +210,7 @@ export function OrderDetailScreen() {
           `No. Resi: ${resiCode}`,
           `Pesanan: ${target.kode}`,
           `Kurir: ${(target.kurir || 'Kurir').toUpperCase()} ${target.layanan ?? ''}`,
-          `Pengirim: ${target.nama_toko || 'PlantLog Nursery'}`,
+          `Pengirim: ${target.nama_toko || 'Toko Penjual'}`,
           `Penerima: ${target.alamat_kirim.penerima} (${target.alamat_kirim.no_hp})`,
           `Alamat: ${target.alamat_kirim.alamat_lengkap}`,
         ].join('\n'),
@@ -646,7 +646,7 @@ export function OrderDetailScreen() {
                       RESI: {order.no_resi}
                     </Text>
                     <Text className="font-body text-xs text-ink dark:text-ink-dark">
-                      Pengirim: {order.nama_toko || 'PlantLog Nursery'}
+                      Pengirim: {order.nama_toko || 'Toko Penjual'}
                     </Text>
                     <Text className="font-body text-xs text-ink dark:text-ink-dark">
                       Penerima: {order.alamat_kirim.penerima} ({order.alamat_kirim.no_hp})
@@ -693,7 +693,7 @@ export function OrderDetailScreen() {
             <Card className="gap-2.5">
               <View className="flex-row items-center gap-2 border-b border-line pb-2">
                 <Icon3D name="store" size={20} />
-                <Text className="font-bold text-sm text-ink">PlantLog Nursery</Text>
+                <Text className="font-bold text-sm text-ink">{order.nama_toko || 'Toko Penjual'}</Text>
               </View>
 
               {(order.items ?? []).map((item, idx) => (
@@ -817,7 +817,7 @@ export function OrderDetailScreen() {
                 <Card className="gap-2.5">
                   <View className="flex-row items-center gap-2 border-b border-line pb-2">
                     <Icon3D name="store" size={20} />
-                    <Text className="font-bold text-sm text-ink">PlantLog Nursery</Text>
+                    <Text className="font-bold text-sm text-ink">{order.nama_toko || 'Toko Penjual'}</Text>
                   </View>
 
                   {(order.items ?? []).map((item, idx) => (

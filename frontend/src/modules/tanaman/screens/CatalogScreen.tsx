@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { previewPlants } from '../data/previewPlants';
 import { fetchCatalog, getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import { loadWishlist, toggleWishlistItem } from '../services/wishlistService';
-import type { Difficulty, Plant } from '../types';
+import type { Plant, PlantCategory } from '../types';
 import { useAuth } from '../../auth';
 import { searchStores } from '../../toko/services/storeService';
 import type { StoreProfile } from '../../toko/types';
@@ -22,19 +22,21 @@ import { rupiah } from '../../../shared/lib';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Icon3D, type Icon3DName } from '../../../shared/ui';
+import { BuyerBottomNav } from '../components/BuyerBottomNav';
 import { useCart } from '../../pesanan/services/cartStore';
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
 
 const categoryTiles: {
   label: string;
-  value: Difficulty | 'semua' | 'wishlist';
+  value: PlantCategory | 'semua' | 'wishlist';
   icon: Icon3DName;
 }[] = [
   { label: 'Semua', value: 'semua', icon: 'grid' },
-  { label: 'Mudah', value: 'mudah', icon: 'plant' },
-  { label: 'Sedang', value: 'sedang', icon: 'star' },
-  { label: 'Sulit', value: 'sulit', icon: 'flash' },
+  { label: 'Daun Hias', value: 'daun_hias', icon: 'plant' },
+  { label: 'Sukulen & Kaktus', value: 'sukulen_kaktus', icon: 'flash' },
+  { label: 'Tanaman Gantung', value: 'tanaman_gantung', icon: 'tag' },
+  { label: 'Berbunga', value: 'berbunga', icon: 'star' },
   { label: 'Wishlist', value: 'wishlist', icon: 'heart' },
 ];
 
@@ -118,7 +120,7 @@ function PlantCard({
         >
           <Icon3D name="store" size={13} />
           <Text numberOfLines={1} className="min-w-0 flex-1 font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
-            {plant.nama_toko || 'PlantLog Nursery'}
+            {plant.nama_toko || 'Toko Penjual'}
           </Text>
         </Pressable>
 
@@ -177,7 +179,7 @@ export default function App() {
   const localCatalog = useLocalCatalog();
 
   const [search, setSearch] = useState('');
-  const [selectedTab, setSelectedTab] = useState<Difficulty | 'semua' | 'wishlist'>('semua');
+  const [selectedTab, setSelectedTab] = useState<PlantCategory | 'semua' | 'wishlist'>('semua');
   const [sortBy, setSortBy] = useState<'unggulan' | 'terbaru' | 'harga_asc' | 'harga_desc'>('unggulan');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -213,12 +215,17 @@ export default function App() {
     const timeout = setTimeout(() => {
       setLoading(true);
       setError('');
+      const kategoriParam =
+        selectedTab !== 'semua' && selectedTab !== 'wishlist' ? selectedTab : undefined;
       Promise.all([
-        fetchCatalog(apiUrl, search, controller.signal),
+        fetchCatalog(apiUrl, search, controller.signal, undefined, {
+          kategori: kategoriParam,
+          sort: sortBy === 'unggulan' ? undefined : sortBy,
+        }),
         search.trim() ? searchStores(search).catch(() => []) : Promise.resolve([]),
       ])
         .then(([items, stores]) => {
-          setRemotePlants(items.length === 0 && !search.trim() ? null : items);
+          setRemotePlants(items.length === 0 && !search.trim() && selectedTab === 'semua' ? null : items);
           setMatchedStores(stores);
           setIsOfflinePreview(false);
         })
@@ -243,7 +250,7 @@ export default function App() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [retryTick, search]);
+  }, [retryTick, search, selectedTab, sortBy]);
 
   const plants = remotePlants ?? (localCatalog.length > 0 ? localCatalog : previewPlants);
 
@@ -255,7 +262,7 @@ export default function App() {
       if (selectedTab === 'wishlist') {
         return favorites.includes(plant.id);
       }
-      return selectedTab === 'semua' || plant.tingkat_kesulitan === selectedTab;
+      return selectedTab === 'semua' || (plant.kategori ?? 'daun_hias') === selectedTab;
     });
     const filtered = search.trim()
       ? matching.filter((plant) => {
@@ -269,7 +276,10 @@ export default function App() {
     return [...filtered].sort((a, b) => {
       if (sortBy === 'harga_asc') return a.harga - b.harga;
       if (sortBy === 'harga_desc') return b.harga - a.harga;
-      if (sortBy === 'terbaru') return b.id.localeCompare(a.id);
+      if (sortBy === 'terbaru') {
+        const dateDiff = (b.created_at ?? '').localeCompare(a.created_at ?? '');
+        return dateDiff !== 0 ? dateDiff : b.id.localeCompare(a.id);
+      }
       const featDiff = (b.unggulan ? 1 : 0) - (a.unggulan ? 1 : 0);
       if (featDiff !== 0) return featDiff;
       return (a.urutan_unggulan ?? 999) - (b.urutan_unggulan ?? 999);
@@ -733,48 +743,7 @@ export default function App() {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Bottom Navigation Bar (5 Item) */}
-      <View className="border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
-        <View className="mx-auto w-full max-w-xl flex-row justify-around">
-          {[
-            { label: 'Katalog', icon: 'plant' as const, active: true },
-            { label: 'Pesanan', icon: 'receipt' as const, active: false },
-            { label: 'Toko', icon: 'store' as const, active: false },
-            { label: 'Notifikasi', icon: 'bell' as const, active: false },
-            { label: 'Profil', icon: 'person' as const, active: false },
-          ].map((item) => (
-            <Pressable
-              key={item.label}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-              accessibilityState={{ selected: item.active }}
-              className="min-w-[58px] items-center justify-center gap-1 px-2 py-1"
-              onPress={() => {
-                if (item.label === 'Pesanan') {
-                  router.push('/pesanan');
-                } else if (item.label === 'Toko') {
-                  void handleOpenMyStore();
-                } else if (item.label === 'Notifikasi') {
-                  router.push('/notifikasi');
-                } else if (item.label === 'Profil') {
-                  router.push('/profile');
-                }
-              }}
-            >
-              <Icon3D name={item.icon} size={24} />
-              <Text
-                className={`font-mono text-[10px] ${
-                  item.active
-                    ? 'font-bold text-ink dark:text-ink-dark'
-                    : 'text-muted dark:text-muted-dark'
-                }`}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      <BuyerBottomNav active="katalog" />
     </SafeAreaView>
   );
 }

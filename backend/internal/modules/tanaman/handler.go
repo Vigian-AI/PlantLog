@@ -13,7 +13,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,kode_spesimen,kategori,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan,created_at"
 
 type Handler struct {
 	supabase *supabase.Client
@@ -77,6 +77,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if penjualID != "" {
 		query.Set("penjual_id", "eq."+penjualID)
 	}
+	kategori := strings.TrimSpace(r.URL.Query().Get("kategori"))
+	if kategori != "" {
+		query.Set("kategori", "eq."+kategori)
+	}
 
 	body, headers, err := h.supabase.Get(r.Context(), "tanaman", query, "")
 	if err != nil {
@@ -128,6 +132,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plant.PenjualID = userID
+	if strings.TrimSpace(plant.NamaToko) == "" {
+		plant.NamaToko = h.lookupStoreName(r, userID)
+	}
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -152,6 +159,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plant.PenjualID = userID
+	if strings.TrimSpace(plant.NamaToko) == "" {
+		plant.NamaToko = h.lookupStoreName(r, userID)
+	}
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -203,6 +213,25 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, Response{Data: map[string]bool{"deactivated": true}, Meta: nil, Error: nil})
 }
 
+func (h *Handler) lookupStoreName(r *http.Request, userID string) string {
+	query := url.Values{
+		"select":     {"nama_toko"},
+		"pemilik_id": {"eq." + userID},
+		"limit":      {"1"},
+	}
+	body, _, err := h.supabase.Get(r.Context(), "toko_profil", query, "")
+	if err != nil {
+		return ""
+	}
+	var rows []struct {
+		NamaToko string `json:"nama_toko"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil || len(rows) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(rows[0].NamaToko)
+}
+
 func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) (string, bool) {
 	token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if token == "" || token == r.Header.Get("Authorization") {
@@ -249,12 +278,20 @@ func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {
 		return Plant{}, false
 	}
 	plant.NamaTanaman = strings.TrimSpace(plant.NamaTanaman)
+	if plant.KodeSpesimen != nil {
+		trimmed := strings.TrimSpace(*plant.KodeSpesimen)
+		plant.KodeSpesimen = &trimmed
+	}
+	if plant.KebutuhanCahaya != nil {
+		trimmed := strings.TrimSpace(*plant.KebutuhanCahaya)
+		plant.KebutuhanCahaya = &trimmed
+	}
 	if plant.NamaTanaman == "" || len([]rune(plant.NamaTanaman)) > 100 {
 		writeError(w, http.StatusBadRequest, "Nama tanaman wajib diisi dan maksimal 100 karakter")
 		return Plant{}, false
 	}
-	if plant.Harga < 0 || plant.StokPot < 0 {
-		writeError(w, http.StatusBadRequest, "Harga dan stok tidak boleh bernilai negatif")
+	if plant.Harga < 0 || plant.StokPot < 0 || (plant.FrekuensiSiramHari != nil && *plant.FrekuensiSiramHari < 0) {
+		writeError(w, http.StatusBadRequest, "Harga, stok, dan frekuensi siram tidak boleh bernilai negatif")
 		return Plant{}, false
 	}
 	if plant.BeratGram == 0 {
@@ -267,6 +304,14 @@ func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {
 	if plant.Aktif == nil {
 		active := true
 		plant.Aktif = &active
+	}
+	if plant.Kategori != "" &&
+		plant.Kategori != "daun_hias" &&
+		plant.Kategori != "sukulen_kaktus" &&
+		plant.Kategori != "tanaman_gantung" &&
+		plant.Kategori != "berbunga" {
+		writeError(w, http.StatusBadRequest, "Kategori harus daun_hias, sukulen_kaktus, tanaman_gantung, atau berbunga")
+		return Plant{}, false
 	}
 	if plant.TingkatKesulitan != "" && plant.TingkatKesulitan != "mudah" && plant.TingkatKesulitan != "sedang" && plant.TingkatKesulitan != "sulit" {
 		writeError(w, http.StatusBadRequest, "Tingkat kesulitan harus mudah, sedang, atau sulit")
@@ -281,6 +326,8 @@ func plantOrder(sort string) string {
 		return "harga.asc"
 	case "harga_desc":
 		return "harga.desc"
+	case "terbaru":
+		return "created_at.desc"
 	case "nama_asc":
 		return "nama_tanaman.asc"
 	case "nama_desc":

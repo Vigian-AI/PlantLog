@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { api, apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
+import { compressImage, uploadMedia } from '../../media';
 import { previewPlants } from '../data/previewPlants';
-import type { CreatePlantPayload, Plant } from '../types';
+import type { CreatePlantPayload, Plant, PlantCategory } from '../types';
 
 let localCatalog: Plant[] = [...previewPlants];
 const catalogListeners = new Set<() => void>();
@@ -31,6 +32,12 @@ export async function fetchCatalog(
   search: string,
   signal: AbortSignal,
   penjualId?: string,
+  options?: {
+    kategori?: PlantCategory;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  },
 ): Promise<Plant[]> {
   const data = await api.get<Plant[]>('/tanaman', {
     signal,
@@ -38,8 +45,10 @@ export async function fetchCatalog(
     query: {
       search,
       penjual_id: penjualId,
-      page: 1,
-      limit: 50,
+      kategori: options?.kategori,
+      sort: options?.sort,
+      page: options?.page ?? 1,
+      limit: options?.limit ?? 50,
     },
   });
 
@@ -47,6 +56,24 @@ export async function fetchCatalog(
     throw new Error('Format data katalog dari server tidak valid.');
   }
   return data;
+}
+
+export async function resolveUploadedPhotos(uris: string[]): Promise<string[]> {
+  const clean = Array.from(new Set(uris.map((u) => u.trim()).filter(Boolean)));
+  if (!getApiUrl() || clean.length === 0) {
+    return clean;
+  }
+  const uploaded: string[] = [];
+  for (const uri of clean) {
+    if (uri.startsWith('http://') || uri.startsWith('https://')) {
+      uploaded.push(uri);
+      continue;
+    }
+    const compressed = await compressImage({ uri });
+    const result = await uploadMedia(compressed, 'foto-tanaman');
+    uploaded.push(result.url);
+  }
+  return uploaded;
 }
 
 export function getPlantPhotos(plant: Pick<Plant, 'foto_tanaman' | 'galeri_foto'>): string[] {
@@ -97,7 +124,11 @@ export async function createPlant(
       nama_tanaman: payload.nama_tanaman,
       harga: payload.harga,
       stok_pot: payload.stok_pot,
+      kategori: payload.kategori ?? 'daun_hias',
       tingkat_kesulitan: payload.tingkat_kesulitan,
+      berat_gram: payload.berat_gram,
+      kebutuhan_cahaya: payload.kebutuhan_cahaya,
+      frekuensi_siram_hari: payload.frekuensi_siram_hari,
       foto_tanaman: coverPhoto,
       galeri_foto: galeri,
       deskripsi: payload.deskripsi,
@@ -112,13 +143,13 @@ export async function createPlant(
     return createLocal();
   }
   try {
-    const { galeri_foto: _omitGallery, ...remoteBody } = payload;
-    const created = await apiRequest<Plant>('/tanaman', {
+    const response = await apiRequest<Plant | Plant[]>('/tanaman', {
       method: 'POST',
-      body: { ...remoteBody, foto_tanaman: coverPhoto },
+      body: { ...payload, foto_tanaman: coverPhoto, galeri_foto: galeri },
       token,
     });
-    const merged: Plant = { ...created, galeri_foto: galeri };
+    const created = Array.isArray(response) ? response[0] : response;
+    const merged: Plant = { ...created, galeri_foto: created?.galeri_foto?.length ? created.galeri_foto : galeri };
     localCatalog = [merged, ...localCatalog];
     emitCatalogChange();
     return merged;
@@ -155,12 +186,12 @@ export async function updatePlant(
     return applyLocal();
   }
   try {
-    const { galeri_foto: _omit, ...remotePatch } = patch;
-    const updated = await apiRequest<Plant>(`/tanaman/${encodeURIComponent(id)}`, {
+    const response = await apiRequest<Plant | Plant[]>(`/tanaman/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      body: remotePatch,
+      body: patch,
       token,
     });
+    const updated = Array.isArray(response) ? response[0] : response;
     localCatalog = localCatalog.map((item) =>
       item.id === id ? { ...item, ...updated } : item,
     );

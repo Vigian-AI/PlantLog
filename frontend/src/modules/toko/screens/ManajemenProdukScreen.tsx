@@ -1,37 +1,80 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
 import { ProductThumb } from '../../pesanan/components/ProductThumb';
-import { deletePlant, updatePlant, useLocalCatalog } from '../../tanaman/services/catalog';
-import type { Difficulty, Plant } from '../../tanaman/types';
-
-const difficultyOptions: { label: string; value: Difficulty }[] = [
-  { label: 'Mudah dirawat', value: 'mudah' },
-  { label: 'Sedang', value: 'sedang' },
-  { label: 'Sulit', value: 'sulit' },
-];
+import {
+  deletePlant,
+  fetchCatalog,
+  getPlantPhotos,
+  resolveUploadedPhotos,
+  updatePlant,
+  useLocalCatalog,
+} from '../../tanaman/services/catalog';
+import {
+  PLANT_CATEGORY_OPTIONS,
+  PLANT_DIFFICULTY_OPTIONS,
+  PLANT_LIGHT_OPTIONS,
+  type Difficulty,
+  type Plant,
+  type PlantCategory,
+} from '../../tanaman/types';
 
 export function ManajemenProdukScreen() {
   const router = useRouter();
+  const { user, session } = useAuth();
+  const userId = user?.id;
   const { isTablet, isWideTablet } = useResponsive();
-  const plants = useLocalCatalog();
+  const localPlants = useLocalCatalog();
+  const [remotePlants, setRemotePlants] = useState<Plant[] | null>(null);
 
   const [search, setSearch] = useState('');
   const [editingPlant, setEditingPlant] = useState<Plant | null>(null);
   const [editNama, setEditNama] = useState('');
   const [editHarga, setEditHarga] = useState('');
   const [editStok, setEditStok] = useState('');
+  const [editBerat, setEditBerat] = useState('');
+  const [editCahaya, setEditCahaya] = useState('Sedang');
+  const [editSiram, setEditSiram] = useState('');
+  const [editKode, setEditKode] = useState('');
+  const [editDeskripsi, setEditDeskripsi] = useState('');
+  const [editPhotos, setEditPhotos] = useState<string[]>([]);
+  const [editKategori, setEditKategori] = useState<PlantCategory>('daun_hias');
   const [editDiff, setEditDiff] = useState<Difficulty>('mudah');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const apiUrl = getApiUrl();
+    if (!apiUrl || !userId) return;
+    const controller = new AbortController();
+    fetchCatalog(apiUrl, '', controller.signal, userId)
+      .then((rows) => {
+        if (!controller.signal.aborted) {
+          setRemotePlants(rows);
+        }
+      })
+      .catch(() => {
+        // Fallback ke katalog lokal toko jika server tidak terjangkau
+      });
+    return () => controller.abort();
+  }, [userId]);
+
+  const plants = useMemo(() => {
+    if (remotePlants) return remotePlants;
+    if (!userId) return localPlants;
+    return localPlants.filter((p) => !p.penjual_id || p.penjual_id === userId);
+  }, [localPlants, remotePlants, userId]);
 
   const filteredPlants = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('id-ID');
@@ -46,16 +89,53 @@ export function ManajemenProdukScreen() {
     setEditNama(plant.nama_tanaman);
     setEditHarga(String(plant.harga));
     setEditStok(String(plant.stok_pot));
+    setEditBerat(String(plant.berat_gram ?? 500));
+    setEditCahaya(plant.kebutuhan_cahaya || 'Sedang');
+    setEditSiram(plant.frekuensi_siram_hari ? String(plant.frekuensi_siram_hari) : '');
+    setEditKode(plant.kode_spesimen ?? '');
+    setEditDeskripsi(plant.deskripsi ?? '');
+    setEditPhotos(getPlantPhotos(plant));
+    setEditKategori(plant.kategori ?? 'daun_hias');
     setEditDiff(plant.tingkat_kesulitan ?? 'mudah');
     setError('');
     setMessage('');
+  };
+
+  const handlePickEditPhoto = async () => {
+    setError('');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError('Izin galeri diperlukan untuk memilih foto produk.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      quality: 0.75,
+    });
+    if (!result.canceled && result.assets?.length) {
+      const uris = result.assets.map((a) => a.uri).filter(Boolean);
+      setEditPhotos((prev) => Array.from(new Set([...prev, ...uris])));
+    }
   };
 
   const handleAdjustStock = async (plant: Plant, delta: number) => {
     const nextStock = Math.max(0, plant.stok_pot + delta);
     setError('');
     try {
-      await updatePlant(plant.id, { stok_pot: nextStock });
+      const updated = await updatePlant(
+        plant.id,
+        {
+          nama_tanaman: plant.nama_tanaman,
+          harga: plant.harga,
+          stok_pot: nextStock,
+          berat_gram: plant.berat_gram ?? 500,
+          kategori: plant.kategori ?? 'daun_hias',
+          tingkat_kesulitan: plant.tingkat_kesulitan ?? 'mudah',
+        },
+        session?.access_token,
+      );
+      setRemotePlants((prev) => prev ? prev.map((p) => (p.id === plant.id ? { ...p, ...updated } : p)) : prev);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memperbarui stok.');
     }
@@ -67,6 +147,8 @@ export function ManajemenProdukScreen() {
     }
     const parsedHarga = Number(editHarga.replace(/[^0-9]/g, ''));
     const parsedStok = Number(editStok.replace(/[^0-9]/g, ''));
+    const parsedBerat = Number(editBerat.replace(/[^0-9]/g, '')) || 500;
+    const parsedSiram = Number(editSiram.replace(/[^0-9]/g, ''));
     if (!editNama.trim() || !parsedHarga || parsedHarga <= 0 || Number.isNaN(parsedStok)) {
       setError('Nama, harga, dan stok produk wajib valid.');
       return;
@@ -75,12 +157,26 @@ export function ManajemenProdukScreen() {
     setError('');
     setMessage('');
     try {
-      await updatePlant(editingPlant.id, {
-        nama_tanaman: editNama.trim(),
-        harga: parsedHarga,
-        stok_pot: parsedStok,
-        tingkat_kesulitan: editDiff,
-      });
+      const uploadedPhotos = await resolveUploadedPhotos(editPhotos);
+      const updated = await updatePlant(
+        editingPlant.id,
+        {
+          nama_tanaman: editNama.trim(),
+          harga: parsedHarga,
+          stok_pot: parsedStok,
+          berat_gram: parsedBerat,
+          kebutuhan_cahaya: editCahaya.trim(),
+          frekuensi_siram_hari: parsedSiram > 0 ? parsedSiram : 0,
+          kode_spesimen: editKode.trim(),
+          deskripsi: editDeskripsi.trim(),
+          foto_tanaman: uploadedPhotos[0] ?? '',
+          galeri_foto: uploadedPhotos,
+          kategori: editKategori,
+          tingkat_kesulitan: editDiff,
+        },
+        session?.access_token,
+      );
+      setRemotePlants((prev) => prev ? prev.map((p) => (p.id === editingPlant.id ? { ...p, ...updated } : p)) : prev);
       setMessage(`Produk "${editNama.trim()}" diperbarui.`);
       setEditingPlant(null);
     } catch (err) {
@@ -94,7 +190,8 @@ export function ManajemenProdukScreen() {
     setError('');
     setMessage('');
     try {
-      await deletePlant(plant.id);
+      await deletePlant(plant.id, session?.access_token);
+      setRemotePlants((prev) => prev ? prev.filter((p) => p.id !== plant.id) : prev);
       if (editingPlant?.id === plant.id) {
         setEditingPlant(null);
       }
@@ -143,29 +240,152 @@ export function ManajemenProdukScreen() {
         />
       </View>
 
-      <View className="flex-row flex-wrap gap-2">
-        {difficultyOptions.map((opt) => {
-          const active = editDiff === opt.value;
-          return (
-            <Pressable
-              key={opt.value}
-              onPress={() => setEditDiff(opt.value)}
-              className={`rounded-full border px-3 py-1.5 ${
-                active
-                  ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
-                  : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
-              }`}
-            >
-              <Text
-                className={`font-mono text-xs ${
-                  active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+      <View className="flex-row gap-2.5">
+        <TextInput
+          value={editBerat}
+          onChangeText={setEditBerat}
+          keyboardType="numeric"
+          placeholder="Berat (gram)"
+          placeholderTextColor={colors.muted}
+          className="h-11 flex-1 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+        />
+        <TextInput
+          value={editSiram}
+          onChangeText={setEditSiram}
+          keyboardType="numeric"
+          placeholder="Siram (hari)"
+          placeholderTextColor={colors.muted}
+          className="h-11 flex-1 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+        />
+      </View>
+
+      <TextInput
+        value={editKode}
+        onChangeText={setEditKode}
+        placeholder="Kode spesimen (opsional)"
+        placeholderTextColor={colors.muted}
+        className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+      />
+
+      <TextInput
+        value={editDeskripsi}
+        onChangeText={setEditDeskripsi}
+        multiline
+        placeholder="Deskripsi tanaman (opsional)"
+        placeholderTextColor={colors.muted}
+        className="min-h-[72px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+      />
+
+      <View className="gap-1.5">
+        <View className="flex-row items-center justify-between">
+          <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">
+            Foto Produk ({editPhotos.length})
+          </Text>
+          <Pressable onPress={() => void handlePickEditPhoto()}>
+            <Text className="font-mono text-[11px] text-leaf dark:text-leaf-dark">+ Tambah Foto</Text>
+          </Pressable>
+        </View>
+        {editPhotos.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+            <View className="flex-row gap-2">
+              {editPhotos.map((uri, idx) => (
+                <View key={`${uri}-${idx}`} className="relative h-16 w-16 overflow-hidden rounded border border-line dark:border-line-dark">
+                  <Image source={{ uri }} className="h-full w-full" resizeMode="cover" />
+                  <Pressable
+                    onPress={() => setEditPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                    className="absolute right-0.5 top-0.5 h-5 w-5 items-center justify-center rounded-full bg-ink/80"
+                  >
+                    <Text className="font-mono text-[10px] text-paper">x</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        ) : null}
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Kebutuhan Cahaya</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {PLANT_LIGHT_OPTIONS.map((opt) => {
+            const active = editCahaya === opt;
+            return (
+              <Pressable
+                key={opt}
+                onPress={() => setEditCahaya(opt)}
+                className={`rounded-full border px-3 py-1.5 ${
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
                 }`}
               >
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  {opt}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Jenis Tanaman</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {PLANT_CATEGORY_OPTIONS.map((opt) => {
+            const active = editKategori === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => setEditKategori(opt.value)}
+                className={`rounded-full border px-3 py-1.5 ${
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                }`}
+              >
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Tingkat Perawatan</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {PLANT_DIFFICULTY_OPTIONS.map((opt) => {
+            const active = editDiff === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => setEditDiff(opt.value)}
+                className={`rounded-full border px-3 py-1.5 ${
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                }`}
+              >
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <Button

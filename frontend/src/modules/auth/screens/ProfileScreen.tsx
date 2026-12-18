@@ -15,6 +15,7 @@ import {
   Screen,
   SkeletonCard,
 } from '../../../shared/ui';
+import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { useAuth } from '../hooks/AuthProvider';
 import { useAlamatList } from '../hooks/useAlamat';
 import { getMyStoreProfile, updateStoreProfile } from '../../toko/services/storeService';
@@ -195,7 +196,13 @@ export function ProfileScreen() {
 
   if (isLoading) {
     return (
-      <Screen title="Profil" subtitle="AKUN & PENGATURAN" showBack scroll>
+      <Screen
+        title="Profil"
+        subtitle="AKUN & PENGATURAN"
+        showBack
+        scroll
+        bottomSlot={<BuyerBottomNav active="profil" />}
+      >
         <View className="gap-3">
           <SkeletonCard />
           <SkeletonCard />
@@ -230,7 +237,13 @@ export function ProfileScreen() {
     );
 
     return (
-      <Screen title="Profil" subtitle="AKUN & PENGATURAN" showBack scroll>
+      <Screen
+        title="Profil"
+        subtitle="AKUN & PENGATURAN"
+        showBack
+        scroll
+        bottomSlot={<BuyerBottomNav active="profil" />}
+      >
         {isTablet ? (
           <View className="mx-auto w-full max-w-4xl flex-row items-start gap-5">
             {authPromptCard}
@@ -519,6 +532,7 @@ export function ProfileScreen() {
       }
       scroll
       keyboardAvoiding
+      bottomSlot={<BuyerBottomNav active="profil" />}
     >
       {isTablet ? (
         <View className="gap-4">
