@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../../toko/components/TokoBottomNav';
 import type { Plant } from '../../tanaman/types';
 import { listJournalEntries, listMonitorablePlants } from '../services/journalService';
@@ -35,6 +36,8 @@ function formatShortDate(iso: string): string {
 
 export function JurnalScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?.id;
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 3 : isTablet ? 2 : 1;
 
@@ -49,7 +52,7 @@ export function JurnalScreen() {
     setError('');
     try {
       const [plantList, journalList] = await Promise.all([
-        listMonitorablePlants(),
+        listMonitorablePlants(userId),
         listJournalEntries(),
       ]);
       setPlants(plantList);
@@ -59,11 +62,7 @@ export function JurnalScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {

@@ -7,6 +7,8 @@ import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
+import { compressImage, uploadMedia } from '../../media/services/media';
 import { createPlant } from '../services/catalog';
 import type { Difficulty } from '../types';
 
@@ -16,9 +18,31 @@ const difficultyOptions: { label: string; value: Difficulty }[] = [
   { label: 'Sulit', value: 'sulit' },
 ];
 
+async function resolveUploadedPhotoUrl(uri: string): Promise<string> {
+  const clean = uri.trim();
+  if (!clean || /^https?:\/\//i.test(clean)) {
+    return clean;
+  }
+  let picked;
+  try {
+    picked = await compressImage({ uri: clean });
+  } catch {
+    picked = {
+      uri: clean,
+      width: 0,
+      height: 0,
+      mimeType: 'image/jpeg',
+      fileName: `plantlog-${Date.now()}.jpg`,
+    };
+  }
+  const uploaded = await uploadMedia(picked, 'foto-tanaman');
+  return uploaded.url;
+}
+
 export function AddPlantScreen() {
   const router = useRouter();
   const { isTablet, isWideTablet } = useResponsive();
+  const { session } = useAuth();
 
   const [namaTanaman, setNamaTanaman] = useState('');
   const [harga, setHarga] = useState('');
@@ -73,17 +97,24 @@ export function AddPlantScreen() {
     setSubmitting(true);
     setError('');
     try {
-      await createPlant({
-        nama_tanaman: namaTanaman.trim(),
-        harga: parsedHarga,
-        stok_pot: parsedStok,
-        tingkat_kesulitan: tingkatKesulitan,
-        kode_spesimen: kodeSpesimen.trim() || undefined,
-        deskripsi: deskripsi.trim() || undefined,
-        foto_tanaman: photos[0] || undefined,
-        galeri_foto: photos,
-      });
-      goBack(router, '/');
+      const uploadedPhotos = await Promise.all(
+        photos.map((uri) => resolveUploadedPhotoUrl(uri)),
+      );
+      const cleanPhotos = uploadedPhotos.filter(Boolean);
+      await createPlant(
+        {
+          nama_tanaman: namaTanaman.trim(),
+          harga: parsedHarga,
+          stok_pot: parsedStok,
+          tingkat_kesulitan: tingkatKesulitan,
+          kode_spesimen: kodeSpesimen.trim() || undefined,
+          deskripsi: deskripsi.trim() || undefined,
+          foto_tanaman: cleanPhotos[0] || undefined,
+          galeri_foto: cleanPhotos,
+        },
+        session?.access_token,
+      );
+      goBack(router, '/toko/produk');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menambahkan produk.');
     } finally {

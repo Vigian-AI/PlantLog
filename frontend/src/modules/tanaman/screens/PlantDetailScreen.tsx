@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
+import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { openOrCreateConversation } from '../../chat/services/chatService';
 import { listJournalEntries } from '../../jurnal/services/journalService';
 import type { JournalActivity, JournalEntry } from '../../jurnal/types';
 import { useCart } from '../../pesanan/services/cartStore';
-import { getPlantPhotos, useLocalCatalog } from '../services/catalog';
+import { fetchPlantById, getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import { listPlantReviews, type PlantReview } from '../services/reviewService';
-import type { Difficulty } from '../types';
+import type { Difficulty, Plant } from '../types';
 
 const difficultyLabel: Record<Difficulty, { label: string; tone: 'moss' | 'neutral' | 'rust' }> = {
   mudah: { label: 'Mudah dirawat', tone: 'moss' },
@@ -46,13 +47,18 @@ export function PlantDetailScreen() {
   const plantId = id ?? '';
   const { user, profile } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
+  const { colors } = useThemeColors();
   const catalog = useLocalCatalog();
   const { items: cartItems, addToCart } = useCart();
 
-  const plant = useMemo(
+  const cachedPlant = useMemo(
     () => catalog.find((p) => p.id === plantId) ?? null,
     [catalog, plantId],
   );
+  const [remotePlant, setRemotePlant] = useState<Plant | null>(null);
+  const [plantLoading, setPlantLoading] = useState(!cachedPlant && Boolean(plantId));
+
+  const plant = remotePlant ?? cachedPlant;
   const isOwnPlant = Boolean(user?.id && plant?.penjual_id && plant.penjual_id === user.id);
   const photos = useMemo(() => (plant ? getPlantPhotos(plant) : []), [plant]);
 
@@ -64,24 +70,40 @@ export function PlantDetailScreen() {
   const [reviews, setReviews] = useState<PlantReview[]>([]);
 
   useEffect(() => {
-    if (!plantId) return;
+    if (!plantId) {
+      return;
+    }
     let active = true;
-    setHistoryLoading(true);
-    Promise.all([
-      listJournalEntries({ tanamanId: plantId }).catch(() => []),
-      listPlantReviews(plantId).catch(() => []),
-    ])
-      .then(([rows, revs]) => {
+    const controller = new AbortController();
+    void (async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setPlantLoading(true);
+      setHistoryLoading(true);
+      setError('');
+      try {
+        const [fetchedPlant, rows, revs] = await Promise.all([
+          fetchPlantById(plantId, controller.signal),
+          listJournalEntries({ tanamanId: plantId }).catch(() => []),
+          listPlantReviews(plantId).catch(() => []),
+        ]);
+        if (!active) return;
+        setRemotePlant(fetchedPlant);
+        setHistoryEntries(rows);
+        setReviews(revs);
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : 'Gagal memuat detail tanaman.');
+      } finally {
         if (active) {
-          setHistoryEntries(rows);
-          setReviews(revs);
+          setPlantLoading(false);
+          setHistoryLoading(false);
         }
-      })
-      .finally(() => {
-        if (active) setHistoryLoading(false);
-      });
+      }
+    })();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [plantId]);
 
@@ -180,7 +202,7 @@ export function PlantDetailScreen() {
           </View>
           <View className="min-w-0 flex-1">
             <Text className="font-bold text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
-              {plant.nama_toko || 'PlantLog Nursery'}
+              {plant.nama_toko || 'Toko Penjual'}
             </Text>
             <Text className="font-mono text-[10px] text-muted dark:text-muted-dark" numberOfLines={1}>
               {isOwnPlant ? 'TOKO ANDA SENDIRI' : 'ETALASE PENJUAL'}
@@ -313,6 +335,13 @@ export function PlantDetailScreen() {
         )}
       </Card>
     </View>
+  ) : plantLoading ? (
+    <Card className="items-center gap-3 py-12">
+      <ActivityIndicator color={colors.leaf} />
+      <Text className="font-body text-xs text-muted dark:text-muted-dark">
+        Memuat detail tanaman...
+      </Text>
+    </Card>
   ) : (
     <Card className="items-center gap-2 py-12">
       <Icon3D name="plant" size={44} />

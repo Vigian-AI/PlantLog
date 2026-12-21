@@ -12,9 +12,11 @@ export {
 } from './hooks/useAlamat';
 export { AlamatFormScreen } from './screens/AlamatFormScreen';
 export { AlamatListScreen } from './screens/AlamatListScreen';
+export { ForgotPasswordScreen } from './screens/ForgotPasswordScreen';
 export { LoginScreen } from './screens/LoginScreen';
 export { ProfileScreen } from './screens/ProfileScreen';
 export { RegisterScreen } from './screens/RegisterScreen';
+export { ResetPasswordScreen } from './screens/ResetPasswordScreen';
 export { StoreAddressScreen } from './screens/StoreAddressScreen';
 export {
   createAlamat,
@@ -23,7 +25,16 @@ export {
   fetchAlamatList,
   updateAlamat,
 } from './services/alamat';
-export { fetchMe, signInWithEmail, signOutSession, signUpWithEmail, updateMe } from './services/auth';
+export {
+  fetchMe,
+  requestPasswordReset,
+  signInWithEmail,
+  signOutSession,
+  signUpWithEmail,
+  updateMe,
+  updatePassword,
+  verifyPasswordResetOtp,
+} from './services/auth';
 export type {
   Alamat,
   AlamatPayload,

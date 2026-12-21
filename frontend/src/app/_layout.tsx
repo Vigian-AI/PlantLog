@@ -1,7 +1,8 @@
 import '../../global.css';
+import { useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, router, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono/400Regular';
@@ -16,7 +17,14 @@ import { useThemeColors } from '../shared/theme/colors';
 
 function RootNavigator() {
   const { colors, isDark } = useThemeColors();
-  const { isAuthenticated, isSeller, isLoading } = useAuth();
+  const { isAuthenticated, isSeller, isPasswordRecovery, isLoading } = useAuth();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!isLoading && isPasswordRecovery && pathname !== '/reset-password') {
+      router.replace('/reset-password' as never);
+    }
+  }, [isLoading, isPasswordRecovery, pathname]);
 
   if (isLoading) {
     return (
@@ -36,9 +44,12 @@ function RootNavigator() {
           contentStyle: { backgroundColor: colors.canvas },
         }}
       >
+        <Stack.Screen name="reset-password" />
+
         <Stack.Protected guard={!isAuthenticated}>
           <Stack.Screen name="(auth)/login" />
           <Stack.Screen name="(auth)/register" />
+          <Stack.Screen name="(auth)/forgot-password" />
         </Stack.Protected>
 
         <Stack.Protected guard={isAuthenticated}>

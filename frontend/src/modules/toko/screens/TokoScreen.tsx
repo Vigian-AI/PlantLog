@@ -6,33 +6,42 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
-import { getMyStoreProfile, getStoreProfile } from '../services/storeService';
+import { getMyStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function TokoScreen() {
   const router = useRouter();
-  const { setAppMode, hasStore, session, user } = useAuth();
+  const { setAppMode, isAuthenticated, hasStore, session, user, profile } = useAuth();
+  const userId = user?.id;
+  const accessToken = session?.access_token;
   const { isTablet } = useResponsive();
   const [store, setStore] = useState<StoreProfile | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const loadProfile = useCallback(async () => {
+    if (!isAuthenticated || !hasStore || !userId) {
+      return;
+    }
+    setLoading(true);
     setError('');
     try {
-      const mine = await getMyStoreProfile(session?.access_token, user?.id);
+      const mine = await getMyStoreProfile(accessToken, userId);
       if (mine) {
         setStore(mine);
-        return;
       }
-      const data = await getStoreProfile(session?.access_token);
-      setStore(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat profil toko.');
+    } finally {
+      setLoading(false);
     }
-  }, [session?.access_token, user?.id]);
+  }, [accessToken, hasStore, isAuthenticated, userId]);
 
   useEffect(() => {
-    void loadProfile();
+    const timer = setTimeout(() => {
+      void loadProfile();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadProfile]);
 
   const handleSwitchToPersonal = async () => {
@@ -165,10 +174,10 @@ export function TokoScreen() {
           <View className="flex-1 gap-0.5">
             <Badge tone="moss">MODE TOKO AKTIF</Badge>
             <Text numberOfLines={1} className="font-display text-[22px] text-paper">
-              {store?.nama_toko ?? 'Toko PlantLog'}
+              {store?.nama_toko || (loading ? 'Memuat toko...' : profile?.nama ? `Toko ${profile.nama}` : 'Toko Saya')}
             </Text>
             <Text numberOfLines={1} className="font-body text-[13px] text-paper/75">
-              {store?.alamat_toko ?? 'Alamat kebun belum diatur'}
+              {store?.alamat_toko || (loading ? 'Mengambil data toko...' : 'Alamat kebun belum diatur')}
             </Text>
           </View>
         </View>

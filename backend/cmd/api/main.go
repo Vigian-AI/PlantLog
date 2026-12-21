@@ -17,6 +17,7 @@ import (
 	"plantlog/backend/internal/modules/auth"
 	"plantlog/backend/internal/modules/jurnal"
 	"plantlog/backend/internal/modules/media"
+	"plantlog/backend/internal/modules/notifikasi"
 	"plantlog/backend/internal/modules/pembayaran"
 	"plantlog/backend/internal/modules/pesanan"
 	"plantlog/backend/internal/modules/tanaman"
@@ -77,15 +78,19 @@ func main() {
 	authModule := auth.NewModule(verifier, authRepo)
 	alamatModule := alamat.NewModule(alamatRepo)
 	mediaModule := media.NewModule(supabaseClient, cfg.SupabaseBucket, cfg.SupabaseBucket, cfg.SupabaseJournalBucket)
-	tanamanHandler := tanaman.NewHandler(supabaseClient)
+	tanamanHandler := tanaman.NewHandler(supabaseClient, verifier)
 	tanamanRoutes := tanamanHandler.Routes()
 
 	// Wiring modul transaksi sesuai arsitektur modular monolith:
 	// pembayaran <- pesanan (via interface pembayaran.ServiceInterface & pembayaran.OrderStatusUpdater)
-	actorResolver := platformauth.NewSupabaseActorResolver(supabaseClient)
+	actorResolver := platformauth.NewSupabaseActorResolver(supabaseClient, verifier)
+	notifService := notifikasi.NewService(supabaseClient)
+	notifHandler := notifikasi.NewHandler(notifService, actorResolver)
+	tanamanHandler.SetNotifier(notifService)
 	paymentProvider := pembayaran.NewMidtransProvider(cfg.MidtransServerKey, cfg.MidtransIsProduction)
 	paymentMod := pembayaran.NewModule(pembayaran.NewSupabaseRepository(supabaseClient), paymentProvider, actorResolver)
 	orderMod := pesanan.NewModule(pesanan.NewSupabaseRepository(supabaseClient), paymentMod.Service, actorResolver, cfg.PesananBatasBayarMenit)
+	orderMod.Service.SetNotifier(notifService)
 	paymentMod.Service.SetOrderUpdater(orderMod.Service)
 	jurnalHandler := jurnal.NewHandler(jurnal.NewService(jurnal.NewSupabaseRepository(supabaseClient)), actorResolver)
 	tokoHandler := toko.NewHandler(toko.NewService(toko.NewSupabaseRepository(supabaseClient)), actorResolver)
@@ -118,6 +123,7 @@ func main() {
 	orderMod.Handler.RegisterRoutes(mux)
 	jurnalHandler.RegisterRoutes(mux)
 	tokoHandler.RegisterRoutes(mux)
+	notifHandler.RegisterRoutes(mux)
 
 	scheduler.Start(ctx, "release-expired-pesanan", 1*time.Minute, orderMod.Service.ReleaseExpiredOrders)
 

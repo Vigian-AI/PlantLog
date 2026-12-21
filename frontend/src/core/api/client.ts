@@ -51,6 +51,7 @@ type TokenProvider = () => Promise<string | null> | string | null;
 
 let customTokenProvider: TokenProvider | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
 
 export function setAuthTokenProvider(provider: TokenProvider | null) {
   customTokenProvider = provider;
@@ -68,9 +69,15 @@ export function isApiConfigured(): boolean {
   return getApiBaseUrl().length > 0;
 }
 
-async function resolveAccessToken(): Promise<string | null> {
+async function resolveAccessToken(explicitToken?: string): Promise<string | null> {
+  if (explicitToken && explicitToken.trim()) {
+    return explicitToken.trim();
+  }
   if (customTokenProvider) {
-    return customTokenProvider();
+    const provided = await customTokenProvider();
+    if (provided && provided.trim()) {
+      return provided.trim();
+    }
   }
   if (!isSupabaseConfigured) {
     return null;
@@ -79,11 +86,39 @@ async function resolveAccessToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
+async function refreshAccessToken(): Promise<string | null> {
+  if (!isSupabaseConfigured) {
+    return null;
+  }
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+  inFlightRefresh = (async () => {
+    try {
+      const { data: current } = await supabase.auth.getSession();
+      if (!current.session?.refresh_token) {
+        return current.session?.access_token ?? null;
+      }
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data.session?.access_token) {
+        return null;
+      }
+      return data.session.access_token;
+    } catch {
+      return null;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+  return inFlightRefresh;
+}
+
 export type RequestOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
   headers?: Record<string, string>;
   skipAuth?: boolean;
+  token?: string;
   query?: Record<string, string | number | boolean | undefined | null>;
 };
 
@@ -108,36 +143,13 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return url.toString();
 }
 
-async function executeRequest<T, M = unknown>(
+async function sendHttpRequest(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  path: string,
-  body?: unknown,
-  options: RequestOptions = {},
-): Promise<ApiEnvelope<T, M>> {
-  const url = buildUrl(path, options.query);
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...options.headers,
-  };
-
-  if (!options.skipAuth) {
-    const token = await resolveAccessToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  }
-
-  let requestBody: BodyInit | undefined;
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  if (body !== undefined) {
-    if (isFormData) {
-      requestBody = body;
-    } else {
-      headers['Content-Type'] = 'application/json';
-      requestBody = JSON.stringify(body);
-    }
-  }
-
+  url: string,
+  headers: Record<string, string>,
+  requestBody: BodyInit | undefined,
+  options: RequestOptions,
+): Promise<Response> {
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let timedOut = false;
@@ -157,9 +169,8 @@ async function executeRequest<T, M = unknown>(
     }
   }
 
-  let response: Response;
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       method,
       headers,
       body: requestBody,
@@ -185,6 +196,54 @@ async function executeRequest<T, M = unknown>(
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', onCallerAbort);
   }
+}
+
+async function executeRequest<T, M = unknown>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+  options: RequestOptions = {},
+): Promise<ApiEnvelope<T, M>> {
+  const url = buildUrl(path, options.query);
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...options.headers,
+  };
+
+  let usedToken: string | null = null;
+  if (!options.skipAuth) {
+    usedToken = await resolveAccessToken(options.token);
+    if (usedToken) {
+      headers.Authorization = `Bearer ${usedToken}`;
+    }
+  }
+
+  let requestBody: BodyInit | undefined;
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined) {
+    if (isFormData) {
+      requestBody = body;
+    } else {
+      headers['Content-Type'] = 'application/json';
+      requestBody = JSON.stringify(body);
+    }
+  }
+
+  let response = await sendHttpRequest(method, url, headers, requestBody, options);
+
+  // If the server returned 401 on an authenticated request, try refreshing the
+  // Supabase session once and retry before treating it as unauthorized.
+  if (response.status === 401 && !options.skipAuth) {
+    const refreshedToken = await refreshAccessToken();
+    if (refreshedToken && refreshedToken !== usedToken) {
+      const retryHeaders = {
+        ...headers,
+        Authorization: `Bearer ${refreshedToken}`,
+      };
+      response = await sendHttpRequest(method, url, retryHeaders, requestBody, options);
+      usedToken = refreshedToken;
+    }
+  }
 
   let payload: ApiEnvelope<T, M> | null = null;
   try {
@@ -194,7 +253,7 @@ async function executeRequest<T, M = unknown>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !options.skipAuth && unauthorizedHandler) {
+    if (response.status === 401 && !options.skipAuth && usedToken && unauthorizedHandler) {
       unauthorizedHandler();
     }
 
@@ -268,16 +327,13 @@ export async function apiRequest<T>(
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     token?: string;
+    skipAuth?: boolean;
     signal?: AbortSignal;
   } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
-  }
   const res = await executeRequest<T>(options.method ?? 'GET', path, options.body, {
-    headers,
-    skipAuth: Boolean(options.token),
+    token: options.token,
+    skipAuth: options.skipAuth,
     signal: options.signal,
   });
   return res.data;

@@ -69,6 +69,19 @@ func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req Up
 		return Profile{}, fmt.Errorf("%w: nama toko, alamat, dan nomor HP wajib diisi", ErrValidation)
 	}
 
+	kurir := req.KurirAktif
+	if len(kurir) == 0 {
+		kurir = []string{"jne", "sicepat", "jnt"}
+	}
+	packing := req.PackingAktif
+	if len(packing) == 0 {
+		packing = []string{"standar", "kardus", "kayu"}
+	}
+	estimasi := strings.TrimSpace(req.EstimasiProses)
+	if estimasi == "" {
+		estimasi = "1-2 hari kerja"
+	}
+
 	profile, err := s.repo.Upsert(ctx, Profile{
 		PemilikID:         actor.UserID,
 		NamaToko:          nama,
@@ -79,6 +92,9 @@ func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req Up
 		QRISInfo:          strings.TrimSpace(req.QRISInfo),
 		AktifAmbilSendiri: req.AktifAmbilSendiri,
 		CatatanPickup:     strings.TrimSpace(req.CatatanPickup),
+		KurirAktif:        kurir,
+		PackingAktif:      packing,
+		EstimasiProses:    estimasi,
 	})
 	if err != nil {
 		return Profile{}, err

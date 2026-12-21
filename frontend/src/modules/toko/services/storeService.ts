@@ -21,7 +21,7 @@ export async function getStoreProfile(token?: string): Promise<StoreProfile> {
     return { ...localStoreProfile };
   }
   try {
-    return await apiRequest<StoreProfile>('/toko', { method: 'GET', token });
+    return await apiRequest<StoreProfile>('/toko', { method: 'GET', token, skipAuth: true });
   } catch (err) {
     if (isApiNetworkError(err)) {
       return { ...localStoreProfile };
@@ -96,6 +96,7 @@ export async function getPublicStoreProfile(pemilikId: string): Promise<StorePro
   try {
     return await apiRequest<StoreProfile>(`/toko/${encodeURIComponent(pemilikId)}`, {
       method: 'GET',
+      skipAuth: true,
     });
   } catch (err) {
     if (isApiNetworkError(err)) {
@@ -112,7 +113,10 @@ export async function searchStores(search: string): Promise<StoreProfile[]> {
   }
   try {
     const query = q ? `?search=${encodeURIComponent(q)}` : '';
-    return await apiRequest<StoreProfile[]>(`/toko/daftar${query}`, { method: 'GET' });
+    return await apiRequest<StoreProfile[]>(`/toko/daftar${query}`, {
+      method: 'GET',
+      skipAuth: true,
+    });
   } catch (err) {
     if (isApiNetworkError(err)) {
       return [];

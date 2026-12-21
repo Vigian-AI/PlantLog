@@ -76,6 +76,56 @@ export async function signOutSession() {
   }
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  assertSupabaseConfigured();
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) {
+    throw new Error('Alamat email wajib diisi.');
+  }
+  const redirectTo =
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? `${window.location.origin}/reset-password`
+      : 'plantlog://reset-password';
+
+  const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+    redirectTo,
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+}
+
+export async function verifyPasswordResetOtp(email: string, otp: string) {
+  assertSupabaseConfigured();
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanOtp = otp.trim();
+  if (!cleanEmail || !cleanOtp) {
+    throw new Error('Email dan kode verifikasi wajib diisi.');
+  }
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanOtp,
+    type: 'recovery',
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+  return data.session;
+}
+
+export async function updatePassword(newPassword: string): Promise<void> {
+  assertSupabaseConfigured();
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('Kata sandi baru minimal 6 karakter.');
+  }
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+  if (error) {
+    throw new Error(translateAuthError(error.message));
+  }
+}
+
 export async function fetchMe(): Promise<Profile> {
   return api.get<Profile>('/me');
 }
@@ -97,6 +147,18 @@ function translateAuthError(message: string): string {
   }
   if (lower.includes('password should be at least')) {
     return 'Kata sandi minimal 6 karakter.';
+  }
+  if (lower.includes('new password should be different')) {
+    return 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
+  }
+  if (lower.includes('rate limit') || lower.includes('for security purposes')) {
+    return 'Terlalu banyak permintaan. Tunggu sebentar sebelum mencoba lagi.';
+  }
+  if (lower.includes('token has expired') || lower.includes('invalid') && lower.includes('otp')) {
+    return 'Kode atau tautan verifikasi tidak valid atau sudah kedaluwarsa.';
+  }
+  if (lower.includes('auth session missing')) {
+    return 'Sesi pemulihan tidak ditemukan. Silakan minta tautan reset baru.';
   }
   return message;
 }

@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react';
-import { api, apiRequest, getApiUrl, isApiNetworkError } from '../../../core/api/client';
-import { previewPlants } from '../data/previewPlants';
+import { ApiError, api, apiRequest, getApiUrl } from '../../../core/api/client';
 import type { CreatePlantPayload, Plant } from '../types';
 
-let localCatalog: Plant[] = [...previewPlants];
+let localCatalog: Plant[] = [];
+let catalogVersion = 0;
 const catalogListeners = new Set<() => void>();
 
-function emitCatalogChange() {
+function emitCatalogChange(bumpVersion = false) {
+  if (bumpVersion) {
+    catalogVersion += 1;
+  }
   for (const listener of catalogListeners) {
     listener();
   }
@@ -14,6 +17,10 @@ function emitCatalogChange() {
 
 export function getLocalCatalog(): Plant[] {
   return localCatalog;
+}
+
+export function getCatalogVersion(): number {
+  return catalogVersion;
 }
 
 export function useLocalCatalog(): Plant[] {
@@ -26,10 +33,55 @@ export function useLocalCatalog(): Plant[] {
     getLocalCatalog,
   );
 }
+
+export function useCatalogVersion(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      catalogListeners.add(listener);
+      return () => catalogListeners.delete(listener);
+    },
+    getCatalogVersion,
+    getCatalogVersion,
+  );
+}
+
+function upsertPlantInCache(plant: Plant, prepend = false) {
+  if (!plant?.id) return;
+  const exists = localCatalog.some((item) => item.id === plant.id);
+  if (exists) {
+    localCatalog = localCatalog.map((item) => (item.id === plant.id ? { ...item, ...plant } : item));
+  } else {
+    localCatalog = prepend ? [plant, ...localCatalog] : [...localCatalog, plant];
+  }
+}
+
+function mergePlantsIntoCache(plants: Plant[], replaceAll = false) {
+  if (replaceAll) {
+    localCatalog = [...plants];
+    emitCatalogChange(false);
+    return;
+  }
+  for (const plant of plants) {
+    upsertPlantInCache(plant);
+  }
+  emitCatalogChange(false);
+}
+
+function unwrapSinglePlant(raw: Plant | Plant[]): Plant {
+  if (Array.isArray(raw)) {
+    const first = raw[0];
+    if (!first) {
+      throw new Error('Server tidak mengembalikan data produk.');
+    }
+    return first;
+  }
+  return raw;
+}
+
 export async function fetchCatalog(
   _apiUrl: string,
   search: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
   penjualId?: string,
 ): Promise<Plant[]> {
   const data = await api.get<Plant[]>('/tanaman', {
@@ -46,7 +98,36 @@ export async function fetchCatalog(
   if (!Array.isArray(data)) {
     throw new Error('Format data katalog dari server tidak valid.');
   }
+  mergePlantsIntoCache(data, !search.trim() && !penjualId);
   return data;
+}
+
+export async function fetchPlantById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Plant | null> {
+  if (!id.trim()) {
+    return null;
+  }
+  if (!getApiUrl()) {
+    return localCatalog.find((p) => p.id === id) ?? null;
+  }
+  try {
+    const plant = await api.get<Plant>(`/tanaman/${encodeURIComponent(id)}`, {
+      signal,
+      skipAuth: true,
+    });
+    if (plant?.id) {
+      upsertPlantInCache(plant);
+      emitCatalogChange(false);
+    }
+    return plant ?? null;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 export function getPlantPhotos(plant: Pick<Plant, 'foto_tanaman' | 'galeri_foto'>): string[] {
@@ -77,7 +158,7 @@ export function updatePlantPhotos(plantId: string, photos: string[]): Plant | nu
     return item;
   });
   if (updated) {
-    emitCatalogChange();
+    emitCatalogChange(true);
   }
   return updated;
 }
@@ -87,47 +168,37 @@ export async function createPlant(
   token?: string,
 ): Promise<Plant> {
   const galeri = Array.from(
-    new Set([payload.foto_tanaman, ...(payload.galeri_foto ?? [])].map((u) => u?.trim() ?? '').filter(Boolean)),
+    new Set(
+      [payload.foto_tanaman, ...(payload.galeri_foto ?? [])]
+        .map((u) => u?.trim() ?? '')
+        .filter(Boolean),
+    ),
   );
   const coverPhoto = galeri[0] || undefined;
 
-  const createLocal = () => {
-    const newPlant: Plant = {
-      id: `plant-local-${Date.now()}`,
-      nama_tanaman: payload.nama_tanaman,
-      harga: payload.harga,
-      stok_pot: payload.stok_pot,
-      tingkat_kesulitan: payload.tingkat_kesulitan,
-      foto_tanaman: coverPhoto,
-      galeri_foto: galeri,
-      deskripsi: payload.deskripsi,
-      kode_spesimen: payload.kode_spesimen,
-    };
-    localCatalog = [newPlant, ...localCatalog];
-    emitCatalogChange();
-    return newPlant;
-  };
-
   if (!getApiUrl()) {
-    return createLocal();
+    throw new Error('EXPO_PUBLIC_API_URL belum dikonfigurasi.');
   }
-  try {
-    const { galeri_foto: _omitGallery, ...remoteBody } = payload;
-    const created = await apiRequest<Plant>('/tanaman', {
-      method: 'POST',
-      body: { ...remoteBody, foto_tanaman: coverPhoto },
-      token,
-    });
-    const merged: Plant = { ...created, galeri_foto: galeri };
-    localCatalog = [merged, ...localCatalog];
-    emitCatalogChange();
-    return merged;
-  } catch (err) {
-    if (isApiNetworkError(err)) {
-      return createLocal();
-    }
-    throw err;
-  }
+
+  const raw = await apiRequest<Plant | Plant[]>('/tanaman', {
+    method: 'POST',
+    body: {
+      ...payload,
+      foto_tanaman: coverPhoto,
+      galeri_foto: galeri.length > 0 ? galeri : undefined,
+    },
+    token,
+  });
+  const created = unwrapSinglePlant(raw);
+  const merged: Plant = {
+    ...created,
+    foto_tanaman: created.foto_tanaman ?? coverPhoto,
+    galeri_foto:
+      created.galeri_foto && created.galeri_foto.length > 0 ? created.galeri_foto : galeri,
+  };
+  upsertPlantInCache(merged, true);
+  emitCatalogChange(true);
+  return merged;
 }
 
 export async function updatePlant(
@@ -135,66 +206,29 @@ export async function updatePlant(
   patch: Partial<CreatePlantPayload>,
   token?: string,
 ): Promise<Plant> {
-  const applyLocal = (): Plant => {
-    let updated: Plant | null = null;
-    localCatalog = localCatalog.map((item) => {
-      if (item.id === id) {
-        updated = { ...item, ...patch };
-        return updated;
-      }
-      return item;
-    });
-    if (!updated) {
-      throw new Error('Produk tidak ditemukan.');
-    }
-    emitCatalogChange();
-    return updated;
-  };
-
   if (!getApiUrl()) {
-    return applyLocal();
+    throw new Error('EXPO_PUBLIC_API_URL belum dikonfigurasi.');
   }
-  try {
-    const { galeri_foto: _omit, ...remotePatch } = patch;
-    const updated = await apiRequest<Plant>(`/tanaman/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: remotePatch,
-      token,
-    });
-    localCatalog = localCatalog.map((item) =>
-      item.id === id ? { ...item, ...updated } : item,
-    );
-    emitCatalogChange();
-    return updated;
-  } catch (err) {
-    if (isApiNetworkError(err)) {
-      return applyLocal();
-    }
-    throw err;
-  }
+
+  const raw = await apiRequest<Plant | Plant[]>(`/tanaman/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: patch,
+    token,
+  });
+  const updated = unwrapSinglePlant(raw);
+  upsertPlantInCache(updated);
+  emitCatalogChange(true);
+  return updated;
 }
 
 export async function deletePlant(id: string, token?: string): Promise<void> {
-  const removeLocal = () => {
-    localCatalog = localCatalog.filter((item) => item.id !== id);
-    emitCatalogChange();
-  };
-
   if (!getApiUrl()) {
-    removeLocal();
-    return;
+    throw new Error('EXPO_PUBLIC_API_URL belum dikonfigurasi.');
   }
-  try {
-    await apiRequest<unknown>(`/tanaman/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      token,
-    });
-    removeLocal();
-  } catch (err) {
-    if (isApiNetworkError(err)) {
-      removeLocal();
-      return;
-    }
-    throw err;
-  }
+  await apiRequest<unknown>(`/tanaman/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token,
+  });
+  localCatalog = localCatalog.filter((item) => item.id !== id);
+  emitCatalogChange(true);
 }

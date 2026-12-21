@@ -10,7 +10,7 @@ import { Card, Button, Screen } from '../../../shared/ui';
 import { useAuth } from '../hooks/AuthProvider';
 
 type AuthShellProps = {
-  mode: 'login' | 'register';
+  mode: 'login' | 'register' | 'forgot' | 'reset';
   headline: string;
   description: string;
   children: ReactNode;
@@ -64,60 +64,73 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
             </Text>
           </View>
 
-          {/* Segmented Auth Mode Switcher */}
-          <View className="mt-5 flex-row rounded-2xl bg-paper/10 p-1">
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'login' }}
-              onPress={() => {
-                if (mode !== 'login') router.replace('/(auth)/login');
-              }}
-              className={cn(
-                'min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl',
-                mode === 'login' ? 'bg-paper' : 'bg-transparent',
-              )}
-            >
-              <Ionicons
-                name="log-in-outline"
-                size={16}
-                color={mode === 'login' ? '#1C2A22' : '#FBF7EC'}
-              />
-              <Text
+          {/* Segmented Auth Mode Switcher or Back to Login */}
+          {mode === 'login' || mode === 'register' ? (
+            <View className="mt-5 flex-row rounded-2xl bg-paper/10 p-1">
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === 'login' }}
+                onPress={() => {
+                  if (mode !== 'login') router.replace('/(auth)/login');
+                }}
                 className={cn(
-                  'font-bold text-[13px]',
-                  mode === 'login' ? 'text-ink' : 'text-paper/80',
+                  'min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl',
+                  mode === 'login' ? 'bg-paper' : 'bg-transparent',
                 )}
               >
-                Masuk
-              </Text>
-            </Pressable>
+                <Ionicons
+                  name="log-in-outline"
+                  size={16}
+                  color={mode === 'login' ? '#1C2A22' : '#FBF7EC'}
+                />
+                <Text
+                  className={cn(
+                    'font-bold text-[13px]',
+                    mode === 'login' ? 'text-ink' : 'text-paper/80',
+                  )}
+                >
+                  Masuk
+                </Text>
+              </Pressable>
 
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'register' }}
-              onPress={() => {
-                if (mode !== 'register') router.replace('/(auth)/register');
-              }}
-              className={cn(
-                'min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl',
-                mode === 'register' ? 'bg-paper' : 'bg-transparent',
-              )}
-            >
-              <Ionicons
-                name="person-add-outline"
-                size={16}
-                color={mode === 'register' ? '#1C2A22' : '#FBF7EC'}
-              />
-              <Text
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === 'register' }}
+                onPress={() => {
+                  if (mode !== 'register') router.replace('/(auth)/register');
+                }}
                 className={cn(
-                  'font-bold text-[13px]',
-                  mode === 'register' ? 'text-ink' : 'text-paper/80',
+                  'min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl',
+                  mode === 'register' ? 'bg-paper' : 'bg-transparent',
                 )}
               >
-                Daftar Baru
+                <Ionicons
+                  name="person-add-outline"
+                  size={16}
+                  color={mode === 'register' ? '#1C2A22' : '#FBF7EC'}
+                />
+                <Text
+                  className={cn(
+                    'font-bold text-[13px]',
+                    mode === 'register' ? 'text-ink' : 'text-paper/80',
+                  )}
+                >
+                  Daftar Baru
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/(auth)/login')}
+              className="mt-5 min-h-11 flex-row items-center justify-center gap-1.5 rounded-2xl bg-paper/15 px-4 active:opacity-80"
+            >
+              <Ionicons name="arrow-back" size={16} color="#FBF7EC" />
+              <Text className="font-bold text-[13px] text-paper">
+                Kembali ke Halaman Masuk
               </Text>
             </Pressable>
-          </View>
+          )}
         </View>
   );
 

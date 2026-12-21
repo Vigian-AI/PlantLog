@@ -18,7 +18,7 @@ export const supabase: SupabaseClient = createClient(
       storage: asyncStorageAdapter,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,
+      detectSessionInUrl: Platform.OS === 'web' && typeof window !== 'undefined',
     },
   },
 );

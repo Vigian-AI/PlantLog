@@ -19,7 +19,7 @@ import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { addToCart, useCart } from '../../pesanan/services/cartStore';
-import { fetchCatalog, useLocalCatalog } from '../../tanaman/services/catalog';
+import { fetchCatalog, useCatalogVersion } from '../../tanaman/services/catalog';
 import type { Plant } from '../../tanaman/types';
 import { getPublicStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
@@ -33,7 +33,7 @@ export function EtalaseTokoScreen() {
   const { isTablet, isWideTablet } = useResponsive();
   const numColumns = isWideTablet ? 4 : isTablet ? 3 : 2;
   const { items: cartItems, totalCount } = useCart();
-  const localCatalog = useLocalCatalog();
+  const catalogVersion = useCatalogVersion();
 
   const [store, setStore] = useState<StoreProfile | null>(null);
   const [plants, setPlants] = useState<Plant[]>([]);
@@ -46,36 +46,20 @@ export function EtalaseTokoScreen() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    setLoading(true);
-    setStoreError('');
-    setStoreNotFound(false);
     const apiUrl = getApiUrl();
     const isOfficialFallback = !ownerId || ownerId === 'plantlog-official';
 
-    const filterLocal = (storeData: StoreProfile | null) =>
-      localCatalog.filter((p) => {
-        if (isOfficialFallback) {
-          return !p.penjual_id || p.penjual_id === 'plantlog-official';
-        }
-        if (p.penjual_id === ownerId) return true;
-        if (storeData?.nama_toko && p.nama_toko === storeData.nama_toko) return true;
-        return false;
-      });
-
-    const loadPlants = async (storeData: StoreProfile | null): Promise<Plant[]> => {
+    const loadPlants = async (): Promise<Plant[]> => {
       if (apiUrl) {
         try {
-          const remote = await fetchCatalog(
+          return await fetchCatalog(
             apiUrl,
             search,
             controller.signal,
             isOfficialFallback ? undefined : ownerId,
           );
-          if (remote.length > 0) {
-            return remote;
-          }
         } catch {
-          // Lanjut ke fallback Supabase / katalog lokal
+          // Lanjut ke fallback Supabase
         }
       }
 
@@ -84,7 +68,7 @@ export function EtalaseTokoScreen() {
           let query = supabase
             .from('tanaman')
             .select(
-              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
+              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,kode_spesimen,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
             )
             .eq('aktif', true);
           if (!isOfficialFallback) {
@@ -94,18 +78,23 @@ export function EtalaseTokoScreen() {
             query = query.ilike('nama_tanaman', `%${search.trim()}%`);
           }
           const { data } = await query.limit(50);
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             return data as Plant[];
           }
         } catch {
-          // Lanjut ke katalog lokal
+          // Kembalikan kosong bila gagal
         }
       }
 
-      return filterLocal(storeData);
+      return [];
     };
 
     const loadAll = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      setLoading(true);
+      setStoreError('');
+      setStoreNotFound(false);
       let storeData: StoreProfile | null = null;
       if (!isOfficialFallback) {
         try {
@@ -124,7 +113,7 @@ export function EtalaseTokoScreen() {
           );
         }
       }
-      const plantData = await loadPlants(storeData);
+      const plantData = await loadPlants();
       if (!active) return;
       setStore(storeData);
       setPlants(plantData);
@@ -138,7 +127,7 @@ export function EtalaseTokoScreen() {
       active = false;
       controller.abort();
     };
-  }, [localCatalog, ownerId, reloadTick, search]);
+  }, [catalogVersion, ownerId, reloadTick, search]);
 
   const visiblePlants = useMemo(() => {
     if (!search.trim()) return plants;

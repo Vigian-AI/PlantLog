@@ -1,6 +1,7 @@
 package tanaman
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -13,14 +14,32 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,kode_spesimen,kategori,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
+
+type TokenVerifier interface {
+	Verify(ctx context.Context, token string) (userID string, email string, err error)
+}
+
+type Notifier interface {
+	Notify(ctx context.Context, userID, kategori, judul, pesan, referensiID, route string)
+}
 
 type Handler struct {
 	supabase *supabase.Client
+	verifier TokenVerifier
+	notifier Notifier
 }
 
-func NewHandler(client *supabase.Client) *Handler {
-	return &Handler{supabase: client}
+func NewHandler(client *supabase.Client, verifiers ...TokenVerifier) *Handler {
+	var v TokenVerifier
+	if len(verifiers) > 0 {
+		v = verifiers[0]
+	}
+	return &Handler{supabase: client, verifier: v}
+}
+
+func (h *Handler) SetNotifier(n Notifier) {
+	h.notifier = n
 }
 
 func (h *Handler) Routes() http.Handler {
@@ -119,7 +138,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireSeller(w, r)
+	userID, storeName, ok := h.requireSeller(w, r)
 	if !ok {
 		return
 	}
@@ -128,6 +147,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plant.PenjualID = userID
+	if strings.TrimSpace(plant.NamaToko) == "" && storeName != "" {
+		plant.NamaToko = storeName
+	}
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -139,11 +161,28 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "Gagal menyimpan tanaman di Supabase")
 		return
 	}
-	writeJSON(w, http.StatusCreated, Response{Data: json.RawMessage(result), Meta: nil, Error: nil})
+	var created []Plant
+	if err := json.Unmarshal(result, &created); err != nil || len(created) == 0 {
+		log.Printf("tanaman.create decode representation error (user=%s): %v", userID, err)
+		writeError(w, http.StatusBadGateway, "Respons penyimpanan tanaman tidak valid")
+		return
+	}
+	if h.notifier != nil {
+		h.notifier.Notify(
+			r.Context(),
+			userID,
+			"info",
+			"Produk baru ditambahkan",
+			created[0].NamaTanaman+" berhasil dipublikasikan ke katalog toko Anda.",
+			created[0].ID,
+			"/tanaman/"+created[0].ID,
+		)
+	}
+	writeJSON(w, http.StatusCreated, Response{Data: created[0], Meta: nil, Error: nil})
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireSeller(w, r)
+	userID, storeName, ok := h.requireSeller(w, r)
 	if !ok {
 		return
 	}
@@ -152,6 +191,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plant.PenjualID = userID
+	if strings.TrimSpace(plant.NamaToko) == "" && storeName != "" {
+		plant.NamaToko = storeName
+	}
 	body, err := json.Marshal(plant)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Gagal menyiapkan data tanaman")
@@ -168,15 +210,59 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "Gagal memperbarui tanaman di Supabase")
 		return
 	}
-	if emptyArray(result) {
+	var updated []Plant
+	if err := json.Unmarshal(result, &updated); err != nil {
+		log.Printf("tanaman.update decode representation error (id=%s, user=%s): %v", r.PathValue("id"), userID, err)
+		writeError(w, http.StatusBadGateway, "Respons pembaruan tanaman tidak valid")
+		return
+	}
+	if len(updated) == 0 {
 		writeError(w, http.StatusNotFound, "Tanaman tidak ditemukan atau bukan milik toko Anda")
 		return
 	}
-	writeJSON(w, http.StatusOK, Response{Data: json.RawMessage(result), Meta: nil, Error: nil})
+	if h.notifier != nil && updated[0].StokPot > 0 {
+		h.notifyWishlistRestock(r.Context(), updated[0])
+	}
+	writeJSON(w, http.StatusOK, Response{Data: updated[0], Meta: nil, Error: nil})
+}
+
+func (h *Handler) notifyWishlistRestock(ctx context.Context, plant Plant) {
+	if plant.ID == "" {
+		return
+	}
+	query := url.Values{
+		"select":     {"user_id"},
+		"tanaman_id": {"eq." + plant.ID},
+		"limit":      {"100"},
+	}
+	body, _, err := h.supabase.Get(ctx, "wishlist", query, "")
+	if err != nil {
+		return
+	}
+	var rows []struct {
+		UserID string `json:"user_id"`
+	}
+	if json.Unmarshal(body, &rows) != nil {
+		return
+	}
+	for _, row := range rows {
+		if row.UserID == "" || row.UserID == plant.PenjualID {
+			continue
+		}
+		h.notifier.Notify(
+			ctx,
+			row.UserID,
+			"restock",
+			plant.NamaTanaman+" tersedia kembali",
+			"Stok tanaman di wishlist Anda diperbarui ("+strconv.Itoa(plant.StokPot)+" pot tersedia).",
+			plant.ID,
+			"/tanaman/"+plant.ID,
+		)
+	}
 }
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.requireSeller(w, r)
+	userID, _, ok := h.requireSeller(w, r)
 	if !ok {
 		return
 	}
@@ -203,36 +289,63 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, Response{Data: map[string]bool{"deactivated": true}, Meta: nil, Error: nil})
 }
 
-func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) (string, bool) {
-	token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-	if token == "" || token == r.Header.Get("Authorization") {
+func (h *Handler) requireSeller(w http.ResponseWriter, r *http.Request) (string, string, bool) {
+	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(authHeader) < 7 || !strings.EqualFold(authHeader[:7], "bearer ") {
 		writeError(w, http.StatusUnauthorized, "Login diperlukan")
-		return "", false
+		return "", "", false
+	}
+	token := strings.TrimSpace(authHeader[7:])
+	if token == "" {
+		writeError(w, http.StatusUnauthorized, "Login diperlukan")
+		return "", "", false
 	}
 
-	userID, err := h.supabase.UserID(r.Context(), token)
-	if err != nil {
+	var userID string
+	var err error
+	if h.verifier != nil {
+		userID, _, err = h.verifier.Verify(r.Context(), token)
+	}
+	if userID == "" {
+		userID, err = h.supabase.UserID(r.Context(), token)
+	}
+	if err != nil || userID == "" {
 		writeError(w, http.StatusUnauthorized, "Sesi login tidak valid atau telah berakhir")
-		return "", false
+		return "", "", false
 	}
 	query := url.Values{"select": {"peran"}, "id": {"eq." + userID}, "limit": {"1"}}
 	body, _, err := h.supabase.Get(r.Context(), "profiles", query, "")
 	if err != nil {
 		log.Printf("tanaman.requireSeller supabase profile error (user=%s): %v", userID, err)
 		writeError(w, http.StatusBadGateway, "Gagal memverifikasi peran pengguna")
-		return "", false
+		return "", "", false
 	}
 	var profiles []Profile
 	if err := json.Unmarshal(body, &profiles); err != nil {
 		log.Printf("tanaman.requireSeller decode profile error (user=%s): %v", userID, err)
 		writeError(w, http.StatusBadGateway, "Respons profil Supabase tidak valid")
-		return "", false
+		return "", "", false
 	}
-	if len(profiles) == 0 || profiles[0].Peran != "penjual" {
+	isSeller := len(profiles) > 0 && profiles[0].Peran == "penjual"
+
+	// Look up the seller's store name (also confirms seller status if toko_profil exists).
+	storeName := ""
+	storeQuery := url.Values{"select": {"nama_toko"}, "pemilik_id": {"eq." + userID}, "limit": {"1"}}
+	if storeBody, _, storeErr := h.supabase.Get(r.Context(), "toko_profil", storeQuery, ""); storeErr == nil {
+		var stores []struct {
+			NamaToko string `json:"nama_toko"`
+		}
+		if json.Unmarshal(storeBody, &stores) == nil && len(stores) > 0 {
+			storeName = strings.TrimSpace(stores[0].NamaToko)
+			isSeller = true
+		}
+	}
+
+	if !isSeller {
 		writeError(w, http.StatusForbidden, "Akses khusus penjual")
-		return "", false
+		return "", "", false
 	}
-	return userID, true
+	return userID, storeName, true
 }
 
 func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {

@@ -116,9 +116,9 @@ func ParsePagination(r *http.Request, defaultLimit, maxLimit int) (page, limit, 
 
 // BearerToken extracts the Bearer token from the Authorization header.
 func BearerToken(r *http.Request) string {
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
+	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	if len(authHeader) < 7 || !strings.EqualFold(authHeader[:7], "bearer ") {
 		return ""
 	}
-	return strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	return strings.TrimSpace(authHeader[7:])
 }

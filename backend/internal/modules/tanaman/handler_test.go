@@ -115,6 +115,8 @@ func TestCreateRequiresSellerRole(t *testing.T) {
 				t.Errorf("service token was not used for profile lookup")
 			}
 			_, _ = w.Write([]byte(`[{"peran":"pembeli"}]`))
+		case "/rest/v1/toko_profil":
+			_, _ = w.Write([]byte(`[]`))
 		case "/rest/v1/tanaman":
 			createCalled = true
 		default:
@@ -160,6 +162,8 @@ func TestUpdateAndRemoveEnforceSellerOwnershipAndSelectGaleriFoto(t *testing.T) 
 			_, _ = w.Write([]byte(`{"id":"seller-1"}`))
 		case "/rest/v1/profiles":
 			_, _ = w.Write([]byte(`[{"peran":"penjual"}]`))
+		case "/rest/v1/toko_profil":
+			_, _ = w.Write([]byte(`[{"nama_toko":"Kebun Nusantara"}]`))
 		case "/rest/v1/tanaman":
 			lastQueryPenjualID = r.URL.Query().Get("penjual_id")
 			lastQuerySelect = r.URL.Query().Get("select")
@@ -195,6 +199,18 @@ func TestUpdateAndRemoveEnforceSellerOwnershipAndSelectGaleriFoto(t *testing.T) 
 	}
 	if lastBody.PenjualID != "seller-1" {
 		t.Fatalf("expected body penjual_id forced to seller-1, got %q", lastBody.PenjualID)
+	}
+	if lastBody.NamaToko != "Kebun Nusantara" {
+		t.Fatalf("expected nama_toko auto-populated from toko_profil, got %q", lastBody.NamaToko)
+	}
+	var updateResp struct {
+		Data Plant `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &updateResp); err != nil {
+		t.Fatalf("expected single Plant object in data envelope, got %s: %v", rec.Body.String(), err)
+	}
+	if updateResp.Data.ID != "plant-1" {
+		t.Fatalf("expected returned plant id plant-1, got %q", updateResp.Data.ID)
 	}
 
 	// PUT & DELETE on another seller's plant returns 404 when Supabase returns []

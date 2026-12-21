@@ -18,10 +18,15 @@ var (
 	ErrValidation = errors.New("data pesanan tidak valid")
 )
 
+type Notifier interface {
+	Notify(ctx context.Context, userID, kategori, judul, pesan, referensiID, route string)
+}
+
 type Service struct {
 	repo           Repository
 	paymentService pembayaran.ServiceInterface
 	paymentExpiry  time.Duration
+	notifier       Notifier
 }
 
 func NewService(repo Repository, paymentService pembayaran.ServiceInterface, paymentExpiryMinutes int) *Service {
@@ -33,6 +38,17 @@ func NewService(repo Repository, paymentService pembayaran.ServiceInterface, pay
 		paymentService: paymentService,
 		paymentExpiry:  time.Duration(paymentExpiryMinutes) * time.Minute,
 	}
+}
+
+func (s *Service) SetNotifier(n Notifier) {
+	s.notifier = n
+}
+
+func (s *Service) notify(ctx context.Context, userID, kategori, judul, pesan, refID, route string) {
+	if s.notifier == nil || strings.TrimSpace(userID) == "" {
+		return
+	}
+	s.notifier.Notify(ctx, userID, kategori, judul, pesan, refID, route)
 }
 
 // PackingFee calculates server-side packing fee so client values are never trusted.
@@ -184,6 +200,27 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		return CheckoutResponse{}, fmt.Errorf("buat transaksi pembayaran: %w", err)
 	}
 
+	s.notify(
+		ctx,
+		actor.UserID,
+		"transaksi",
+		"Selesaikan pembayaran "+order.Kode,
+		"Pesanan Anda menunggu pembayaran sebelum batas waktu berakhir.",
+		order.ID,
+		"/pembayaran/"+order.ID,
+	)
+	if sellerID != "" {
+		s.notify(
+			ctx,
+			sellerID,
+			"transaksi",
+			"Pesanan baru "+order.Kode+" masuk",
+			"Pembeli "+req.AlamatKirim.Penerima+" membuat pesanan baru di toko Anda.",
+			order.ID,
+			"/pesanan/"+order.ID,
+		)
+	}
+
 	return CheckoutResponse{
 		Order:      order,
 		PaymentURL: payment.PaymentURL,
@@ -225,7 +262,14 @@ func (s *Service) CancelOrder(ctx context.Context, actor UserActor, orderID stri
 	if order.Status != StatusMenungguBayar {
 		return ErrInvalidState
 	}
-	return s.repo.CancelAtomic(ctx, orderID, actor.UserID)
+	if err := s.repo.CancelAtomic(ctx, orderID, actor.UserID); err != nil {
+		return err
+	}
+	s.notify(ctx, order.PembeliID, "transaksi", "Pesanan "+order.Kode+" dibatalkan", "Pesanan Anda telah dibatalkan dan stok dikembalikan.", order.ID, "/pesanan/"+order.ID)
+	if order.PenjualID != "" {
+		s.notify(ctx, order.PenjualID, "transaksi", "Pesanan "+order.Kode+" dibatalkan pembeli", "Pesanan telah dibatalkan sebelum pembayaran diselesaikan.", order.ID, "/pesanan/"+order.ID)
+	}
+	return nil
 }
 
 func generateAutoResi(order Order) string {
@@ -261,7 +305,12 @@ func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID str
 	if !strings.EqualFold(order.Kurir, KurirAmbilSendiri) && strings.TrimSpace(order.NoResi) == "" {
 		extra = map[string]any{"no_resi": generateAutoResi(order)}
 	}
-	return s.repo.UpdateStatus(ctx, orderID, StatusDiproses, extra)
+	updated, err := s.repo.UpdateStatus(ctx, orderID, StatusDiproses, extra)
+	if err != nil {
+		return Order{}, err
+	}
+	s.notify(ctx, updated.PembeliID, "transaksi", "Pesanan "+updated.Kode+" sedang disiapkan", "Penjual sedang mengemas tanaman Anda dengan aman.", updated.ID, "/pesanan/"+updated.ID)
+	return updated, nil
 }
 
 func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noResi string) (Order, error) {
@@ -282,7 +331,12 @@ func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noRes
 	if order.Status != StatusDiproses && order.Status != StatusDibayar {
 		return Order{}, ErrInvalidState
 	}
-	return s.repo.UpdateStatus(ctx, orderID, StatusDikirim, map[string]any{"no_resi": noResi})
+	updated, err := s.repo.UpdateStatus(ctx, orderID, StatusDikirim, map[string]any{"no_resi": noResi})
+	if err != nil {
+		return Order{}, err
+	}
+	s.notify(ctx, updated.PembeliID, "transaksi", "Pesanan "+updated.Kode+" telah dikirim", "Kurir telah menerima paket dengan resi "+noResi+".", updated.ID, "/pesanan/"+updated.ID)
+	return updated, nil
 }
 
 func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
@@ -301,7 +355,15 @@ func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID st
 	if order.Status != StatusDikirim && !canCompletePickup {
 		return Order{}, ErrInvalidState
 	}
-	return s.repo.UpdateStatus(ctx, orderID, StatusSelesai, nil)
+	updated, err := s.repo.UpdateStatus(ctx, orderID, StatusSelesai, nil)
+	if err != nil {
+		return Order{}, err
+	}
+	s.notify(ctx, updated.PembeliID, "transaksi", "Pesanan "+updated.Kode+" selesai", "Terima kasih telah berbelanja di PlantLog.", updated.ID, "/pesanan/"+updated.ID)
+	if updated.PenjualID != "" {
+		s.notify(ctx, updated.PenjualID, "transaksi", "Pesanan "+updated.Kode+" telah selesai", "Pembeli telah menyelesaikan pesanan. Dana penjualan tercatat di dompet toko.", updated.ID, "/pesanan/"+updated.ID)
+	}
+	return updated, nil
 }
 
 // ConfirmPayment allows a seller to confirm payment received (tunai, tf, or qris).
@@ -346,13 +408,20 @@ func (s *Service) SubmitClaim(ctx context.Context, actor UserActor, orderID stri
 		return WarrantyClaim{}, ErrInvalidState
 	}
 
-	return s.repo.CreateClaim(ctx, WarrantyClaim{
+	createdClaim, err := s.repo.CreateClaim(ctx, WarrantyClaim{
 		PesananID: orderID,
 		PembeliID: actor.UserID,
 		Catatan:   req.Catatan,
 		FotoBukti: req.FotoBukti,
 		Status:    "diajukan",
 	})
+	if err != nil {
+		return WarrantyClaim{}, err
+	}
+	if order.PenjualID != "" {
+		s.notify(ctx, order.PenjualID, "transaksi", "Klaim garansi pesanan "+order.Kode, "Pembeli mengajukan klaim garansi. Silakan tinjau bukti pada rincian pesanan.", order.ID, "/pesanan/"+order.ID)
+	}
+	return createdClaim, nil
 }
 
 // MarkOrderPaid implements pembayaran.OrderStatusUpdater.
@@ -364,8 +433,14 @@ func (s *Service) MarkOrderPaid(ctx context.Context, orderID string) error {
 	if order.Status == StatusDibayar || order.Status == StatusDiproses || order.Status == StatusDikirim || order.Status == StatusSelesai {
 		return nil
 	}
-	_, err = s.repo.UpdateStatus(ctx, orderID, StatusDibayar, nil)
-	return err
+	if _, err := s.repo.UpdateStatus(ctx, orderID, StatusDibayar, nil); err != nil {
+		return err
+	}
+	s.notify(ctx, order.PembeliID, "transaksi", "Pembayaran "+order.Kode+" diterima", "Pembayaran Anda terkonfirmasi. Penjual akan segera menyiapkan pesanan.", order.ID, "/pesanan/"+order.ID)
+	if order.PenjualID != "" {
+		s.notify(ctx, order.PenjualID, "transaksi", "Pesanan "+order.Kode+" sudah dibayar", "Pembayaran telah diterima. Silakan proses pesanan dari toko Anda.", order.ID, "/pesanan/"+order.ID)
+	}
+	return nil
 }
 
 func (s *Service) ReleaseExpiredOrders(ctx context.Context) error {

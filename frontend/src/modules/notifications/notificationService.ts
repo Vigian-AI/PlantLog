@@ -1,8 +1,8 @@
+import { apiRequest, getApiUrl } from '../../core/api/client';
 import { asyncStorageAdapter } from '../../core/supabase/storage';
 import type { Icon3DName } from '../../shared/ui';
 import { listOrders } from '../pesanan/services/orderService';
 import type { Order } from '../pesanan/types';
-import { getLocalCatalog } from '../tanaman/services/catalog';
 
 export type NotifCategory = 'transaksi' | 'restock' | 'info';
 
@@ -11,17 +11,32 @@ export type NotificationItem = {
   category: NotifCategory;
   tag: string;
   date: string;
+  createdAtMs: number;
   title: string;
   body: string;
   previewTitle?: string;
   previewSubtitle?: string;
   icon: Icon3DName;
   route?: string;
+  isRemote?: boolean;
+  read?: boolean;
+};
+
+type RemoteNotification = {
+  id: string;
+  user_id: string;
+  kategori: NotifCategory;
+  judul: string;
+  pesan: string;
+  referensi_id?: string;
+  route?: string;
+  dibaca: boolean;
+  created_at: string;
 };
 
 const readStorageKey = (userId: string) => `plantlog_read_notifs_${userId}`;
 
-function formatOrderDate(iso: string): string {
+function formatNotifDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Baru saja';
   return date.toLocaleString('id-ID', {
@@ -32,9 +47,44 @@ function formatOrderDate(iso: string): string {
   });
 }
 
+function parseTimeMs(iso?: string): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function mapRemoteNotif(row: RemoteNotification): NotificationItem {
+  const category: NotifCategory =
+    row.kategori === 'transaksi' || row.kategori === 'restock' ? row.kategori : 'info';
+  const tagMap: Record<NotifCategory, string> = {
+    transaksi: 'TRANSAKSI',
+    restock: 'RESTOCK',
+    info: 'INFO',
+  };
+  const iconMap: Record<NotifCategory, Icon3DName> = {
+    transaksi: 'receipt',
+    restock: 'plant',
+    info: 'bell',
+  };
+  return {
+    id: row.id,
+    category,
+    tag: tagMap[category],
+    date: formatNotifDate(row.created_at),
+    createdAtMs: parseTimeMs(row.created_at),
+    title: row.judul,
+    body: row.pesan,
+    icon: iconMap[category],
+    route: row.route,
+    isRemote: true,
+    read: row.dibaca,
+  };
+}
+
 function mapBuyerOrderToNotif(order: Order): NotificationItem | null {
   const firstItem = order.items?.[0]?.nama_tanaman ?? 'Pesanan Tanaman';
-  const date = formatOrderDate(order.created_at);
+  const date = formatNotifDate(order.created_at);
+  const createdAtMs = parseTimeMs(order.created_at);
   switch (order.status) {
     case 'menunggu_bayar':
       return {
@@ -42,6 +92,7 @@ function mapBuyerOrderToNotif(order: Order): NotificationItem | null {
         category: 'transaksi',
         tag: 'MENUNGGU BAYAR',
         date,
+        createdAtMs,
         title: `Selesaikan pembayaran ${order.kode}`,
         body: 'Pesanan Anda menunggu pembayaran sebelum batas waktu berakhir.',
         previewTitle: firstItem,
@@ -56,6 +107,7 @@ function mapBuyerOrderToNotif(order: Order): NotificationItem | null {
         category: 'transaksi',
         tag: 'DIPROSES PENJUAL',
         date,
+        createdAtMs,
         title: `Pesanan ${order.kode} sedang disiapkan`,
         body: 'Pembayaran telah diterima. Penjual sedang menyiapkan tanaman dengan pelindung aman.',
         previewTitle: firstItem,
@@ -69,6 +121,7 @@ function mapBuyerOrderToNotif(order: Order): NotificationItem | null {
         category: 'transaksi',
         tag: 'DALAM PENGIRIMAN',
         date,
+        createdAtMs,
         title: `Pesanan ${order.kode} telah dikirim`,
         body: order.no_resi
           ? `Kurir telah menerima paket dengan resi ${order.no_resi}.`
@@ -84,6 +137,7 @@ function mapBuyerOrderToNotif(order: Order): NotificationItem | null {
         category: 'transaksi',
         tag: 'SELESAI',
         date,
+        createdAtMs,
         title: `Pesanan ${order.kode} selesai`,
         body: 'Terima kasih telah berbelanja di PlantLog. Anda dapat mengajukan klaim garansi jika diperlukan.',
         previewTitle: firstItem,
@@ -105,7 +159,8 @@ function mapSellerOrderToNotif(order: Order): NotificationItem | null {
     id: `seller-${order.id}-${order.status}`,
     category: 'transaksi',
     tag: 'PESANAN TOKO',
-    date: formatOrderDate(order.created_at),
+    date: formatNotifDate(order.created_at),
+    createdAtMs: parseTimeMs(order.created_at),
     title:
       order.status === 'dibayar'
         ? `Pesanan baru ${order.kode} siap diproses`
@@ -120,6 +175,7 @@ function mapSellerOrderToNotif(order: Order): NotificationItem | null {
 
 export type NotificationFetchResult = {
   items: NotificationItem[];
+  remoteReadIds: string[];
   error?: string;
 };
 
@@ -129,69 +185,71 @@ export async function fetchUserNotifications(params: {
   token?: string;
 }): Promise<NotificationFetchResult> {
   const { userId, hasStore, token } = params;
-  const list: NotificationItem[] = [];
-  const errors: string[] = [];
+  if (!userId || !getApiUrl()) {
+    return { items: [], remoteReadIds: [] };
+  }
 
-  if (userId) {
+  const list: NotificationItem[] = [];
+  const remoteReadIds: string[] = [];
+  const coveredOrderRefs = new Set<string>();
+  const errorSet = new Set<string>();
+
+  try {
+    const remoteRows = await apiRequest<RemoteNotification[]>('/notifikasi', {
+      method: 'GET',
+      token,
+    });
+    if (Array.isArray(remoteRows)) {
+      for (const row of remoteRows) {
+        const mapped = mapRemoteNotif(row);
+        list.push(mapped);
+        if (row.dibaca) {
+          remoteReadIds.push(row.id);
+        }
+        if (row.referensi_id) {
+          coveredOrderRefs.add(row.referensi_id);
+        }
+      }
+    }
+  } catch (err) {
+    errorSet.add(err instanceof Error ? err.message : 'Gagal memuat notifikasi dari server.');
+  }
+
+  try {
+    const buyerOrders = await listOrders('pembeli', token);
+    for (const order of buyerOrders) {
+      if (coveredOrderRefs.has(order.id)) continue;
+      const item = mapBuyerOrderToNotif(order);
+      if (item) list.push(item);
+    }
+  } catch (err) {
+    errorSet.add(
+      err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan pembeli.',
+    );
+  }
+
+  if (hasStore) {
     try {
-      const buyerOrders = await listOrders('pembeli', token);
-      for (const order of buyerOrders) {
-        const item = mapBuyerOrderToNotif(order);
+      const sellerOrders = await listOrders('toko', token);
+      for (const order of sellerOrders) {
+        if (coveredOrderRefs.has(order.id)) continue;
+        const item = mapSellerOrderToNotif(order);
         if (item) list.push(item);
       }
     } catch (err) {
-      errors.push(
-        err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan pembeli.',
+      errorSet.add(
+        err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan toko.',
       );
     }
-
-    if (hasStore) {
-      try {
-        const sellerOrders = await listOrders('toko', token);
-        for (const order of sellerOrders) {
-          const item = mapSellerOrderToNotif(order);
-          if (item) list.push(item);
-        }
-      } catch (err) {
-        errors.push(
-          err instanceof Error ? err.message : 'Gagal memuat notifikasi pesanan toko.',
-        );
-      }
-    }
   }
 
-  const availablePlants = getLocalCatalog().filter((p) => p.stok_pot > 0).slice(0, 2);
-  for (const plant of availablePlants) {
-    list.push({
-      id: `restock-${plant.id}`,
-      category: 'restock',
-      tag: 'STOK TERSEDIA',
-      date: 'Hari ini',
-      title: `${plant.nama_tanaman} tersedia (${plant.stok_pot} pot)`,
-      body: `Spesimen dari ${plant.nama_toko || 'PlantLog Nursery'} siap dipesan sebelum stok habis.`,
-      previewTitle: plant.nama_tanaman,
-      previewSubtitle: 'Lihat detail tanaman',
-      icon: 'plant',
-      route: `/tanaman/${plant.id}`,
-    });
-  }
+  list.sort((a, b) => b.createdAtMs - a.createdAtMs);
 
-  if (!hasStore) {
-    list.push({
-      id: 'info-buka-toko',
-      category: 'info',
-      tag: 'INFO AKUN',
-      date: 'Info',
-      title: 'Satu akun untuk Beli & Jual',
-      body: 'Aktifkan toko gratis untuk mulai menjual tanaman Anda di PlantLog.',
-      icon: 'store',
-      route: '/toko/buka',
-    });
-  }
-
+  const uniqueErrors = Array.from(errorSet);
   return {
     items: list,
-    error: errors.length > 0 ? errors.join(' ') : undefined,
+    remoteReadIds,
+    error: uniqueErrors.length > 0 ? uniqueErrors.join(' · ') : undefined,
   };
 }
 
@@ -206,9 +264,23 @@ export async function getReadNotificationIds(userId = 'guest'): Promise<Set<stri
   }
 }
 
-export async function markNotificationRead(id: string, userId = 'guest'): Promise<Set<string>> {
+export async function markNotificationRead(
+  item: NotificationItem,
+  userId = 'guest',
+  token?: string,
+): Promise<Set<string>> {
+  if (item.isRemote && getApiUrl()) {
+    try {
+      await apiRequest(`/notifikasi/${encodeURIComponent(item.id)}/baca`, {
+        method: 'PUT',
+        token,
+      });
+    } catch {
+      // Tetap tandai di lokal bila panggilan server gagal
+    }
+  }
   const current = await getReadNotificationIds(userId);
-  current.add(id);
+  current.add(item.id);
   try {
     await asyncStorageAdapter.setItem(readStorageKey(userId), JSON.stringify(Array.from(current)));
   } catch {
@@ -217,9 +289,23 @@ export async function markNotificationRead(id: string, userId = 'guest'): Promis
   return current;
 }
 
-export async function markAllNotificationsRead(ids: string[], userId = 'guest'): Promise<Set<string>> {
+export async function markAllNotificationsRead(
+  items: NotificationItem[],
+  userId = 'guest',
+  token?: string,
+): Promise<Set<string>> {
+  if (items.some((i) => i.isRemote) && getApiUrl()) {
+    try {
+      await apiRequest('/notifikasi/baca-semua', {
+        method: 'PUT',
+        token,
+      });
+    } catch {
+      // Tetap tandai di lokal bila panggilan server gagal
+    }
+  }
   const current = await getReadNotificationIds(userId);
-  for (const id of ids) current.add(id);
+  for (const item of items) current.add(item.id);
   try {
     await asyncStorageAdapter.setItem(readStorageKey(userId), JSON.stringify(Array.from(current)));
   } catch {

@@ -8,12 +8,13 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { compressImage, uploadMedia } from '../../media/services/media';
+import { fetchPlantById, updatePlantPhotos } from '../../tanaman/services/catalog';
 import type { Plant } from '../../tanaman/types';
 import {
   createJournalEntry,
   deleteJournalEntry,
   listJournalEntries,
-  listMonitorablePlants,
   updateJournalEntry,
 } from '../services/journalService';
 import type { JournalActivity, JournalEntry } from '../types';
@@ -84,22 +85,24 @@ export function JurnalDetailScreen() {
     setLoading(true);
     setError('');
     try {
-      const [allPlants, plantEntries] = await Promise.all([
-        listMonitorablePlants(),
-        listJournalEntries({ tanamanId: plantId }, token),
+      const [foundPlant, plantEntries] = await Promise.all([
+        fetchPlantById(plantId),
+        listJournalEntries({ tanamanId: plantId }),
       ]);
-      const found = allPlants.find((p) => p.id === plantId) ?? null;
-      setPlant(found);
+      setPlant(foundPlant);
       setEntries(plantEntries);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat detail jurnal tanaman.');
     } finally {
       setLoading(false);
     }
-  }, [plantId, token]);
+  }, [plantId]);
 
   useEffect(() => {
-    void loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const photoHistory = useMemo(
@@ -143,20 +146,42 @@ export function JurnalDetailScreen() {
     setError('');
     setMessage('');
     try {
+      let resolvedFotoUrl = fotoUrl.trim();
+      if (resolvedFotoUrl && !/^https?:\/\//i.test(resolvedFotoUrl)) {
+        let picked;
+        try {
+          picked = await compressImage({ uri: resolvedFotoUrl });
+        } catch {
+          picked = {
+            uri: resolvedFotoUrl,
+            width: 0,
+            height: 0,
+            mimeType: 'image/jpeg',
+            fileName: `jurnal-${Date.now()}.jpg`,
+          };
+        }
+        const uploaded = await uploadMedia(picked, 'foto-jurnal');
+        resolvedFotoUrl = uploaded.url;
+      }
+
       const payload = {
         tanaman_id: plantId || undefined,
         nama_tanaman: plant?.nama_tanaman || undefined,
         judul: judul.trim(),
         catatan: catatan.trim(),
         aktivitas,
-        foto_url: fotoUrl.trim() || undefined,
-        update_foto_tanaman: Boolean(plantId && fotoUrl.trim() && updateFotoTanaman),
+        foto_url: resolvedFotoUrl || undefined,
+        update_foto_tanaman: Boolean(plantId && resolvedFotoUrl && updateFotoTanaman),
       };
       if (editingId) {
         await updateJournalEntry(editingId, payload, token);
         setMessage('Riwayat jurnal diperbarui.');
       } else {
         await createJournalEntry(payload, token);
+        if (payload.update_foto_tanaman && plantId && resolvedFotoUrl) {
+          const existingGallery = plant?.galeri_foto ?? [];
+          updatePlantPhotos(plantId, [resolvedFotoUrl, ...existingGallery]);
+        }
         setMessage(
           payload.update_foto_tanaman
             ? 'Riwayat dicatat dan foto utama produk diperbarui.'

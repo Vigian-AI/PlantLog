@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useThemeColors } from '../../../shared/theme/colors';
@@ -107,6 +108,22 @@ export function LoginScreen() {
         returnKeyType="done"
         required
       />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Lupa kata sandi"
+        onPress={() =>
+          router.push({
+            pathname: '/(auth)/forgot-password' as never,
+            params: email.trim() ? { email: email.trim() } : undefined,
+          })
+        }
+        className="self-end py-0.5 active:opacity-75"
+      >
+        <Text className="font-semibold text-[12.5px] text-leaf dark:text-leaf-dark">
+          Lupa kata sandi?
+        </Text>
+      </Pressable>
 
       <Button
         label="Masuk ke PlantLog"

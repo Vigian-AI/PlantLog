@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +27,9 @@ const tabs: { key: NotifTab; label: string }[] = [
 
 export function NotificationsScreen() {
   const router = useRouter();
-  const { user, hasStore, session } = useAuth();
+  const { user, hasStore, session, isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const authUserId = user?.id;
+  const accessToken = session?.access_token;
   const { isTablet } = useResponsive();
   const { totalCount } = useCart();
   const [activeTab, setActiveTab] = useState<NotifTab>('semua');
@@ -36,22 +38,34 @@ export function NotificationsScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const userId = user?.id ?? 'guest';
+  const userId = authUserId ?? 'guest';
 
   const loadNotifications = useCallback(async () => {
+    if (isAuthLoading) {
+      return;
+    }
+    if (!isAuthenticated || !authUserId) {
+      setAllItems([]);
+      setError('');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const [result, readSet] = await Promise.all([
+      const [result, localReadSet] = await Promise.all([
         fetchUserNotifications({
-          userId: user?.id,
+          userId: authUserId,
           hasStore,
-          token: session?.access_token,
+          token: accessToken,
         }),
         getReadNotificationIds(userId),
       ]);
+      const mergedRead = new Set(localReadSet);
+      for (const id of result.remoteReadIds) {
+        mergedRead.add(id);
+      }
       setAllItems(result.items);
-      setReadIds(readSet);
+      setReadIds(mergedRead);
       if (result.error) {
         setError(result.error);
       }
@@ -60,11 +74,7 @@ export function NotificationsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [hasStore, session?.access_token, user?.id, userId]);
-
-  useEffect(() => {
-    void loadNotifications();
-  }, [loadNotifications]);
+  }, [accessToken, authUserId, hasStore, isAuthLoading, isAuthenticated, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -86,19 +96,16 @@ export function NotificationsScreen() {
   );
 
   const handleOpenNotification = async (item: NotificationItem) => {
-    const nextRead = await markNotificationRead(item.id, userId);
-    setReadIds(new Set(nextRead));
+    const nextRead = await markNotificationRead(item, userId, session?.access_token);
+    setReadIds(new Set([...readIds, ...nextRead]));
     if (item.route) {
       router.push(item.route as never);
     }
   };
 
   const handleMarkAllRead = async () => {
-    const nextRead = await markAllNotificationsRead(
-      allItems.map((i) => i.id),
-      userId,
-    );
-    setReadIds(new Set(nextRead));
+    const nextRead = await markAllNotificationsRead(allItems, userId, session?.access_token);
+    setReadIds(new Set([...readIds, ...nextRead]));
   };
 
   return (

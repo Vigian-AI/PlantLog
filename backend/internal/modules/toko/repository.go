@@ -102,6 +102,18 @@ func (r *SupabaseRepository) PromoteUserToSeller(ctx context.Context, userID str
 }
 
 func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profile, error) {
+	kurir := profile.KurirAktif
+	if len(kurir) == 0 {
+		kurir = []string{"jne", "sicepat", "jnt"}
+	}
+	packing := profile.PackingAktif
+	if len(packing) == 0 {
+		packing = []string{"standar", "kardus", "kayu"}
+	}
+	estimasi := profile.EstimasiProses
+	if estimasi == "" {
+		estimasi = "1-2 hari kerja"
+	}
 	payload := map[string]any{
 		"pemilik_id":          profile.PemilikID,
 		"nama_toko":           profile.NamaToko,
@@ -112,9 +124,9 @@ func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profi
 		"qris_info":           profile.QRISInfo,
 		"aktif_ambil_sendiri": profile.AktifAmbilSendiri,
 		"catatan_pickup":      profile.CatatanPickup,
-		"kurir_aktif":         profile.KurirAktif,
-		"packing_aktif":       profile.PackingAktif,
-		"estimasi_proses":     profile.EstimasiProses,
+		"kurir_aktif":         kurir,
+		"packing_aktif":       packing,
+		"estimasi_proses":     estimasi,
 		"updated_at":          time.Now().UTC(),
 	}
 	encoded, err := json.Marshal(payload)

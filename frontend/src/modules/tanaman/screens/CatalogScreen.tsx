@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,8 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { previewPlants } from '../data/previewPlants';
-import { fetchCatalog, getPlantPhotos, useLocalCatalog } from '../services/catalog';
+import { fetchCatalog, getPlantPhotos, useCatalogVersion, useLocalCatalog } from '../services/catalog';
 import { loadWishlist, toggleWishlistItem } from '../services/wishlistService';
 import type { Difficulty, Plant } from '../types';
 import { useAuth } from '../../auth';
@@ -118,7 +117,7 @@ function PlantCard({
         >
           <Icon3D name="store" size={13} />
           <Text numberOfLines={1} className="min-w-0 flex-1 font-mono text-[10px] uppercase tracking-wider text-leaf dark:text-leaf-dark">
-            {plant.nama_toko || 'PlantLog Nursery'}
+            {plant.nama_toko || 'Toko Penjual'}
           </Text>
         </Pressable>
 
@@ -175,6 +174,7 @@ export default function App() {
   const numColumns = isWideTablet ? 4 : isTablet ? 3 : 2;
   const { items: cartItems, totalCount, addToCart } = useCart();
   const localCatalog = useLocalCatalog();
+  const catalogVersion = useCatalogVersion();
 
   const [search, setSearch] = useState('');
   const [selectedTab, setSelectedTab] = useState<Difficulty | 'semua' | 'wishlist'>('semua');
@@ -185,8 +185,15 @@ export default function App() {
   const [matchedStores, setMatchedStores] = useState<StoreProfile[]>([]);
   const [loading, setLoading] = useState(Boolean(apiUrl));
   const [error, setError] = useState('');
-  const [isOfflinePreview, setIsOfflinePreview] = useState(!apiUrl);
   const [retryTick, setRetryTick] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (apiUrl) {
+        setRetryTick((t) => t + 1);
+      }
+    }, []),
+  );
 
   useEffect(() => {
     let active = true;
@@ -210,6 +217,7 @@ export default function App() {
       return;
     }
     const controller = new AbortController();
+    const delayMs = search.trim() ? 350 : 0;
     const timeout = setTimeout(() => {
       setLoading(true);
       setError('');
@@ -218,18 +226,13 @@ export default function App() {
         search.trim() ? searchStores(search).catch(() => []) : Promise.resolve([]),
       ])
         .then(([items, stores]) => {
-          setRemotePlants(items.length === 0 && !search.trim() ? null : items);
+          setRemotePlants(items);
           setMatchedStores(stores);
-          setIsOfflinePreview(false);
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            setRemotePlants(null);
             setMatchedStores([]);
-            setIsOfflinePreview(true);
-            setError(
-              'Gagal terhubung ke server katalog. Menampilkan katalog lokal/preview untuk sementara.',
-            );
+            setError('Gagal terhubung ke server katalog. Periksa koneksi lalu coba muat ulang.');
           }
         })
         .finally(() => {
@@ -237,15 +240,15 @@ export default function App() {
             setLoading(false);
           }
         });
-    }, 400);
+    }, delayMs);
 
     return () => {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [retryTick, search]);
+  }, [catalogVersion, retryTick, search]);
 
-  const plants = remotePlants ?? (localCatalog.length > 0 ? localCatalog : previewPlants);
+  const plants = remotePlants ?? localCatalog;
 
   const visiblePlants = useMemo(() => {
     const matching = plants.filter((plant) => {
@@ -658,12 +661,12 @@ export default function App() {
               </Text>
             </View>
 
-            {error || isOfflinePreview ? (
+            {error ? (
               <View className="mb-2 flex-row items-center justify-between gap-2 rounded-xl border border-rust/30 bg-paper px-3 py-2 dark:border-rust-dark/40 dark:bg-paper-dark">
                 <View className="flex-1 flex-row items-center gap-2">
                   <Icon3D name="alert" size={18} />
                   <Text className="flex-1 font-body text-xs text-rust dark:text-rust-dark">
-                    {error || 'Mode offline/preview: menampilkan katalog tanaman lokal.'}
+                    {error}
                   </Text>
                 </View>
                 {apiUrl ? (

@@ -1,15 +1,22 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
+import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
 import { ProductThumb } from '../../pesanan/components/ProductThumb';
-import { deletePlant, updatePlant, useLocalCatalog } from '../../tanaman/services/catalog';
+import {
+  deletePlant,
+  fetchCatalog,
+  updatePlant,
+  useCatalogVersion,
+} from '../../tanaman/services/catalog';
 import type { Difficulty, Plant } from '../../tanaman/types';
 
 const difficultyOptions: { label: string; value: Difficulty }[] = [
@@ -21,8 +28,12 @@ const difficultyOptions: { label: string; value: Difficulty }[] = [
 export function ManajemenProdukScreen() {
   const router = useRouter();
   const { isTablet, isWideTablet } = useResponsive();
-  const plants = useLocalCatalog();
+  const { user, session } = useAuth();
+  const userId = user?.id;
+  const catalogVersion = useCatalogVersion();
 
+  const [plants, setPlants] = useState<Plant[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [editingPlant, setEditingPlant] = useState<Plant | null>(null);
   const [editNama, setEditNama] = useState('');
@@ -32,6 +43,38 @@ export function ManajemenProdukScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  const loadPlants = useCallback(async () => {
+    const apiUrl = getApiUrl();
+    if (!apiUrl || !userId) {
+      setPlants([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchCatalog(apiUrl, '', undefined, userId);
+      setPlants(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat produk toko.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadPlants();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadPlants, catalogVersion]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPlants();
+    }, [loadPlants]),
+  );
 
   const filteredPlants = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('id-ID');
@@ -55,7 +98,21 @@ export function ManajemenProdukScreen() {
     const nextStock = Math.max(0, plant.stok_pot + delta);
     setError('');
     try {
-      await updatePlant(plant.id, { stok_pot: nextStock });
+      const updated = await updatePlant(
+        plant.id,
+        {
+          nama_tanaman: plant.nama_tanaman,
+          harga: plant.harga,
+          stok_pot: nextStock,
+          tingkat_kesulitan: plant.tingkat_kesulitan ?? 'mudah',
+          foto_tanaman: plant.foto_tanaman,
+          galeri_foto: plant.galeri_foto,
+          deskripsi: plant.deskripsi,
+          kode_spesimen: plant.kode_spesimen,
+        },
+        session?.access_token,
+      );
+      setPlants((prev) => prev.map((p) => (p.id === plant.id ? { ...p, ...updated } : p)));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memperbarui stok.');
     }
@@ -75,12 +132,21 @@ export function ManajemenProdukScreen() {
     setError('');
     setMessage('');
     try {
-      await updatePlant(editingPlant.id, {
-        nama_tanaman: editNama.trim(),
-        harga: parsedHarga,
-        stok_pot: parsedStok,
-        tingkat_kesulitan: editDiff,
-      });
+      const updated = await updatePlant(
+        editingPlant.id,
+        {
+          nama_tanaman: editNama.trim(),
+          harga: parsedHarga,
+          stok_pot: parsedStok,
+          tingkat_kesulitan: editDiff,
+          foto_tanaman: editingPlant.foto_tanaman,
+          galeri_foto: editingPlant.galeri_foto,
+          deskripsi: editingPlant.deskripsi,
+          kode_spesimen: editingPlant.kode_spesimen,
+        },
+        session?.access_token,
+      );
+      setPlants((prev) => prev.map((p) => (p.id === editingPlant.id ? { ...p, ...updated } : p)));
       setMessage(`Produk "${editNama.trim()}" diperbarui.`);
       setEditingPlant(null);
     } catch (err) {
@@ -94,7 +160,8 @@ export function ManajemenProdukScreen() {
     setError('');
     setMessage('');
     try {
-      await deletePlant(plant.id);
+      await deletePlant(plant.id, session?.access_token);
+      setPlants((prev) => prev.filter((p) => p.id !== plant.id));
       if (editingPlant?.id === plant.id) {
         setEditingPlant(null);
       }
@@ -212,7 +279,12 @@ export function ManajemenProdukScreen() {
         />
       </View>
 
-      {filteredPlants.length === 0 ? (
+      {loading && plants.length === 0 ? (
+        <Card className="items-center gap-2 py-10">
+          <ActivityIndicator color={colors.leaf} />
+          <Text className="font-body text-xs text-muted dark:text-muted-dark">Memuat produk toko...</Text>
+        </Card>
+      ) : filteredPlants.length === 0 ? (
         <Card className="items-center gap-2 py-10">
           <Icon3D name="plant" size={40} />
           <Text className="font-display text-base text-ink dark:text-ink-dark">Belum ada produk</Text>

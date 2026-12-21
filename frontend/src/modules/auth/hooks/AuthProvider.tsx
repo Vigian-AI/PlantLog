@@ -112,6 +112,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const search = window.location.search || '';
+      return hash.includes('type=recovery') || search.includes('type=recovery');
+    }
+    return false;
+  });
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -197,14 +205,56 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    setAuthTokenProvider(() => sessionRef.current?.access_token ?? null);
-    setUnauthorizedHandler(() => {
-      if (isSupabaseConfigured) {
-        void supabase.auth.signOut();
+    setAuthTokenProvider(async () => {
+      const current = sessionRef.current;
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (current?.access_token && (!current.expires_at || current.expires_at - nowSec > 60)) {
+        return current.access_token;
       }
-      setSession(null);
-      setProfile(null);
-      queryClient.clear();
+      if (!isSupabaseConfigured) {
+        return current?.access_token ?? null;
+      }
+      try {
+        const { data } = await supabase.auth.getSession();
+        let nextSession = data.session;
+        if (nextSession?.expires_at && nextSession.expires_at - nowSec <= 60 && nextSession.refresh_token) {
+          const refreshed = await supabase.auth.refreshSession();
+          if (refreshed.data.session) {
+            nextSession = refreshed.data.session;
+          }
+        }
+        if (nextSession) {
+          sessionRef.current = nextSession;
+          setSession((prev) =>
+            prev?.access_token === nextSession?.access_token ? prev : nextSession,
+          );
+          return nextSession.access_token;
+        }
+      } catch {
+        // Kembalikan token yang tersedia bila pengecekan sesi gagal
+      }
+      return current?.access_token ?? null;
+    });
+
+    setUnauthorizedHandler(() => {
+      // Jangan langsung signOut pada satu 401; verifikasi dulu apakah sesi Supabase benar-benar habis.
+      if (!isSupabaseConfigured) {
+        return;
+      }
+      void supabase.auth.refreshSession().then(({ data, error }) => {
+        if (data.session) {
+          sessionRef.current = data.session;
+          setSession(data.session);
+          return;
+        }
+        if (error) {
+          void supabase.auth.signOut();
+          sessionRef.current = null;
+          setSession(null);
+          setProfile(null);
+          queryClient.clear();
+        }
+      });
     });
 
     return () => {
@@ -234,15 +284,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
         }
       });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
       setSession(nextSession);
       sessionRef.current = nextSession;
       if (!nextSession) {
         setProfile(null);
         setProfileError(null);
+        setIsPasswordRecovery(false);
         queryClient.clear();
-      } else {
+      } else if (event !== 'TOKEN_REFRESHED') {
         void loadProfile(nextSession);
       }
     });
@@ -287,6 +341,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     } finally {
       setIsPreviewMode(false);
+      setIsPasswordRecovery(false);
       setSession(null);
       sessionRef.current = null;
       setProfile(null);
@@ -294,6 +349,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       queryClient.clear();
     }
   }, [isPreviewMode]);
+
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
 
   const enterPreviewMode = useCallback(
     (role: UserRole) => {
@@ -380,6 +439,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       appMode: effectiveMode,
       isAppModeReady,
       isPreviewMode,
+      isPasswordRecovery,
       isLoading,
       isProfileLoading,
       profileError,
@@ -387,6 +447,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signInWithGoogle,
       signUp,
       signOut,
+      clearPasswordRecovery,
       enterPreviewMode,
       setAppMode,
       activateStore,
@@ -396,9 +457,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [
     activateStore,
     appMode,
+    clearPasswordRecovery,
     enterPreviewMode,
     isAppModeReady,
     isLoading,
+    isPasswordRecovery,
     isPreviewMode,
     isProfileLoading,
     profile,

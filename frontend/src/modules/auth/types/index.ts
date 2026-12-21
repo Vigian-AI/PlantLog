@@ -60,6 +60,7 @@ export type AuthContextValue = {
   appMode: AppMode;
   isAppModeReady: boolean;
   isPreviewMode: boolean;
+  isPasswordRecovery: boolean;
   isLoading: boolean;
   isProfileLoading: boolean;
   profileError: string | null;
@@ -69,6 +70,7 @@ export type AuthContextValue = {
     needsEmailConfirmation: boolean;
   }>;
   signOut: () => Promise<void>;
+  clearPasswordRecovery: () => void;
   enterPreviewMode: (role: UserRole) => void;
   setAppMode: (mode: AppMode) => Promise<void>;
   activateStore: () => Promise<void>;

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { Icon3D } from '../../../shared/ui';
-import { previewPlants } from '../../tanaman/data/previewPlants';
 
 type ProductThumbProps = {
   fotoTanaman?: string;
@@ -12,18 +11,11 @@ type ProductThumbProps = {
 
 export function ProductThumb({
   fotoTanaman,
-  tanamanId,
-  namaTanaman,
   width = 45,
 }: ProductThumbProps) {
   const [failed, setFailed] = useState(false);
 
-  const fallbackPlant = previewPlants.find(
-    (p) =>
-      (tanamanId && p.id === tanamanId) ||
-      (namaTanaman && p.nama_tanaman.toLowerCase() === namaTanaman.toLowerCase()),
-  );
-  const uri = fotoTanaman?.trim() || fallbackPlant?.foto_tanaman || '';
+  const uri = fotoTanaman?.trim() || '';
 
   return (
     <View

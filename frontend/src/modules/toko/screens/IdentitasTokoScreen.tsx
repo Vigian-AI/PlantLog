@@ -7,7 +7,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
-import { getMyStoreProfile, getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { getMyStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function IdentitasTokoScreen() {
@@ -15,22 +15,25 @@ export function IdentitasTokoScreen() {
   const { isTablet } = useResponsive();
   const { colors } = useThemeColors();
   const { profile: authProfile, session, user, updateProfile } = useAuth();
+  const userId = user?.id;
+  const accessToken = session?.access_token;
 
   const personalPhone = authProfile?.no_hp?.trim() ?? '';
   const [profile, setProfile] = useState<StoreProfile | null>(null);
-  const [namaToko, setNamaToko] = useState('PlantLog Nursery');
+  const [namaToko, setNamaToko] = useState('');
   const [noHp, setNoHp] = useState(personalPhone);
-  const [jamBuka, setJamBuka] = useState('08:00 - 17:00 WIB');
-  const [alamatToko, setAlamatToko] = useState('Jl. Cempaka No. 14');
+  const [jamBuka, setJamBuka] = useState('');
+  const [alamatToko, setAlamatToko] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
+    if (!userId) return;
     setError('');
     try {
-      const mine = await getMyStoreProfile(session?.access_token, user?.id);
-      const data = mine ?? (await getStoreProfile(session?.access_token));
+      const data = await getMyStoreProfile(accessToken, userId);
+      if (!data) return;
       setProfile(data);
       setNamaToko(data.nama_toko);
       setNoHp(personalPhone || data.no_hp);
@@ -39,17 +42,14 @@ export function IdentitasTokoScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat identitas toko.');
     }
-  }, [personalPhone, session?.access_token, user?.id]);
+  }, [accessToken, personalPhone, userId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
-
-  useEffect(() => {
-    if (personalPhone) {
-      setNoHp(personalPhone);
-    }
-  }, [personalPhone]);
 
   const effectivePhone = personalPhone || noHp.trim();
 
