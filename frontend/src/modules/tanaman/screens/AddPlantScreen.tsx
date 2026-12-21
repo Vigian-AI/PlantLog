@@ -8,45 +8,27 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
-import { compressImage, uploadMedia } from '../../media/services/media';
-import { createPlant } from '../services/catalog';
-import type { Difficulty } from '../types';
-
-const difficultyOptions: { label: string; value: Difficulty }[] = [
-  { label: 'Mudah dirawat', value: 'mudah' },
-  { label: 'Sedang', value: 'sedang' },
-  { label: 'Sulit', value: 'sulit' },
-];
-
-async function resolveUploadedPhotoUrl(uri: string): Promise<string> {
-  const clean = uri.trim();
-  if (!clean || /^https?:\/\//i.test(clean)) {
-    return clean;
-  }
-  let picked;
-  try {
-    picked = await compressImage({ uri: clean });
-  } catch {
-    picked = {
-      uri: clean,
-      width: 0,
-      height: 0,
-      mimeType: 'image/jpeg',
-      fileName: `plantlog-${Date.now()}.jpg`,
-    };
-  }
-  const uploaded = await uploadMedia(picked, 'foto-tanaman');
-  return uploaded.url;
-}
+import { createPlant, resolveUploadedPhotos } from '../services/catalog';
+import {
+  PLANT_CATEGORY_OPTIONS,
+  PLANT_DIFFICULTY_OPTIONS,
+  PLANT_LIGHT_OPTIONS,
+  type Difficulty,
+  type PlantCategory,
+} from '../types';
 
 export function AddPlantScreen() {
   const router = useRouter();
-  const { isTablet, isWideTablet } = useResponsive();
   const { session } = useAuth();
+  const { isTablet, isWideTablet } = useResponsive();
 
   const [namaTanaman, setNamaTanaman] = useState('');
   const [harga, setHarga] = useState('');
   const [stokPot, setStokPot] = useState('1');
+  const [beratGram, setBeratGram] = useState('500');
+  const [kebutuhanCahaya, setKebutuhanCahaya] = useState('Sedang');
+  const [frekuensiSiram, setFrekuensiSiram] = useState('3');
+  const [kategori, setKategori] = useState<PlantCategory>('daun_hias');
   const [tingkatKesulitan, setTingkatKesulitan] = useState<Difficulty>('mudah');
   const [kodeSpesimen, setKodeSpesimen] = useState('');
   const [deskripsi, setDeskripsi] = useState('');
@@ -80,6 +62,8 @@ export function AddPlantScreen() {
   const handleSubmit = async () => {
     const parsedHarga = Number(harga.replace(/[^0-9]/g, ''));
     const parsedStok = Number(stokPot.replace(/[^0-9]/g, ''));
+    const parsedBerat = Number(beratGram.replace(/[^0-9]/g, '')) || 500;
+    const parsedSiram = Number(frekuensiSiram.replace(/[^0-9]/g, ''));
 
     if (!namaTanaman.trim()) {
       setError('Nama tanaman wajib diisi.');
@@ -93,24 +77,29 @@ export function AddPlantScreen() {
       setError('Masukkan jumlah stok pot yang valid.');
       return;
     }
+    if (parsedBerat < 1) {
+      setError('Berat tanaman minimal 1 gram.');
+      return;
+    }
 
     setSubmitting(true);
     setError('');
     try {
-      const uploadedPhotos = await Promise.all(
-        photos.map((uri) => resolveUploadedPhotoUrl(uri)),
-      );
-      const cleanPhotos = uploadedPhotos.filter(Boolean);
+      const uploadedPhotos = await resolveUploadedPhotos(photos);
       await createPlant(
         {
           nama_tanaman: namaTanaman.trim(),
           harga: parsedHarga,
           stok_pot: parsedStok,
+          berat_gram: parsedBerat,
+          kebutuhan_cahaya: kebutuhanCahaya.trim() || undefined,
+          frekuensi_siram_hari: parsedSiram > 0 ? parsedSiram : undefined,
+          kategori,
           tingkat_kesulitan: tingkatKesulitan,
           kode_spesimen: kodeSpesimen.trim() || undefined,
           deskripsi: deskripsi.trim() || undefined,
-          foto_tanaman: cleanPhotos[0] || undefined,
-          galeri_foto: cleanPhotos,
+          foto_tanaman: uploadedPhotos[0] || undefined,
+          galeri_foto: uploadedPhotos,
         },
         session?.access_token,
       );
@@ -166,9 +155,37 @@ export function AddPlantScreen() {
       </View>
 
       <View className="gap-1.5">
-        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Kategori Perawatan</Text>
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Jenis Tanaman</Text>
         <View className="flex-row flex-wrap gap-2">
-          {difficultyOptions.map((opt) => {
+          {PLANT_CATEGORY_OPTIONS.map((opt) => {
+            const active = kategori === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => setKategori(opt.value)}
+                className={`rounded-full border px-3.5 py-2 ${
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                }`}
+              >
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Tingkat Perawatan</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {PLANT_DIFFICULTY_OPTIONS.map((opt) => {
             const active = tingkatKesulitan === opt.value;
             return (
               <Pressable
@@ -186,6 +203,59 @@ export function AddPlantScreen() {
                   }`}
                 >
                   {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View className="flex-row gap-3">
+        <View className="flex-1 gap-1">
+          <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Berat (gram)</Text>
+          <TextInput
+            value={beratGram}
+            onChangeText={setBeratGram}
+            keyboardType="numeric"
+            placeholder="500"
+            placeholderTextColor={colors.muted}
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+          />
+        </View>
+        <View className="flex-1 gap-1">
+          <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Siram (hari sekali)</Text>
+          <TextInput
+            value={frekuensiSiram}
+            onChangeText={setFrekuensiSiram}
+            keyboardType="numeric"
+            placeholder="3"
+            placeholderTextColor={colors.muted}
+            className="h-10 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+          />
+        </View>
+      </View>
+
+      <View className="gap-1.5">
+        <Text className="font-mono text-[10px] uppercase text-muted dark:text-muted-dark">Kebutuhan Cahaya</Text>
+        <View className="flex-row flex-wrap gap-2">
+          {PLANT_LIGHT_OPTIONS.map((opt) => {
+            const active = kebutuhanCahaya === opt;
+            return (
+              <Pressable
+                key={opt}
+                onPress={() => setKebutuhanCahaya(opt)}
+                className={`rounded-full border px-3.5 py-2 ${
+                  active
+                    ? 'border-ink bg-ink dark:border-leaf-dark dark:bg-leaf-dark'
+                    : 'border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark'
+                }`}
+              >
+                <Text
+                  className={`font-mono text-xs ${
+                    active ? 'text-paper dark:text-canvas-dark' : 'text-ink dark:text-ink-dark'
+                  }`}
+                >
+                  {opt}
                 </Text>
               </Pressable>
             );

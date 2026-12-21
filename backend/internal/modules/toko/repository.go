@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"plantlog/backend/internal/platform/supabase"
@@ -19,6 +20,9 @@ type Repository interface {
 	ListPublic(ctx context.Context, search string) ([]Profile, error)
 	Upsert(ctx context.Context, profile Profile) (Profile, error)
 	PromoteUserToSeller(ctx context.Context, userID string) error
+	ListPayouts(ctx context.Context, ownerID string) ([]PayoutEntry, error)
+	GetSettledRevenue(ctx context.Context, ownerID string) (float64, error)
+	CreatePayout(ctx context.Context, ownerID string, amount float64, target string) (PayoutEntry, error)
 }
 
 type SupabaseRepository struct {
@@ -141,6 +145,74 @@ func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profi
 	var rows []Profile
 	if err := json.Unmarshal(body, &rows); err != nil || len(rows) == 0 {
 		return Profile{}, errors.New("gagal menyimpan profil toko")
+	}
+	return rows[0], nil
+}
+
+func (r *SupabaseRepository) ListPayouts(ctx context.Context, ownerID string) ([]PayoutEntry, error) {
+	query := url.Values{
+		"select":     {"id,pemilik_id,jumlah,tujuan_rekening,created_at"},
+		"pemilik_id": {"eq." + ownerID},
+		"order":      {"created_at.desc"},
+	}
+	body, _, err := r.client.Get(ctx, "penarikan_toko", query, "")
+	if err != nil {
+		return nil, err
+	}
+	var rows []PayoutEntry
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r *SupabaseRepository) GetSettledRevenue(ctx context.Context, ownerID string) (float64, error) {
+	const pageSize = 1000
+	var sum float64
+	for offset := 0; ; offset += pageSize {
+		query := url.Values{
+			"select":     {"total"},
+			"penjual_id": {"eq." + ownerID},
+			"status":     {"eq.selesai"},
+			"limit":      {strconv.Itoa(pageSize)},
+			"offset":     {strconv.Itoa(offset)},
+		}
+		body, _, err := r.client.Get(ctx, "pesanan", query, "")
+		if err != nil {
+			return 0, err
+		}
+		var rows []struct {
+			Total float64 `json:"total"`
+		}
+		if err := json.Unmarshal(body, &rows); err != nil {
+			return 0, err
+		}
+		for _, row := range rows {
+			sum += row.Total
+		}
+		if len(rows) < pageSize {
+			break
+		}
+	}
+	return sum, nil
+}
+
+func (r *SupabaseRepository) CreatePayout(ctx context.Context, ownerID string, amount float64, target string) (PayoutEntry, error) {
+	encoded, err := json.Marshal(map[string]any{
+		"pemilik_id":      ownerID,
+		"jumlah":          amount,
+		"tujuan_rekening": target,
+	})
+	if err != nil {
+		return PayoutEntry{}, err
+	}
+	body, err := r.client.Write(ctx, http.MethodPost, "penarikan_toko", nil, encoded, "return=representation")
+	if err != nil {
+		return PayoutEntry{}, err
+	}
+	var rows []PayoutEntry
+	if err := json.Unmarshal(body, &rows); err != nil || len(rows) == 0 {
+		return PayoutEntry{}, errors.New("gagal menyimpan penarikan dana")
 	}
 	return rows[0], nil
 }

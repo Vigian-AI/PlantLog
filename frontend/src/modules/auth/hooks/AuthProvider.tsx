@@ -8,6 +8,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import { Linking, Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import {
   isApiConfigured,
@@ -18,8 +19,10 @@ import {
 } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import { asyncStorageAdapter } from '../../../core/supabase/storage';
+import { setCartUserScope } from '../../pesanan/services/cartStore';
 import { getMyStoreProfile } from '../../toko/services/storeService';
 import {
+  completeOAuthFromUrl,
   fetchMe,
   signInWithEmail,
   signInWithGoogleOAuth,
@@ -276,6 +279,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (!mounted) return;
         setSession(data.session ?? null);
         sessionRef.current = data.session ?? null;
+        setCartUserScope(data.session?.user?.id);
         return loadProfile(data.session ?? null);
       })
       .finally(() => {
@@ -291,6 +295,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       setSession(nextSession);
       sessionRef.current = nextSession;
+      setCartUserScope(nextSession?.user?.id);
       if (!nextSession) {
         setProfile(null);
         setProfileError(null);
@@ -301,9 +306,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     });
 
+    const linkSub =
+      Platform.OS !== 'web'
+        ? Linking.addEventListener('url', ({ url }) => {
+            void completeOAuthFromUrl(url).catch(() => undefined);
+          })
+        : null;
+
+    if (Platform.OS !== 'web') {
+      void Linking.getInitialURL()
+        .then((url) => (url ? completeOAuthFromUrl(url) : undefined))
+        .catch(() => undefined);
+    }
+
     return () => {
       mounted = false;
       subscription.subscription.unsubscribe();
+      linkSub?.remove();
     };
   }, [loadProfile]);
 
@@ -344,6 +363,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setIsPasswordRecovery(false);
       setSession(null);
       sessionRef.current = null;
+      setCartUserScope(null);
       setProfile(null);
       setProfileError(null);
       queryClient.clear();

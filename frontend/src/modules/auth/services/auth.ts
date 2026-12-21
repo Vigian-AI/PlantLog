@@ -44,6 +44,37 @@ export async function signInWithGoogleOAuth() {
   }
 }
 
+export async function completeOAuthFromUrl(rawUrl: string): Promise<void> {
+  if (!isSupabaseConfigured || !rawUrl) {
+    return;
+  }
+  const parsed = new URL(rawUrl);
+  const code = parsed.searchParams.get('code');
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      throw new Error(translateAuthError(error.message));
+    }
+    return;
+  }
+  const hash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+  if (!hash) {
+    return;
+  }
+  const hashParams = new URLSearchParams(hash);
+  const accessToken = hashParams.get('access_token');
+  const refreshToken = hashParams.get('refresh_token');
+  if (accessToken && refreshToken) {
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) {
+      throw new Error(translateAuthError(error.message));
+    }
+  }
+}
+
 export async function signUpWithEmail(params: {
   nama: string;
   email: string;

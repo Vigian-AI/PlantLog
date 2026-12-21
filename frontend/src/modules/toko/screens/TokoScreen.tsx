@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
+import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { getMyStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
@@ -20,7 +22,7 @@ export function TokoScreen() {
   const [error, setError] = useState('');
 
   const loadProfile = useCallback(async () => {
-    if (!isAuthenticated || !hasStore || !userId) {
+    if (!isAuthenticated || !hasStore || !userId || (getApiUrl() && !accessToken)) {
       return;
     }
     setLoading(true);
@@ -71,6 +73,7 @@ export function TokoScreen() {
             onPress={() => router.replace('/')}
           />
         </View>
+        <BuyerBottomNav active="toko" />
       </SafeAreaView>
     );
   }

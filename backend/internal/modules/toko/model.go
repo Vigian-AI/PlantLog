@@ -28,7 +28,20 @@ type UpdateRequest struct {
 	QRISInfo          string `json:"qris_info"`
 	AktifAmbilSendiri bool     `json:"aktif_ambil_sendiri"`
 	CatatanPickup     string   `json:"catatan_pickup"`
-	KurirAktif        []string `json:"kurir_aktif,omitempty"`
-	PackingAktif      []string `json:"packing_aktif,omitempty"`
-	EstimasiProses    string   `json:"estimasi_proses,omitempty"`
+	KurirAktif        []string  `json:"kurir_aktif,omitempty"`
+	PackingAktif      []string  `json:"packing_aktif,omitempty"`
+	EstimasiProses    string    `json:"estimasi_proses,omitempty"`
+}
+
+type PayoutRequest struct {
+	Jumlah         float64 `json:"jumlah"`
+	TujuanRekening string  `json:"tujuan_rekening"`
+}
+
+type PayoutEntry struct {
+	ID             string  `json:"id"`
+	PemilikID      string  `json:"pemilik_id,omitempty"`
+	Jumlah         float64 `json:"jumlah"`
+	TujuanRekening string  `json:"tujuan_rekening"`
+	CreatedAt      string  `json:"created_at"`
 }

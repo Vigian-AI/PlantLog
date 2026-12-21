@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"plantlog/backend/internal/modules/pesanan"
 )
@@ -15,7 +16,8 @@ var (
 )
 
 type Service struct {
-	repo Repository
+	repo     Repository
+	payoutMu sync.Mutex
 }
 
 func NewService(repo Repository) *Service {
@@ -61,7 +63,7 @@ func (s *Service) SearchStores(ctx context.Context, search string) ([]Profile, e
 	return s.repo.ListPublic(ctx, strings.TrimSpace(search))
 }
 
-func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req UpdateRequest) (Profile, error) {
+func buildStoreProfile(ownerID string, req UpdateRequest) (Profile, error) {
 	nama := strings.TrimSpace(req.NamaToko)
 	alamat := strings.TrimSpace(req.AlamatToko)
 	noHP := strings.TrimSpace(req.NoHP)
@@ -82,8 +84,8 @@ func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req Up
 		estimasi = "1-2 hari kerja"
 	}
 
-	profile, err := s.repo.Upsert(ctx, Profile{
-		PemilikID:         actor.UserID,
+	return Profile{
+		PemilikID:         ownerID,
 		NamaToko:          nama,
 		AlamatToko:        alamat,
 		NoHP:              noHP,
@@ -95,7 +97,16 @@ func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req Up
 		KurirAktif:        kurir,
 		PackingAktif:      packing,
 		EstimasiProses:    estimasi,
-	})
+	}, nil
+}
+
+func (s *Service) OpenStore(ctx context.Context, actor pesanan.UserActor, req UpdateRequest) (Profile, error) {
+	input, err := buildStoreProfile(actor.UserID, req)
+	if err != nil {
+		return Profile{}, err
+	}
+
+	profile, err := s.repo.Upsert(ctx, input)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -111,38 +122,52 @@ func (s *Service) UpdateProfile(ctx context.Context, actor pesanan.UserActor, re
 			return Profile{}, ErrForbidden
 		}
 	}
-	nama := strings.TrimSpace(req.NamaToko)
-	alamat := strings.TrimSpace(req.AlamatToko)
-	noHP := strings.TrimSpace(req.NoHP)
-	if nama == "" || alamat == "" || noHP == "" {
-		return Profile{}, fmt.Errorf("%w: nama toko, alamat, dan nomor HP wajib diisi", ErrValidation)
+	input, err := buildStoreProfile(actor.UserID, req)
+	if err != nil {
+		return Profile{}, err
 	}
 
-	kurir := req.KurirAktif
-	if len(kurir) == 0 {
-		kurir = []string{"jne", "sicepat", "jnt"}
+	return s.repo.Upsert(ctx, input)
+}
+
+func (s *Service) ListPayouts(ctx context.Context, actor pesanan.UserActor) ([]PayoutEntry, error) {
+	if actor.Role != "penjual" {
+		return nil, ErrForbidden
 	}
-	packing := req.PackingAktif
-	if len(packing) == 0 {
-		packing = []string{"standar", "kardus", "kayu"}
+	return s.repo.ListPayouts(ctx, actor.UserID)
+}
+
+func (s *Service) WithdrawBalance(ctx context.Context, actor pesanan.UserActor, req PayoutRequest) (PayoutEntry, error) {
+	if actor.Role != "penjual" {
+		return PayoutEntry{}, ErrForbidden
 	}
-	estimasi := strings.TrimSpace(req.EstimasiProses)
-	if estimasi == "" {
-		estimasi = "1-2 hari kerja"
+	if req.Jumlah <= 0 {
+		return PayoutEntry{}, fmt.Errorf("%w: nominal penarikan harus lebih dari 0", ErrValidation)
+	}
+	target := strings.TrimSpace(req.TujuanRekening)
+	if target == "" {
+		target = "Rekening Toko"
 	}
 
-	return s.repo.Upsert(ctx, Profile{
-		PemilikID:         actor.UserID,
-		NamaToko:          nama,
-		AlamatToko:        alamat,
-		NoHP:              noHP,
-		JamBuka:           strings.TrimSpace(req.JamBuka),
-		RekeningBank:      strings.TrimSpace(req.RekeningBank),
-		QRISInfo:          strings.TrimSpace(req.QRISInfo),
-		AktifAmbilSendiri: req.AktifAmbilSendiri,
-		CatatanPickup:     strings.TrimSpace(req.CatatanPickup),
-		KurirAktif:        kurir,
-		PackingAktif:      packing,
-		EstimasiProses:    estimasi,
-	})
+	s.payoutMu.Lock()
+	defer s.payoutMu.Unlock()
+
+	settled, err := s.repo.GetSettledRevenue(ctx, actor.UserID)
+	if err != nil {
+		return PayoutEntry{}, err
+	}
+	existing, err := s.repo.ListPayouts(ctx, actor.UserID)
+	if err != nil {
+		return PayoutEntry{}, err
+	}
+	var withdrawn float64
+	for _, item := range existing {
+		withdrawn += item.Jumlah
+	}
+	available := settled - withdrawn
+	if req.Jumlah > available {
+		return PayoutEntry{}, fmt.Errorf("%w: nominal penarikan melebihi saldo selesai yang tersedia (%.0f)", ErrValidation, available)
+	}
+
+	return s.repo.CreatePayout(ctx, actor.UserID, req.Jumlah, target)
 }

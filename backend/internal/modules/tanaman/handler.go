@@ -14,7 +14,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,kode_spesimen,kategori,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan"
+const plantSelect = "id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,berat_gram,panjang_cm,lebar_cm,tinggi_cm,kode_spesimen,kategori,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif,unggulan,urutan_unggulan,created_at"
 
 type TokenVerifier interface {
 	Verify(ctx context.Context, token string) (userID string, email string, err error)
@@ -95,6 +95,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	penjualID := strings.TrimSpace(r.URL.Query().Get("penjual_id"))
 	if penjualID != "" {
 		query.Set("penjual_id", "eq."+penjualID)
+	}
+	kategori := strings.TrimSpace(r.URL.Query().Get("kategori"))
+	if kategori != "" {
+		query.Set("kategori", "eq."+kategori)
 	}
 
 	body, headers, err := h.supabase.Get(r.Context(), "tanaman", query, "")
@@ -362,12 +366,20 @@ func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {
 		return Plant{}, false
 	}
 	plant.NamaTanaman = strings.TrimSpace(plant.NamaTanaman)
+	if plant.KodeSpesimen != nil {
+		trimmed := strings.TrimSpace(*plant.KodeSpesimen)
+		plant.KodeSpesimen = &trimmed
+	}
+	if plant.KebutuhanCahaya != nil {
+		trimmed := strings.TrimSpace(*plant.KebutuhanCahaya)
+		plant.KebutuhanCahaya = &trimmed
+	}
 	if plant.NamaTanaman == "" || len([]rune(plant.NamaTanaman)) > 100 {
 		writeError(w, http.StatusBadRequest, "Nama tanaman wajib diisi dan maksimal 100 karakter")
 		return Plant{}, false
 	}
-	if plant.Harga < 0 || plant.StokPot < 0 {
-		writeError(w, http.StatusBadRequest, "Harga dan stok tidak boleh bernilai negatif")
+	if plant.Harga < 0 || plant.StokPot < 0 || (plant.FrekuensiSiramHari != nil && *plant.FrekuensiSiramHari < 0) {
+		writeError(w, http.StatusBadRequest, "Harga, stok, dan frekuensi siram tidak boleh bernilai negatif")
 		return Plant{}, false
 	}
 	if plant.BeratGram == 0 {
@@ -380,6 +392,14 @@ func readPlant(w http.ResponseWriter, r *http.Request) (Plant, bool) {
 	if plant.Aktif == nil {
 		active := true
 		plant.Aktif = &active
+	}
+	if plant.Kategori != "" &&
+		plant.Kategori != "daun_hias" &&
+		plant.Kategori != "sukulen_kaktus" &&
+		plant.Kategori != "tanaman_gantung" &&
+		plant.Kategori != "berbunga" {
+		writeError(w, http.StatusBadRequest, "Kategori harus daun_hias, sukulen_kaktus, tanaman_gantung, atau berbunga")
+		return Plant{}, false
 	}
 	if plant.TingkatKesulitan != "" && plant.TingkatKesulitan != "mudah" && plant.TingkatKesulitan != "sedang" && plant.TingkatKesulitan != "sulit" {
 		writeError(w, http.StatusBadRequest, "Tingkat kesulitan harus mudah, sedang, atau sulit")
@@ -394,6 +414,8 @@ func plantOrder(sort string) string {
 		return "harga.asc"
 	case "harga_desc":
 		return "harga.desc"
+	case "terbaru":
+		return "created_at.desc"
 	case "nama_asc":
 		return "nama_tanaman.asc"
 	case "nama_desc":

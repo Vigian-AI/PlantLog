@@ -14,7 +14,7 @@ import type { JournalActivity, JournalEntry } from '../../jurnal/types';
 import { useCart } from '../../pesanan/services/cartStore';
 import { fetchPlantById, getPlantPhotos, useLocalCatalog } from '../services/catalog';
 import { listPlantReviews, type PlantReview } from '../services/reviewService';
-import type { Difficulty, Plant } from '../types';
+import { PLANT_CATEGORY_LABELS, type Difficulty, type Plant } from '../types';
 
 const difficultyLabel: Record<Difficulty, { label: string; tone: 'moss' | 'neutral' | 'rust' }> = {
   mudah: { label: 'Mudah dirawat', tone: 'moss' },
@@ -166,11 +166,16 @@ export function PlantDetailScreen() {
               {plant.kode_spesimen ? `PL · ${plant.kode_spesimen}` : 'TANAMAN PILIHAN'}
             </Text>
           </View>
-          {plant.tingkat_kesulitan ? (
-            <Badge tone={difficultyLabel[plant.tingkat_kesulitan].tone}>
-              {difficultyLabel[plant.tingkat_kesulitan].label}
-            </Badge>
-          ) : null}
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {plant.kategori ? (
+              <Badge tone="neutral">{PLANT_CATEGORY_LABELS[plant.kategori]}</Badge>
+            ) : null}
+            {plant.tingkat_kesulitan ? (
+              <Badge tone={difficultyLabel[plant.tingkat_kesulitan].tone}>
+                {difficultyLabel[plant.tingkat_kesulitan].label}
+              </Badge>
+            ) : null}
+          </View>
         </View>
 
         <View className="flex-row items-center justify-between border-y border-line py-3 dark:border-line-dark">
@@ -429,7 +434,7 @@ export function PlantDetailScreen() {
                   buyerId: user.id,
                   buyerName: profile?.nama || user.email?.split('@')[0] || 'Pembeli',
                   sellerId: plant.penjual_id || 'plantlog-official',
-                  sellerName: plant.nama_toko || 'PlantLog Nursery',
+                  sellerName: plant.nama_toko || 'Toko Penjual',
                   tanamanId: plant.id,
                   plantName: plant.nama_tanaman,
                 })

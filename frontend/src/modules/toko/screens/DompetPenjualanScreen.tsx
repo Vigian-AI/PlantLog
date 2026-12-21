@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { isSupabaseConfigured, supabase } from '../../../core/supabase';
+import { getApiUrl, isApiNetworkError } from '../../../core/api/client';
 import { asyncStorageAdapter } from '../../../core/supabase/storage';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
@@ -11,7 +11,7 @@ import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { TokoBottomNav } from '../components/TokoBottomNav';
-import { getMyStoreProfile } from '../services/storeService';
+import { getMyStoreProfile, listStorePayouts, withdrawStoreBalance } from '../services/storeService';
 import { fetchPaymentStatus } from '../../pembayaran/services/paymentService';
 import type { Payment } from '../../pembayaran/types';
 import { listOrders } from '../../pesanan/services/orderService';
@@ -24,20 +24,18 @@ type PayoutEntry = {
   waktu: string;
 };
 
-const paidOrderStatuses = new Set<Order['status']>(['dibayar', 'diproses', 'dikirim', 'selesai']);
+const inProgressOrderStatuses = new Set<Order['status']>(['dibayar', 'diproses', 'dikirim']);
 
 const payoutStorageKey = (userId: string) => `plantlog_payouts_${userId}`;
-
-function isUuid(val?: string): boolean {
-  return Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
-}
 
 export function DompetPenjualanScreen() {
   const router = useRouter();
   const { colors } = useThemeColors();
   const { user, session } = useAuth();
   const { isTablet, isWideTablet } = useResponsive();
-  const userId = user?.id ?? 'guest';
+  const accessToken = session?.access_token;
+  const authUserId = user?.id;
+  const userId = authUserId ?? 'guest';
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [paymentsByOrder, setPaymentsByOrder] = useState<Record<string, Payment>>({});
@@ -49,12 +47,16 @@ export function DompetPenjualanScreen() {
   const [message, setMessage] = useState('');
 
   const loadWallet = useCallback(async () => {
+    if (getApiUrl() && !accessToken) {
+      return;
+    }
+    await Promise.resolve();
     setLoading(true);
     setError('');
     try {
       const [storeOrders, myStore] = await Promise.all([
-        listOrders('toko', session?.access_token),
-        getMyStoreProfile(session?.access_token, user?.id).catch(() => null),
+        listOrders('toko', accessToken),
+        getMyStoreProfile(accessToken, authUserId).catch(() => null),
       ]);
       if (myStore?.rekening_bank) {
         setWithdrawTarget((prev) => prev || myStore.rekening_bank || '');
@@ -79,33 +81,27 @@ export function DompetPenjualanScreen() {
       setPaymentsByOrder(map);
 
       let loadedPayouts: PayoutEntry[] = [];
-      if (isSupabaseConfigured && user?.id && isUuid(user.id)) {
+      let loadedFromRemote = false;
+      if (getApiUrl() && accessToken) {
         try {
-          const { data } = await supabase
-            .from('penarikan_toko')
-            .select('id,jumlah,tujuan_rekening,created_at')
-            .eq('pemilik_id', user.id)
-            .order('created_at', { ascending: false });
-          if (Array.isArray(data)) {
-            loadedPayouts = data.map(
-              (row: { id: string; jumlah: number; tujuan_rekening: string; created_at: string }) => ({
-                id: row.id,
-                jumlah: Number(row.jumlah),
-                tujuan: row.tujuan_rekening,
-                waktu: new Date(row.created_at).toLocaleString('id-ID', {
-                  day: '2-digit',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-              }),
-            );
-          }
+          const remotePayouts = await listStorePayouts(accessToken);
+          loadedFromRemote = true;
+          loadedPayouts = remotePayouts.map((row) => ({
+            id: row.id,
+            jumlah: Number(row.jumlah),
+            tujuan: row.tujuan_rekening,
+            waktu: new Date(row.created_at).toLocaleString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          }));
         } catch {
-          // Fallback ke AsyncStorage
+          // Fallback ke AsyncStorage bila offline
         }
       }
-      if (loadedPayouts.length === 0) {
+      if (!loadedFromRemote) {
         try {
           const raw = await asyncStorageAdapter.getItem(payoutStorageKey(userId));
           if (raw) loadedPayouts = JSON.parse(raw) as PayoutEntry[];
@@ -119,14 +115,18 @@ export function DompetPenjualanScreen() {
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token, user?.id, userId]);
+  }, [accessToken, authUserId, userId]);
 
   useEffect(() => {
-    void loadWallet();
+    const timer = setTimeout(() => {
+      void loadWallet();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadWallet]);
 
   const metrics = useMemo(() => {
     let grossPaid = 0;
+    let inProgressAmount = 0;
     let pendingAmount = 0;
     let tunai = 0;
     let tf = 0;
@@ -134,8 +134,7 @@ export function DompetPenjualanScreen() {
 
     for (const order of orders) {
       const pay = paymentsByOrder[order.id];
-      const isPaid = paidOrderStatuses.has(order.status) || pay?.status === 'paid';
-      if (isPaid) {
+      if (order.status === 'selesai') {
         grossPaid += order.total;
         const metode = (pay?.metode ?? 'tunai').toLowerCase();
         if (metode === 'tf') {
@@ -145,6 +144,8 @@ export function DompetPenjualanScreen() {
         } else {
           tunai += order.total;
         }
+      } else if (inProgressOrderStatuses.has(order.status) || pay?.status === 'paid') {
+        inProgressAmount += order.total;
       } else if (order.status === 'menunggu_bayar') {
         pendingAmount += order.total;
       }
@@ -152,7 +153,7 @@ export function DompetPenjualanScreen() {
 
     const totalWithdrawn = payouts.reduce((sum, p) => sum + p.jumlah, 0);
     const availableBalance = Math.max(0, grossPaid - totalWithdrawn);
-    return { grossPaid, availableBalance, pendingAmount, tunai, tf, qris, totalWithdrawn };
+    return { grossPaid, inProgressAmount, availableBalance, pendingAmount, tunai, tf, qris, totalWithdrawn };
   }, [orders, paymentsByOrder, payouts]);
 
   const handleRecordPayout = async () => {
@@ -164,7 +165,7 @@ export function DompetPenjualanScreen() {
       return;
     }
     if (amount > metrics.availableBalance) {
-      setError('Nominal penarikan melebihi saldo penjualan tersedia.');
+      setError('Nominal penarikan melebihi saldo pesanan selesai yang tersedia.');
       return;
     }
     const target = withdrawTarget.trim() || 'Rekening Toko';
@@ -180,32 +181,28 @@ export function DompetPenjualanScreen() {
       }),
     };
 
-    if (isSupabaseConfigured && user?.id && isUuid(user.id)) {
+    if (getApiUrl() && session?.access_token) {
       try {
-        const { data } = await supabase
-          .from('penarikan_toko')
-          .insert({
-            pemilik_id: user.id,
-            jumlah: amount,
-            tujuan_rekening: target,
-          })
-          .select('id,jumlah,tujuan_rekening,created_at')
-          .single();
-        if (data) {
-          createdEntry = {
-            id: data.id,
-            jumlah: Number(data.jumlah),
-            tujuan: data.tujuan_rekening,
-            waktu: new Date(data.created_at).toLocaleString('id-ID', {
-              day: '2-digit',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-          };
+        const data = await withdrawStoreBalance(
+          { jumlah: amount, tujuan_rekening: target },
+          session.access_token,
+        );
+        createdEntry = {
+          id: data.id,
+          jumlah: Number(data.jumlah),
+          tujuan: data.tujuan_rekening,
+          waktu: new Date(data.created_at).toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+      } catch (err) {
+        if (!isApiNetworkError(err)) {
+          setError(err instanceof Error ? err.message : 'Gagal mencatat penarikan saldo.');
+          return;
         }
-      } catch {
-        // Fallback ke AsyncStorage
       }
     }
 
@@ -237,8 +234,12 @@ export function DompetPenjualanScreen() {
 
         <View className="flex-row gap-3 border-t border-line pt-3 dark:border-line-dark">
           <View className="flex-1">
-            <Text className="font-mono text-xs text-muted dark:text-muted-dark">PEMASUKAN LUNAS</Text>
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">SELESAI</Text>
             <Text className="font-bold text-base text-moss dark:text-moss-dark">{rupiah(metrics.grossPaid)}</Text>
+          </View>
+          <View className="flex-1">
+            <Text className="font-mono text-xs text-muted dark:text-muted-dark">DALAM PROSES</Text>
+            <Text className="font-bold text-base text-ink dark:text-ink-dark">{rupiah(metrics.inProgressAmount)}</Text>
           </View>
           <View className="flex-1">
             <Text className="font-mono text-xs text-muted dark:text-muted-dark">MENUNGGU BAYAR</Text>
@@ -323,7 +324,10 @@ export function DompetPenjualanScreen() {
         ) : (
           orders.map((order) => {
             const pay = paymentsByOrder[order.id];
-            const isPaid = paidOrderStatuses.has(order.status) || pay?.status === 'paid';
+            const isPaid =
+              order.status === 'selesai' ||
+              inProgressOrderStatuses.has(order.status) ||
+              pay?.status === 'paid';
             const metode = (pay?.metode ?? 'tunai').toUpperCase();
             return (
               <Pressable

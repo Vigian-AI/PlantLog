@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
@@ -29,11 +30,17 @@ export function IdentitasTokoScreen() {
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || (getApiUrl() && !accessToken)) {
+      return;
+    }
     setError('');
     try {
       const data = await getMyStoreProfile(accessToken, userId);
-      if (!data) return;
+      if (!data) {
+        setProfile(null);
+        setError('Profil toko Anda belum ditemukan. Silakan aktifkan toko terlebih dahulu.');
+        return;
+      }
       setProfile(data);
       setNamaToko(data.nama_toko);
       setNoHp(personalPhone || data.no_hp);

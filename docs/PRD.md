@@ -79,7 +79,7 @@ Pada versi 4.0, konsep diubah menjadi **Unified User Marketplace (seperti Shopee
 
 ### FR-1: Katalog Marketplace (Pembeli)
 - **FR-1.1:** Katalog menampilkan tanaman aktif dari semua toko dengan badge/label nama toko.
-- **FR-1.2:** Pencarian nama tanaman (debounce ±400 ms) dan filter tingkat kesulitan (`Semua`, `Mudah`, `Sedang`, `Sulit`).
+- **FR-1.2:** Pencarian nama tanaman (debounce ±400 ms) dan filter kategori jenis tanaman (`Semua`, `Daun Hias`, `Sukulen & Kaktus`, `Tanaman Gantung`, `Berbunga`, serta `Wishlist`).
 - **FR-1.3:** Tidak ada panel POS kasir (*"Catat Pesanan"*) di layar katalog utama; digantikan ikon **Keranjang** dengan badge jumlah item.
 - **FR-1.4:** Produk milik toko pengguna sendiri ditandai **"Produk Toko Anda"** dan tombol `+ Keranjang` dinonaktifkan.
 

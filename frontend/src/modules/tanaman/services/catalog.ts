@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { ApiError, api, apiRequest, getApiUrl } from '../../../core/api/client';
-import type { CreatePlantPayload, Plant } from '../types';
+import { compressImage, uploadMedia } from '../../media';
+import type { CreatePlantPayload, Plant, PlantCategory } from '../types';
 
 let localCatalog: Plant[] = [];
 let catalogVersion = 0;
@@ -83,6 +84,12 @@ export async function fetchCatalog(
   search: string,
   signal?: AbortSignal,
   penjualId?: string,
+  options?: {
+    kategori?: PlantCategory;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  },
 ): Promise<Plant[]> {
   const data = await api.get<Plant[]>('/tanaman', {
     signal,
@@ -90,8 +97,10 @@ export async function fetchCatalog(
     query: {
       search,
       penjual_id: penjualId,
-      page: 1,
-      limit: 50,
+      kategori: options?.kategori,
+      sort: options?.sort,
+      page: options?.page ?? 1,
+      limit: options?.limit ?? 50,
     },
   });
 
@@ -128,6 +137,35 @@ export async function fetchPlantById(
     }
     throw err;
   }
+}
+
+export async function resolveUploadedPhotos(uris: string[]): Promise<string[]> {
+  const clean = Array.from(new Set(uris.map((u) => u.trim()).filter(Boolean)));
+  if (!getApiUrl() || clean.length === 0) {
+    return clean;
+  }
+  const uploaded: string[] = [];
+  for (const uri of clean) {
+    if (/^https?:\/\//i.test(uri)) {
+      uploaded.push(uri);
+      continue;
+    }
+    let picked;
+    try {
+      picked = await compressImage({ uri });
+    } catch {
+      picked = {
+        uri,
+        width: 0,
+        height: 0,
+        mimeType: 'image/jpeg',
+        fileName: `plantlog-${Date.now()}.jpg`,
+      };
+    }
+    const result = await uploadMedia(picked, 'foto-tanaman');
+    uploaded.push(result.url);
+  }
+  return uploaded;
 }
 
 export function getPlantPhotos(plant: Pick<Plant, 'foto_tanaman' | 'galeri_foto'>): string[] {

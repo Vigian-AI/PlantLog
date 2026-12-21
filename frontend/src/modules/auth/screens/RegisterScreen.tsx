@@ -5,18 +5,33 @@ import { Text, View } from 'react-native';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Input } from '../../../shared/ui';
 import { AuthShell } from '../components/AuthShell';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuth } from '../hooks/AuthProvider';
 
 export function RegisterScreen() {
-  const { signUp } = useAuth();
+  const { signUp, signInWithGoogle } = useAuth();
   const { colors } = useThemeColors();
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const handleGoogleSignUp = async () => {
+    setError(null);
+    setSuccessMessage(null);
+    setGoogleSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mendaftar dengan Google.');
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
 
   const handleSubmit = async () => {
     setError(null);
@@ -143,6 +158,13 @@ export function RegisterScreen() {
         loading={submitting}
         fullWidth
         className="mt-1"
+      />
+
+      <GoogleAuthButton
+        label="Daftar dengan Google"
+        loading={googleSubmitting}
+        disabled={submitting}
+        onPress={() => void handleGoogleSignUp()}
       />
     </AuthShell>
   );

@@ -26,6 +26,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/toko/{pemilikId}", h.getByOwner)
 	mux.HandleFunc("POST /api/v1/toko/buka", h.openStore)
 	mux.HandleFunc("PUT /api/v1/toko", h.update)
+	mux.HandleFunc("GET /api/v1/toko/penarikan", h.listPayouts)
+	mux.HandleFunc("POST /api/v1/toko/penarikan", h.createPayout)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -137,4 +139,51 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, profile, nil)
+}
+
+func (h *Handler) listPayouts(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.auth.ResolveActor(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "Login diperlukan")
+		return
+	}
+	items, err := h.service.ListPayouts(r.Context(), actor)
+	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+			return
+		}
+		log.Printf("toko.listPayouts error (user=%s): %v", actor.UserID, err)
+		httpx.WriteError(w, http.StatusBadGateway, "Gagal memuat riwayat penarikan")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, items, nil)
+}
+
+func (h *Handler) createPayout(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.auth.ResolveActor(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "Login diperlukan")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req PayoutRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "Format JSON tidak valid")
+		return
+	}
+	created, err := h.service.WithdrawBalance(r.Context(), actor, req)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrValidation):
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrForbidden):
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+		default:
+			log.Printf("toko.createPayout error (user=%s): %v", actor.UserID, err)
+			httpx.WriteError(w, http.StatusBadGateway, "Gagal mencatat penarikan saldo")
+		}
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, created, nil)
 }

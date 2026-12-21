@@ -94,6 +94,9 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	for _, item := range req.Items {
 		info, ok := owners[item.TanamanID]
 		if !ok || info.PenjualID == "" {
+			if len(owners) > 0 {
+				return CheckoutResponse{}, fmt.Errorf("%w: produk tidak memiliki penjual yang valid", ErrValidation)
+			}
 			continue
 		}
 		if info.PenjualID == actor.UserID {
@@ -114,6 +117,15 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	isSelfPickup := strings.EqualFold(kurir, KurirAmbilSendiri)
 
 	if isSelfPickup {
+		if sellerID != "" {
+			enabled, err := s.repo.IsSelfPickupEnabled(ctx, sellerID)
+			if err != nil {
+				return CheckoutResponse{}, err
+			}
+			if !enabled {
+				return CheckoutResponse{}, fmt.Errorf("%w: toko tidak mengaktifkan layanan ambil sendiri", ErrValidation)
+			}
+		}
 		kurir = KurirAmbilSendiri
 		if layanan == "" {
 			layanan = "Ambil di Toko"
@@ -123,11 +135,17 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		}
 		ongkir = 0
 		if strings.TrimSpace(req.AlamatKirim.AlamatLengkap) == "" {
-			req.AlamatKirim.AlamatLengkap = "Ambil di Toko (PlantLog Nursery)"
+			if namaToko != "" {
+				req.AlamatKirim.AlamatLengkap = "Ambil di Toko (" + namaToko + ")"
+			} else {
+				req.AlamatKirim.AlamatLengkap = "Ambil di Toko"
+			}
 		}
 		if strings.TrimSpace(req.AlamatKirim.Label) == "" {
 			req.AlamatKirim.Label = "Ambil Sendiri"
 		}
+	} else if minFee, known := MinCourierFee(kurir); known && ongkir < minFee {
+		return CheckoutResponse{}, fmt.Errorf("%w: ongkir tidak valid untuk kurir %s", ErrValidation, kurir)
 	}
 
 	if strings.TrimSpace(req.AlamatKirim.Penerima) == "" ||
@@ -238,14 +256,17 @@ func (s *Service) ListOrders(ctx context.Context, actor UserActor, scope string)
 	return s.repo.ListByBuyer(ctx, actor.UserID)
 }
 
+func isOrderSeller(order Order, actor UserActor) bool {
+	return actor.Role == "penjual" && order.PenjualID != "" && order.PenjualID == actor.UserID
+}
+
 func (s *Service) GetOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
 	order, err := s.repo.FindByID(ctx, orderID)
 	if err != nil {
 		return Order{}, err
 	}
 	isBuyer := order.PembeliID == actor.UserID
-	isOrderSeller := actor.Role == "penjual" && (order.PenjualID == "" || order.PenjualID == actor.UserID)
-	if !isBuyer && !isOrderSeller {
+	if !isBuyer && !isOrderSeller(order, actor) {
 		return Order{}, ErrForbidden
 	}
 	return order, nil
@@ -272,21 +293,6 @@ func (s *Service) CancelOrder(ctx context.Context, actor UserActor, orderID stri
 	return nil
 }
 
-func generateAutoResi(order Order) string {
-	kurir := strings.ToUpper(strings.TrimSpace(order.Kurir))
-	if kurir == "" {
-		kurir = "EXP"
-	}
-	if len(kurir) > 4 {
-		kurir = kurir[:4]
-	}
-	cleanCode := strings.ToUpper(strings.ReplaceAll(order.Kode, "-", ""))
-	if len(cleanCode) > 6 {
-		cleanCode = cleanCode[len(cleanCode)-6:]
-	}
-	return fmt.Sprintf("PL-%s-%s", kurir, cleanCode)
-}
-
 func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID string) (Order, error) {
 	if actor.Role != "penjual" {
 		return Order{}, ErrForbidden
@@ -295,17 +301,13 @@ func (s *Service) ProcessOrder(ctx context.Context, actor UserActor, orderID str
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+	if !isOrderSeller(order, actor) {
 		return Order{}, ErrForbidden
 	}
 	if order.Status != StatusDibayar {
 		return Order{}, ErrInvalidState
 	}
-	var extra map[string]any
-	if !strings.EqualFold(order.Kurir, KurirAmbilSendiri) && strings.TrimSpace(order.NoResi) == "" {
-		extra = map[string]any{"no_resi": generateAutoResi(order)}
-	}
-	updated, err := s.repo.UpdateStatus(ctx, orderID, StatusDiproses, extra)
+	updated, err := s.repo.UpdateStatus(ctx, orderID, StatusDiproses, nil)
 	if err != nil {
 		return Order{}, err
 	}
@@ -325,7 +327,7 @@ func (s *Service) InputResi(ctx context.Context, actor UserActor, orderID, noRes
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+	if !isOrderSeller(order, actor) {
 		return Order{}, ErrForbidden
 	}
 	if order.Status != StatusDiproses && order.Status != StatusDibayar {
@@ -345,11 +347,10 @@ func (s *Service) CompleteOrder(ctx context.Context, actor UserActor, orderID st
 		return Order{}, err
 	}
 	isBuyer := order.PembeliID == actor.UserID
-	isOrderSeller := actor.Role == "penjual" && (order.PenjualID == "" || order.PenjualID == actor.UserID)
 	isSelfPickup := strings.EqualFold(order.Kurir, KurirAmbilSendiri)
 	canCompletePickup := isSelfPickup && (order.Status == StatusDibayar || order.Status == StatusDiproses)
 
-	if !isBuyer && !(isOrderSeller && canCompletePickup) {
+	if !isBuyer && !(isOrderSeller(order, actor) && canCompletePickup) {
 		return Order{}, ErrForbidden
 	}
 	if order.Status != StatusDikirim && !canCompletePickup {
@@ -375,7 +376,7 @@ func (s *Service) ConfirmPayment(ctx context.Context, actor UserActor, orderID s
 	if err != nil {
 		return Order{}, err
 	}
-	if order.PenjualID != "" && order.PenjualID != actor.UserID {
+	if !isOrderSeller(order, actor) {
 		return Order{}, ErrForbidden
 	}
 	if order.Status == StatusDibayar || order.Status == StatusDiproses || order.Status == StatusDikirim || order.Status == StatusSelesai {
@@ -406,6 +407,13 @@ func (s *Service) SubmitClaim(ctx context.Context, actor UserActor, orderID stri
 	}
 	if order.Status != StatusDikirim && order.Status != StatusSelesai {
 		return WarrantyClaim{}, ErrInvalidState
+	}
+	hasClaim, err := s.repo.HasClaim(ctx, orderID)
+	if err != nil {
+		return WarrantyClaim{}, err
+	}
+	if hasClaim {
+		return WarrantyClaim{}, fmt.Errorf("%w: pesanan ini sudah memiliki klaim garansi", ErrInvalidState)
 	}
 
 	createdClaim, err := s.repo.CreateClaim(ctx, WarrantyClaim{

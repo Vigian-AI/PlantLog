@@ -10,6 +10,7 @@ import (
 
 type stubRepo struct {
 	entries           []Entry
+	plantOwners       map[string]string
 	updatedPlantID    string
 	updatedPlantOwner string
 	updatedPlantURL   string
@@ -66,6 +67,13 @@ func (s *stubRepo) Delete(_ context.Context, id string) error {
 	return ErrNotFound
 }
 
+func (s *stubRepo) IsPlantOwnedBy(_ context.Context, tanamanID, penjualID string) (bool, error) {
+	if len(s.plantOwners) == 0 {
+		return true, nil
+	}
+	return s.plantOwners[tanamanID] == penjualID, nil
+}
+
 func (s *stubRepo) UpdatePlantPhoto(_ context.Context, tanamanID, penjualID, fotoURL string) error {
 	s.updatedPlantID = tanamanID
 	s.updatedPlantOwner = penjualID
@@ -74,7 +82,12 @@ func (s *stubRepo) UpdatePlantPhoto(_ context.Context, tanamanID, penjualID, fot
 }
 
 func TestJurnalCRUDAndRoleGuard(t *testing.T) {
-	repo := &stubRepo{}
+	repo := &stubRepo{
+		plantOwners: map[string]string{
+			"plant-1": "s-1",
+			"plant-2": "s-2",
+		},
+	}
 	svc := NewService(repo)
 	buyer := pesanan.UserActor{UserID: "u-1", Role: "pembeli"}
 	seller := pesanan.UserActor{UserID: "s-1", Role: "penjual"}
@@ -106,6 +119,13 @@ func TestJurnalCRUDAndRoleGuard(t *testing.T) {
 	}
 
 	otherSeller := pesanan.UserActor{UserID: "s-2", Role: "penjual"}
+	if _, err := svc.Create(context.Background(), otherSeller, UpsertRequest{
+		TanamanID: "plant-1",
+		Judul:     "Jurnal tanaman orang lain",
+		Catatan:   "Tidak boleh lolos",
+	}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected ErrForbidden when linking another seller's plant, got %v", err)
+	}
 	if _, err := svc.Update(context.Background(), otherSeller, created.ID, UpsertRequest{
 		Judul:     "Edit ilegal",
 		Catatan:   "Bukan milik penjual ini",

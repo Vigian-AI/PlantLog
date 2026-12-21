@@ -2,57 +2,80 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getApiUrl } from '../../../core/api/client';
 import { goBack } from '../../../shared/lib/navigation';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
-import { getStoreProfile, updateStoreProfile } from '../services/storeService';
+import { useAuth } from '../../auth';
+import { getMyStoreProfile, getStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
 export function PengambilanTokoScreen() {
   const router = useRouter();
+  const { session, user } = useAuth();
+  const token = session?.access_token;
+  const userId = user?.id;
   const { isTablet } = useResponsive();
 
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [aktifAmbilSendiri, setAktifAmbilSendiri] = useState(true);
-  const [catatanPickup, setCatatanPickup] = useState(
-    'Tunjukkan kode pesanan saat mengambil tanaman di kasir.',
-  );
+  const [catatanPickup, setCatatanPickup] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
+    if (getApiUrl() && !token) {
+      return;
+    }
     setError('');
     try {
-      const data = await getStoreProfile();
+      const data = getApiUrl()
+        ? await getMyStoreProfile(token, userId)
+        : await getStoreProfile(token);
+      if (!data) {
+        setProfile(null);
+        setError('Profil toko Anda belum ditemukan. Silakan aktifkan toko terlebih dahulu.');
+        return;
+      }
       setProfile(data);
       setAktifAmbilSendiri(data.aktif_ambil_sendiri);
       setCatatanPickup(data.catatan_pickup ?? '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat pengaturan pengambilan.');
     }
-  }, []);
+  }, [token, userId]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const handleSave = async () => {
+    if (!profile) {
+      setError('Profil toko belum termuat. Silakan muat ulang terlebih dahulu.');
+      return;
+    }
     setSaving(true);
     setError('');
     setMessage('');
     try {
-      const updated = await updateStoreProfile({
-        nama_toko: profile?.nama_toko ?? 'PlantLog Nursery',
-        alamat_toko: profile?.alamat_toko ?? 'Jl. Cempaka No. 14',
-        no_hp: profile?.no_hp ?? '0812-3456-7890',
-        jam_buka: profile?.jam_buka ?? '08:00 - 17:00 WIB',
-        rekening_bank: profile?.rekening_bank ?? '',
-        qris_info: profile?.qris_info ?? '',
-        aktif_ambil_sendiri: aktifAmbilSendiri,
-        catatan_pickup: catatanPickup.trim(),
-      });
+      const updated = await updateStoreProfile(
+        {
+          nama_toko: profile.nama_toko,
+          alamat_toko: profile.alamat_toko,
+          no_hp: profile.no_hp,
+          jam_buka: profile.jam_buka ?? '08:00 - 17:00 WIB',
+          rekening_bank: profile.rekening_bank ?? '',
+          qris_info: profile.qris_info ?? '',
+          aktif_ambil_sendiri: aktifAmbilSendiri,
+          catatan_pickup: catatanPickup.trim(),
+        },
+        token,
+      );
       setProfile(updated);
       setMessage('Pengaturan pengambilan di toko berhasil disimpan.');
     } catch (err) {

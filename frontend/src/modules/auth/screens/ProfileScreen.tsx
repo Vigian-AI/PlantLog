@@ -11,10 +11,12 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon3D,
   Input,
   Screen,
   SkeletonCard,
 } from '../../../shared/ui';
+import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { useAuth } from '../hooks/AuthProvider';
 import { useAlamatList } from '../hooks/useAlamat';
 import { getMyStoreProfile, updateStoreProfile } from '../../toko/services/storeService';
@@ -195,7 +197,13 @@ export function ProfileScreen() {
 
   if (isLoading) {
     return (
-      <Screen title="Profil" subtitle="AKUN & PENGATURAN" showBack scroll>
+      <Screen
+        title="Profil"
+        subtitle="AKUN & PENGATURAN"
+        showBack
+        scroll
+        bottomSlot={<BuyerBottomNav active="profil" />}
+      >
         <View className="gap-3">
           <SkeletonCard />
           <SkeletonCard />
@@ -230,7 +238,13 @@ export function ProfileScreen() {
     );
 
     return (
-      <Screen title="Profil" subtitle="AKUN & PENGATURAN" showBack scroll>
+      <Screen
+        title="Profil"
+        subtitle="AKUN & PENGATURAN"
+        showBack
+        scroll
+        bottomSlot={<BuyerBottomNav active="profil" />}
+      >
         {isTablet ? (
           <View className="mx-auto w-full max-w-4xl flex-row items-start gap-5">
             {authPromptCard}
@@ -316,115 +330,82 @@ export function ProfileScreen() {
     </Card>
   ) : null;
 
+  const profileMenuItems = [
+    {
+      title: 'Buku Alamat',
+      subtitle: 'Kelola alamat tujuan pengiriman tanaman',
+      icon: 'location-outline' as const,
+      iconColor: colors.leaf,
+      iconBg: 'bg-primary-100 dark:bg-leaf-dark/20',
+      route: '/profile/alamat',
+    },
+    ...(hasStore
+      ? [
+          {
+            title: 'Dashboard Toko Saya',
+            subtitle: 'Kelola produk, pesanan masuk, dompet & laporan',
+            icon: 'storefront-outline' as const,
+            iconColor: colors.rust,
+            iconBg: 'bg-rust/15 dark:bg-rust-dark/20',
+            route: '/toko',
+          },
+          {
+            title: 'Pengaturan Alamat Toko',
+            subtitle: 'Alamat asal pengiriman untuk hitung ongkir',
+            icon: 'navigate-outline' as const,
+            iconColor: colors.rust,
+            iconBg: 'bg-rust/15 dark:bg-rust-dark/20',
+            route: '/profile/toko',
+          },
+          {
+            title: 'Unggah Foto (Media)',
+            subtitle: 'Kamera, galeri, kompresi, & upload ke Storage',
+            icon: 'camera-outline' as const,
+            iconColor: colors.leaf,
+            iconBg: 'bg-primary-100 dark:bg-leaf-dark/20',
+            route: '/profile/media',
+          },
+        ]
+      : [
+          {
+            title: 'Buka Toko Sekarang',
+            subtitle: 'Mulai jual tanaman Anda sambil tetap bisa berbelanja',
+            icon: 'storefront-outline' as const,
+            iconColor: colors.rust,
+            iconBg: 'bg-rust/15 dark:bg-rust-dark/20',
+            route: '/toko/buka',
+          },
+        ]),
+  ];
+
   const navigationMenuCard = (
     <Card elevated className="p-0">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/profile/alamat')}
-            className="min-h-[68px] flex-row items-center justify-between px-4 py-3.5 active:opacity-75"
-          >
-            <View className="flex-row items-center gap-3.5">
-              <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary-100 dark:bg-leaf-dark/20">
-                <Ionicons name="location-outline" size={20} color={colors.leaf} />
-              </View>
-              <View>
-                <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                  Buku Alamat
-                </Text>
-                <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                  Kelola alamat tujuan pengiriman tanaman
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-
-          {hasStore ? (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/toko')}
-                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
-              >
-                <View className="flex-row items-center gap-3.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-rust/15 dark:bg-rust-dark/20">
-                    <Ionicons name="storefront-outline" size={20} color={colors.rust} />
-                  </View>
-                  <View>
-                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                      Dashboard Toko Saya
-                    </Text>
-                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                      Kelola produk, pesanan masuk, dompet & laporan
-                    </Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/profile/toko')}
-                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
-              >
-                <View className="flex-row items-center gap-3.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-rust/15 dark:bg-rust-dark/20">
-                    <Ionicons name="navigate-outline" size={20} color={colors.rust} />
-                  </View>
-                  <View>
-                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                      Pengaturan Alamat Toko
-                    </Text>
-                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                      Alamat asal pengiriman untuk hitung ongkir
-                    </Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/profile/media')}
-                className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
-              >
-                <View className="flex-row items-center gap-3.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary-100 dark:bg-leaf-dark/20">
-                    <Ionicons name="camera-outline" size={20} color={colors.leaf} />
-                  </View>
-                  <View>
-                    <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                      Unggah Foto (Media)
-                    </Text>
-                    <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                      Kamera, galeri, kompresi, & upload ke Storage
-                    </Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-            </>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/toko/buka')}
-              className="min-h-[68px] flex-row items-center justify-between border-t border-line px-4 py-3.5 active:opacity-75 dark:border-line-dark"
-            >
-              <View className="flex-row items-center gap-3.5">
-                <View className="h-11 w-11 items-center justify-center rounded-xl bg-rust/15 dark:bg-rust-dark/20">
-                  <Ionicons name="storefront-outline" size={20} color={colors.rust} />
-                </View>
-                <View>
-                  <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
-                    Buka Toko Sekarang
-                  </Text>
-                  <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
-                    Mulai jual tanaman Anda sambil tetap bisa berbelanja
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-            </Pressable>
-          )}
-        </Card>
+      {profileMenuItems.map((item, idx) => (
+        <Pressable
+          key={item.route}
+          accessibilityRole="button"
+          onPress={() => router.push(item.route as never)}
+          className={`min-h-[68px] flex-row items-center gap-3.5 px-4 py-3.5 active:opacity-75 ${
+            idx > 0 ? 'border-t border-line dark:border-line-dark' : ''
+          }`}
+        >
+          <View className={`h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.iconBg}`}>
+            <Ionicons name={item.icon} size={20} color={item.iconColor} />
+          </View>
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Text className="font-bold text-[15px] text-ink dark:text-ink-dark">
+              {item.title}
+            </Text>
+            <Text className="font-body text-[12px] text-muted dark:text-muted-dark">
+              {item.subtitle}
+            </Text>
+          </View>
+          <View className="shrink-0">
+            <Icon3D name="arrowRight" size={18} />
+          </View>
+        </Pressable>
+      ))}
+    </Card>
   );
 
   const editProfileCard = (
@@ -519,6 +500,7 @@ export function ProfileScreen() {
       }
       scroll
       keyboardAvoiding
+      bottomSlot={<BuyerBottomNav active="profil" />}
     >
       {isTablet ? (
         <View className="gap-4">

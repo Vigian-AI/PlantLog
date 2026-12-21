@@ -10,6 +10,7 @@ export const previewPlants: Plant[] = [
     stok_pot: 3,
     foto_tanaman:
       'https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=700&q=80',
+    kategori: 'daun_hias',
     tingkat_kesulitan: 'mudah',
     kode_spesimen: '0137',
     unggulan: true,
@@ -24,6 +25,7 @@ export const previewPlants: Plant[] = [
     stok_pot: 2,
     foto_tanaman:
       'https://images.unsplash.com/photo-1497250681960-ef046c08a56e?auto=format&fit=crop&w=700&q=80',
+    kategori: 'daun_hias',
     tingkat_kesulitan: 'sedang',
     kode_spesimen: '0136',
     unggulan: true,
@@ -38,6 +40,7 @@ export const previewPlants: Plant[] = [
     stok_pot: 4,
     foto_tanaman:
       'https://images.unsplash.com/photo-1509423350716-97f9360b4e09?auto=format&fit=crop&w=700&q=80',
+    kategori: 'daun_hias',
     tingkat_kesulitan: 'sedang',
     kode_spesimen: '0132',
     unggulan: false,
@@ -51,8 +54,37 @@ export const previewPlants: Plant[] = [
     stok_pot: 6,
     foto_tanaman:
       'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=700&q=80',
+    kategori: 'tanaman_gantung',
     tingkat_kesulitan: 'mudah',
     kode_spesimen: '0128',
+    unggulan: false,
+  },
+  {
+    id: 'preview-echeveria',
+    penjual_id: 'toko-cempaka',
+    nama_toko: 'Kebun Cempaka',
+    nama_tanaman: 'Echeveria elegans',
+    harga: 45000,
+    stok_pot: 8,
+    foto_tanaman:
+      'https://images.unsplash.com/photo-1459411552884-841db9b3cc2a?auto=format&fit=crop&w=700&q=80',
+    kategori: 'sukulen_kaktus',
+    tingkat_kesulitan: 'mudah',
+    kode_spesimen: '0124',
+    unggulan: false,
+  },
+  {
+    id: 'preview-anggrek',
+    penjual_id: 'toko-flora-nusantara',
+    nama_toko: 'Flora Nusantara',
+    nama_tanaman: 'Phalaenopsis amabilis',
+    harga: 165000,
+    stok_pot: 4,
+    foto_tanaman:
+      'https://images.unsplash.com/photo-1519378058457-4c29a0a2efac?auto=format&fit=crop&w=700&q=80',
+    kategori: 'berbunga',
+    tingkat_kesulitan: 'sedang',
+    kode_spesimen: '0121',
     unggulan: false,
   },
 ];

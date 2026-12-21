@@ -10,6 +10,7 @@ export type CartItem = {
   foto_tanaman?: string;
   harga: number;
   stok_pot: number;
+  berat_gram?: number;
   jumlah: number;
   selected?: boolean;
 };
@@ -35,7 +36,7 @@ export function groupCartByStore(items: CartItem[]): StoreCartGroup[] {
       map.set(storeKey, {
         storeKey,
         penjual_id: item.penjual_id,
-        nama_toko: item.nama_toko?.trim() || 'PlantLog Nursery',
+        nama_toko: item.nama_toko?.trim() || 'Toko Penjual',
         items: [item],
         subtotal: lineTotal,
       });
@@ -44,38 +45,90 @@ export function groupCartByStore(items: CartItem[]): StoreCartGroup[] {
   return Array.from(map.values());
 }
 
-const CART_STORAGE_KEY = 'plantlog_cart_items';
+const cartStorageKey = (scope: string) => `plantlog_cart_items_${scope}`;
+let activeScope = 'guest';
 let cartItems: CartItem[] = [];
-let hydrated = false;
+let hydratedScope: string | null = null;
 const listeners = new Set<() => void>();
 
-function persistCart() {
-  void asyncStorageAdapter.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems)).catch(() => undefined);
+function notifyListeners() {
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
-function hydrateCartOnce() {
-  if (hydrated) return;
-  hydrated = true;
+function persistCart() {
   void asyncStorageAdapter
-    .getItem(CART_STORAGE_KEY)
+    .setItem(cartStorageKey(activeScope), JSON.stringify(cartItems))
+    .catch(() => undefined);
+}
+
+function mergeCartItems(base: CartItem[], incoming: CartItem[], userScope: string): CartItem[] {
+  const byId = new Map<string, CartItem>();
+  for (const item of base) {
+    if (userScope !== 'guest' && item.penjual_id === userScope) continue;
+    byId.set(item.tanaman_id, item);
+  }
+  for (const item of incoming) {
+    if (userScope !== 'guest' && item.penjual_id === userScope) continue;
+    const existing = byId.get(item.tanaman_id);
+    if (existing) {
+      byId.set(item.tanaman_id, {
+        ...existing,
+        jumlah: Math.min(existing.stok_pot, existing.jumlah + item.jumlah),
+      });
+    } else {
+      byId.set(item.tanaman_id, item);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+function hydrateCartForScope(scope: string, guestCarryover: CartItem[] = []) {
+  if (hydratedScope === scope) return;
+  hydratedScope = scope;
+  void asyncStorageAdapter
+    .getItem(cartStorageKey(scope))
     .then((raw) => {
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed) && cartItems.length === 0) {
-        cartItems = parsed as CartItem[];
-        for (const listener of listeners) {
-          listener();
+      if (activeScope !== scope) return;
+      let stored: CartItem[] = [];
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          stored = parsed as CartItem[];
         }
       }
+      const merged = mergeCartItems(stored, guestCarryover, scope);
+      cartItems = merged;
+      if (guestCarryover.length > 0) {
+        persistCart();
+        void asyncStorageAdapter.removeItem(cartStorageKey('guest')).catch(() => undefined);
+      }
+      notifyListeners();
     })
     .catch(() => undefined);
 }
 
+export function setCartUserScope(userId?: string | null) {
+  const nextScope = userId?.trim() || 'guest';
+  if (activeScope === nextScope && hydratedScope === nextScope) {
+    return;
+  }
+  const guestCarryover = activeScope === 'guest' && nextScope !== 'guest' ? [...cartItems] : [];
+  activeScope = nextScope;
+  hydratedScope = null;
+  cartItems = [];
+  notifyListeners();
+  hydrateCartForScope(nextScope, guestCarryover);
+}
+
+function hydrateCartOnce() {
+  hydrateCartForScope(activeScope);
+}
+
 function emit() {
   persistCart();
-  for (const listener of listeners) {
-    listener();
-  }
+  notifyListeners();
 }
 
 export function getCartItems(): CartItem[] {
@@ -111,6 +164,7 @@ export function addToCart(
         foto_tanaman: plant.foto_tanaman,
         harga: plant.harga,
         stok_pot: plant.stok_pot,
+        berat_gram: plant.berat_gram ?? 500,
         jumlah: 1,
         selected: true,
       },

@@ -68,7 +68,7 @@ export function EtalaseTokoScreen() {
           let query = supabase
             .from('tanaman')
             .select(
-              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,kode_spesimen,berat_gram,panjang_cm,lebar_cm,tinggi_cm,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
+              'id,penjual_id,nama_toko,nama_tanaman,harga,stok_pot,foto_tanaman,galeri_foto,deskripsi,kode_spesimen,berat_gram,panjang_cm,lebar_cm,tinggi_cm,kategori,tingkat_kesulitan,kebutuhan_cahaya,frekuensi_siram_hari,aktif',
             )
             .eq('aktif', true);
           if (!isOfficialFallback) {

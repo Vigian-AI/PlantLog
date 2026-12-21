@@ -10,12 +10,14 @@ import (
 )
 
 type stubOrderRepo struct {
-	lastCheckout     CheckoutDBParams
-	order            Order
-	plantOwners      map[string]PlantOwnerInfo
+	lastCheckout      CheckoutDBParams
+	order             Order
+	plantOwners       map[string]PlantOwnerInfo
 	setOrderSellerErr error
-	cancelled        bool
-	released         int
+	selfPickupOff     bool
+	hasClaim          bool
+	cancelled         bool
+	released          int
 }
 
 func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParams) (Order, error) {
@@ -92,8 +94,17 @@ func (s *stubOrderRepo) UpdateStatus(_ context.Context, _, status string, extra 
 }
 
 func (s *stubOrderRepo) CreateClaim(_ context.Context, claim WarrantyClaim) (WarrantyClaim, error) {
+	s.hasClaim = true
 	claim.ID = "claim-1"
 	return claim, nil
+}
+
+func (s *stubOrderRepo) HasClaim(_ context.Context, _ string) (bool, error) {
+	return s.hasClaim, nil
+}
+
+func (s *stubOrderRepo) IsSelfPickupEnabled(_ context.Context, _ string) (bool, error) {
+	return !s.selfPickupOff, nil
 }
 
 func (s *stubOrderRepo) ReleaseExpired(_ context.Context) (int, error) {
@@ -197,6 +208,7 @@ func TestOrderRoleAndOwnershipGuards(t *testing.T) {
 		order: Order{
 			ID:        "order-1",
 			PembeliID: "buyer-1",
+			PenjualID: "seller-1",
 			Status:    StatusDibayar,
 		},
 	}
@@ -233,6 +245,12 @@ func TestOrderRoleAndOwnershipGuards(t *testing.T) {
 		FotoBukti: "https://example.com/bukti.jpg",
 	}); err != nil {
 		t.Fatalf("expected claim to succeed, got %v", err)
+	}
+	if _, err := svc.SubmitClaim(context.Background(), UserActor{UserID: "buyer-1", Role: "pembeli"}, "order-1", ClaimRequest{
+		Catatan:   "Klaim ulang",
+		FotoBukti: "https://example.com/bukti2.jpg",
+	}); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("expected ErrInvalidState for duplicate claim, got %v", err)
 	}
 }
 
@@ -274,13 +292,29 @@ func TestCheckoutSelfPickupZeroShippingAndPaymentMethods(t *testing.T) {
 			AlamatLengkap: "Jl. Melati 1",
 		},
 		Kurir:            "jne",
+		Ongkir:           15000,
 		MetodePembayaran: "crypto",
 	}); !errors.Is(err, ErrValidation) {
 		t.Fatalf("expected ErrValidation for invalid payment method, got %v", err)
 	}
 
+	// Paid courier with forged ongkir below base fee must be rejected
+	if _, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati 1",
+		},
+		Kurir:  "jne",
+		Ongkir: 0,
+	}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("expected ErrValidation for forged zero ongkir on jne, got %v", err)
+	}
+
 	// Seller confirms payment and completes self-pickup order without resi
 	seller := UserActor{UserID: "seller-1", Role: "penjual", Name: "Toko"}
+	repo.order.PenjualID = seller.UserID
 	if _, err := svc.ConfirmPayment(context.Background(), actor, res.Order.ID); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("expected ErrForbidden for buyer confirming payment, got %v", err)
 	}
@@ -321,7 +355,8 @@ func TestCheckoutBlocksSelfOrderAndMixedStores(t *testing.T) {
 			NoHP:          "08123",
 			AlamatLengkap: "Jl. Kenanga 1",
 		},
-		Kurir: "jne",
+		Kurir:  "jne",
+		Ongkir: 15000,
 	}
 
 	selfReq := baseReq

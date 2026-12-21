@@ -55,6 +55,15 @@ func (s *Service) Create(ctx context.Context, actor pesanan.UserActor, req Upser
 	}
 
 	tanamanID := strings.TrimSpace(req.TanamanID)
+	if tanamanID != "" {
+		owned, err := s.repo.IsPlantOwnedBy(ctx, tanamanID, actor.UserID)
+		if err != nil {
+			return Entry{}, err
+		}
+		if !owned {
+			return Entry{}, ErrForbidden
+		}
+	}
 	fotoURL := strings.TrimSpace(req.FotoURL)
 
 	entry, err := s.repo.Create(ctx, Entry{
@@ -95,8 +104,17 @@ func (s *Service) Update(ctx context.Context, actor pesanan.UserActor, id string
 	if err != nil {
 		return Entry{}, err
 	}
-	if existing.PenulisID != "" && existing.PenulisID != actor.UserID {
+	if existing.PenulisID == "" || existing.PenulisID != actor.UserID {
 		return Entry{}, ErrForbidden
+	}
+	if tid := strings.TrimSpace(req.TanamanID); tid != "" {
+		owned, err := s.repo.IsPlantOwnedBy(ctx, tid, actor.UserID)
+		if err != nil {
+			return Entry{}, err
+		}
+		if !owned {
+			return Entry{}, ErrForbidden
+		}
 	}
 
 	fields := map[string]any{
@@ -122,7 +140,7 @@ func (s *Service) Delete(ctx context.Context, actor pesanan.UserActor, id string
 	if err != nil {
 		return err
 	}
-	if existing.PenulisID != "" && existing.PenulisID != actor.UserID {
+	if existing.PenulisID == "" || existing.PenulisID != actor.UserID {
 		return ErrForbidden
 	}
 	return s.repo.Delete(ctx, id)

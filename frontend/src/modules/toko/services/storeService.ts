@@ -70,23 +70,11 @@ export async function updateStoreProfile(
     };
     return { ...localStoreProfile };
   }
-  try {
-    return await apiRequest<StoreProfile>('/toko', {
-      method: 'PUT',
-      body: payload,
-      token,
-    });
-  } catch (err) {
-    if (isApiNetworkError(err)) {
-      localStoreProfile = {
-        ...localStoreProfile,
-        ...payload,
-        updated_at: new Date().toISOString(),
-      };
-      return { ...localStoreProfile };
-    }
-    throw err;
-  }
+  return await apiRequest<StoreProfile>('/toko', {
+    method: 'PUT',
+    body: payload,
+    token,
+  });
 }
 
 export async function getPublicStoreProfile(pemilikId: string): Promise<StoreProfile> {
@@ -129,7 +117,7 @@ export async function openStore(
   payload: UpdateStorePayload,
   token?: string,
 ): Promise<StoreProfile> {
-  if (!getApiUrl() || !token) {
+  if (!getApiUrl()) {
     localStoreProfile = {
       ...localStoreProfile,
       ...payload,
@@ -137,21 +125,38 @@ export async function openStore(
     };
     return { ...localStoreProfile };
   }
-  try {
-    return await apiRequest<StoreProfile>('/toko/buka', {
-      method: 'POST',
-      body: payload,
-      token,
-    });
-  } catch (err) {
-    if (isApiNetworkError(err)) {
-      localStoreProfile = {
-        ...localStoreProfile,
-        ...payload,
-        updated_at: new Date().toISOString(),
-      };
-      return { ...localStoreProfile };
-    }
-    throw err;
+  return await apiRequest<StoreProfile>('/toko/buka', {
+    method: 'POST',
+    body: payload,
+    token,
+  });
+}
+
+export type StorePayout = {
+  id: string;
+  pemilik_id?: string;
+  jumlah: number;
+  tujuan_rekening: string;
+  created_at: string;
+};
+
+export async function listStorePayouts(token?: string): Promise<StorePayout[]> {
+  if (!getApiUrl() || !token) {
+    return [];
   }
+  return await apiRequest<StorePayout[]>('/toko/penarikan', {
+    method: 'GET',
+    token,
+  });
+}
+
+export async function withdrawStoreBalance(
+  payload: { jumlah: number; tujuan_rekening: string },
+  token?: string,
+): Promise<StorePayout> {
+  return await apiRequest<StorePayout>('/toko/penarikan', {
+    method: 'POST',
+    body: payload,
+    token,
+  });
 }

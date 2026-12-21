@@ -79,6 +79,9 @@ func (s *Service) ConfirmManualPayment(ctx context.Context, orderID string) (Pay
 	if existing.Status == StatusPaid {
 		return existing, nil
 	}
+	if existing.Status == StatusExpired || existing.Status == StatusFailed {
+		return Payment{}, fmt.Errorf("pembayaran sudah %s dan tidak dapat dikonfirmasi", existing.Status)
+	}
 
 	now := time.Now().UTC()
 	metode := existing.Metode
@@ -127,6 +130,9 @@ func (s *Service) HandleWebhook(ctx context.Context, rawBody []byte) (Payment, e
 	// Idempoten: webhook ganda untuk transaksi yang sudah lunas tidak diproses ulang.
 	if existing.Status == StatusPaid {
 		return existing, nil
+	}
+	if existing.Status == StatusExpired || existing.Status == StatusFailed {
+		return Payment{}, fmt.Errorf("pembayaran sudah %s dan tidak dapat dikonfirmasi", existing.Status)
 	}
 
 	nextStatus := s.provider.MapStatus(notif)

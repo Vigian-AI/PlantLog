@@ -6,6 +6,7 @@ import { goBack } from '../../shared/lib/navigation';
 import { useResponsive } from '../../shared/lib/useResponsive';
 import { Card, Icon3D } from '../../shared/ui';
 import { useAuth } from '../auth';
+import { BuyerBottomNav } from '../tanaman/components/BuyerBottomNav';
 import { useCart } from '../pesanan/services/cartStore';
 import {
   fetchUserNotifications,
@@ -257,6 +258,7 @@ export function NotificationsScreen() {
           );
         }}
       />
+      <BuyerBottomNav active="notifikasi" />
     </SafeAreaView>
   );
 }
