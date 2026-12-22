@@ -187,8 +187,15 @@ async function sendHttpRequest(
     if (err instanceof Error && err.name === 'AbortError') {
       throw err;
     }
+    const detail = err instanceof Error ? err.message : String(err);
+    let targetHost = url;
+    try {
+      targetHost = new URL(url).origin;
+    } catch {
+      // Gunakan URL mentah jika gagal parse
+    }
     throw new ApiError(
-      'Tidak dapat terhubung ke server PlantLog. Periksa koneksi internet Anda.',
+      `Tidak dapat terhubung ke server PlantLog (${targetHost}). ${detail}`,
       0,
       { code: 'NETWORK_ERROR' },
     );
