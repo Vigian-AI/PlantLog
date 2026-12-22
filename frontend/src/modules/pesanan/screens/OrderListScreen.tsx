@@ -213,31 +213,44 @@ export function OrderListScreen({
             </Card>
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <Pressable
-            className={numColumns > 1 ? 'flex-1' : undefined}
-            onPress={() => router.push(`/pesanan/${item.id}`)}
-          >
-            <Card className="gap-3">
-              <View className="flex-row items-center justify-between border-b border-line pb-2 dark:border-line-dark">
-                <View className="flex-row items-center gap-1.5">
-                  <Icon3D name="store" size={20} />
-                  <Text className="font-mono text-sm text-ink dark:text-ink-dark">{item.kode}</Text>
-                </View>
-                <OrderStatusBadge status={item.status} />
-              </View>
+        renderItem={({ item }) => {
+          const itemCount = item.items?.length ?? 0;
+          const orderTitle =
+            itemCount > 1
+              ? `${item.items![0].nama_tanaman} (+${itemCount - 1} produk lainnya)`
+              : itemCount === 1 && item.items![0].nama_tanaman
+                ? item.items![0].nama_tanaman
+                : item.nama_toko
+                  ? `Pesanan dari ${item.nama_toko}`
+                  : `Pesanan ${item.kode}`;
 
-              <View className="flex-row items-center gap-3">
-                <ProductThumb
-                  fotoTanaman={item.items?.[0]?.foto_tanaman}
-                  tanamanId={item.items?.[0]?.tanaman_id}
-                  namaTanaman={item.items?.[0]?.nama_tanaman}
-                  width={52}
-                />
-                <View className="flex-1 gap-1.5">
-                  <Text className="font-medium text-base text-ink dark:text-ink-dark">
-                    {item.items?.[0]?.nama_tanaman ?? 'Pesanan Tanaman PlantLog'}
-                  </Text>
+          return (
+            <Pressable
+              className={numColumns > 1 ? 'flex-1' : undefined}
+              onPress={() => router.push(`/pesanan/${item.id}`)}
+            >
+              <Card className="gap-3">
+                <View className="flex-row items-center justify-between border-b border-line pb-2 dark:border-line-dark">
+                  <View className="flex-1 flex-row items-center gap-1.5 pr-2">
+                    <Icon3D name="store" size={20} />
+                    <Text className="font-mono text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
+                      {item.nama_toko ? `${item.nama_toko} · ${item.kode}` : item.kode}
+                    </Text>
+                  </View>
+                  <OrderStatusBadge status={item.status} />
+                </View>
+
+                <View className="flex-row items-center gap-3">
+                  <ProductThumb
+                    fotoTanaman={item.items?.[0]?.foto_tanaman}
+                    tanamanId={item.items?.[0]?.tanaman_id}
+                    namaTanaman={item.items?.[0]?.nama_tanaman}
+                    width={52}
+                  />
+                  <View className="flex-1 gap-1.5">
+                    <Text className="font-medium text-base text-ink dark:text-ink-dark" numberOfLines={2}>
+                      {orderTitle}
+                    </Text>
                   <View className="flex-row items-center gap-2">
                     {item.kurir ? (
                       <View className="flex-row items-center gap-1.5 rounded bg-canvas px-2.5 py-1 dark:bg-canvas-dark">
@@ -273,7 +286,8 @@ export function OrderListScreen({
               </View>
             </Card>
           </Pressable>
-        )}
+          );
+        }}
       />
       {showTokoNav ? <TokoBottomNav active="pesanan" /> : <BuyerBottomNav active="pesanan" />}
     </SafeAreaView>

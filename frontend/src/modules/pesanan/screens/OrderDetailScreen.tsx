@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
@@ -7,13 +8,20 @@ import { goBack } from '../../../shared/lib/navigation';
 import { notifyOrderStatusUpdate } from '../../../shared/lib/notifications';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
-import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
+import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 import { PaymentCountdown } from '../../pembayaran';
-import { submitPlantReview } from '../../tanaman/services/reviewService';
+import {
+  getOrderPlantReview,
+  submitPlantReview,
+  type PlantReview,
+} from '../../tanaman/services/reviewService';
+import { getPublicStoreProfile } from '../../toko/services/storeService';
+import type { StoreProfile } from '../../toko/types';
 import { OrderStatusBadge } from '../components/OrderStatusBadge';
 import { OrderTrackingMap } from '../components/OrderTrackingMap';
 import { ProductThumb } from '../components/ProductThumb';
+import { ShippingLabelModal } from '../components/ShippingLabelModal';
 import {
   cancelOrder,
   completeOrder,
@@ -111,9 +119,11 @@ export function OrderDetailScreen() {
   const [tracking, setTracking] = useState<OrderTracking | null>(null);
   const [message, setMessage] = useState('');
   const [showPrintLabel, setShowPrintLabel] = useState(false);
+  const [storeProfile, setStoreProfile] = useState<StoreProfile | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
-  const [reviewSaved, setReviewSaved] = useState(false);
+  const [reviewPhoto, setReviewPhoto] = useState<string | null>(null);
+  const [submittedReview, setSubmittedReview] = useState<PlantReview | null>(null);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [claimNote, setClaimNote] = useState('');
@@ -189,35 +199,98 @@ export function OrderDetailScreen() {
     return () => clearInterval(timer);
   }, [order, orderId, token]);
 
+  useEffect(() => {
+    let active = true;
+    const sellerId = order?.penjual_id;
+    if (!sellerId) {
+      return () => {
+        active = false;
+      };
+    }
+    getPublicStoreProfile(sellerId)
+      .then((data) => {
+        if (active) setStoreProfile(data);
+      })
+      .catch(() => {
+        if (active) setStoreProfile(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [order?.penjual_id]);
+
+  useEffect(() => {
+    let active = true;
+    const firstPlantId = order?.items?.[0]?.tanaman_id;
+    if (!order || order.status !== 'selesai' || isSellerOfOrder || !firstPlantId || !user?.id) {
+      return () => {
+        active = false;
+      };
+    }
+    getOrderPlantReview({
+      pesananId: order.id,
+      tanamanId: firstPlantId,
+      pembeliId: user.id,
+    })
+      .then((existing) => {
+        if (active && existing) {
+          setSubmittedReview(existing);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isSellerOfOrder, order, user?.id]);
+
+  const pickReviewPhoto = async (source: 'camera' | 'gallery') => {
+    setError('');
+    try {
+      const perm =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError(
+          source === 'camera'
+            ? 'Izin kamera diperlukan untuk mengambil foto ulasan.'
+            : 'Izin galeri diperlukan untuk memilih foto ulasan.',
+        );
+        return;
+      }
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ['images'],
+              quality: 0.7,
+              base64: true,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.7,
+              base64: true,
+            });
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+      const asset = result.assets[0];
+      const dataUrl = asset.base64
+        ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`
+        : asset.uri;
+      setReviewPhoto(dataUrl);
+    } catch {
+      setError('Gagal memilih foto ulasan.');
+    }
+  };
+
   const generateAutoResi = (target: Order) => {
     const courierCode = (target.kurir || 'EXP').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     const suffix = target.kode.replace(/[^A-Z0-9]/gi, '').slice(-6).toUpperCase();
     return `PL-${courierCode}-${suffix}`;
   };
 
-  const handlePrintLabel = async (target: Order) => {
-    const resiCode = target.no_resi || generateAutoResi(target);
+  const handlePrintLabel = () => {
     setShowPrintLabel(true);
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
-      return;
-    }
-    try {
-      await Share.share({
-        title: `Label Pengiriman ${target.kode}`,
-        message: [
-          `PLANTLOG · LABEL PENGIRIMAN OTOMATIS`,
-          `No. Resi: ${resiCode}`,
-          `Pesanan: ${target.kode}`,
-          `Kurir: ${(target.kurir || 'Kurir').toUpperCase()} ${target.layanan ?? ''}`,
-          `Pengirim: ${target.nama_toko || 'Toko Penjual'}`,
-          `Penerima: ${target.alamat_kirim.penerima} (${target.alamat_kirim.no_hp})`,
-          `Alamat: ${target.alamat_kirim.alamat_lengkap}`,
-        ].join('\n'),
-      });
-    } catch {
-      // Abaikan jika dialog share dibatalkan
-    }
   };
 
   const handleTrackOrder = async () => {
@@ -398,16 +471,37 @@ export function OrderDetailScreen() {
   const reviewCard =
     order && order.status === 'selesai' && !isSellerOfOrder && order.items?.[0]?.tanaman_id ? (
       <Card className="gap-2.5">
-        <View className="flex-row items-center gap-2">
-          <Icon3D name="star" size={20} />
-          <Text className="font-bold text-sm text-ink dark:text-ink-dark">
-            Beri Ulasan Produk
-          </Text>
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-row items-center gap-2">
+            <Icon3D name="star" size={20} />
+            <Text className="font-bold text-sm text-ink dark:text-ink-dark">
+              {submittedReview ? 'Ulasan Anda' : 'Beri Ulasan Produk'}
+            </Text>
+          </View>
+          {submittedReview ? <Badge tone="moss">Sudah Diulas</Badge> : null}
         </View>
-        {reviewSaved ? (
-          <Text className="font-body text-xs text-leaf dark:text-leaf-dark">
-            Terima kasih! Ulasan Anda sudah tersimpan.
-          </Text>
+        {submittedReview ? (
+          <View className="gap-2 rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark">
+            <Text className="font-mono text-sm font-bold text-rust dark:text-rust-dark">
+              {'★'.repeat(submittedReview.rating)}
+              {'☆'.repeat(5 - submittedReview.rating)}
+            </Text>
+            {submittedReview.komentar ? (
+              <Text className="font-body text-xs text-ink dark:text-ink-dark">
+                {submittedReview.komentar}
+              </Text>
+            ) : null}
+            {submittedReview.foto_url ? (
+              <Image
+                source={{ uri: submittedReview.foto_url }}
+                className="h-28 w-28 rounded-lg border border-border"
+                resizeMode="cover"
+              />
+            ) : null}
+            <Text className="font-body text-[11px] text-leaf dark:text-leaf-dark">
+              Terima kasih! Ulasan untuk pesanan ini sudah tersimpan.
+            </Text>
+          </View>
         ) : (
           <>
             <View className="flex-row gap-2">
@@ -433,6 +527,44 @@ export function OrderDetailScreen() {
               placeholderTextColor={colors.muted}
               className="min-h-[68px] rounded border border-border bg-canvas p-2.5 font-body text-xs text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
+            <View className="gap-2">
+              <View className="flex-row gap-2">
+                <Pressable
+                  onPress={() => void pickReviewPhoto('camera')}
+                  className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas py-2 dark:border-border-dark dark:bg-canvas-dark"
+                >
+                  <Icon3D name="camera" size={16} />
+                  <Text className="font-mono text-[11px] text-ink dark:text-ink-dark">Kamera</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => void pickReviewPhoto('gallery')}
+                  className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border border-border bg-canvas py-2 dark:border-border-dark dark:bg-canvas-dark"
+                >
+                  <Icon3D name="gallery" size={16} />
+                  <Text className="font-mono text-[11px] text-ink dark:text-ink-dark">
+                    Pilih Foto
+                  </Text>
+                </Pressable>
+              </View>
+              {reviewPhoto ? (
+                <View className="flex-row items-center gap-3 rounded-lg border border-line bg-canvas p-2 dark:border-line-dark dark:bg-canvas-dark">
+                  <Image
+                    source={{ uri: reviewPhoto }}
+                    className="h-16 w-16 rounded-md"
+                    resizeMode="cover"
+                  />
+                  <Text className="flex-1 font-body text-[11px] text-muted dark:text-muted-dark">
+                    Foto ulasan siap dikirim
+                  </Text>
+                  <Pressable
+                    onPress={() => setReviewPhoto(null)}
+                    className="rounded border border-rust/40 px-2.5 py-1"
+                  >
+                    <Text className="font-mono text-[10px] text-rust">Hapus</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
             <Button
               title="Kirim Ulasan"
               icon="check"
@@ -451,9 +583,10 @@ export function OrderDetailScreen() {
                   penjualId: order.penjual_id,
                   rating: reviewRating,
                   komentar: reviewComment,
+                  fotoUrl: reviewPhoto,
                 })
-                  .then(() => {
-                    setReviewSaved(true);
+                  .then((saved) => {
+                    setSubmittedReview(saved);
                     setMessage('Ulasan produk berhasil disimpan.');
                   })
                   .catch((err) => {
@@ -614,9 +747,13 @@ export function OrderDetailScreen() {
                 status={order.status}
                 kurir={order.kurir}
                 noResi={order.no_resi}
-                origin={{ label: order.nama_toko || 'Toko Penjual' }}
+                origin={{
+                  label: storeProfile?.nama_toko || order.nama_toko || 'Toko Penjual',
+                  address: storeProfile?.alamat_toko,
+                }}
                 destination={{
                   label: order.alamat_kirim.penerima || 'Pembeli',
+                  address: order.alamat_kirim.alamat_lengkap,
                   latitude: order.alamat_kirim.latitude,
                   longitude: order.alamat_kirim.longitude,
                 }}
@@ -637,31 +774,11 @@ export function OrderDetailScreen() {
                   </Text>
                 </View>
 
-                {showPrintLabel ? (
-                  <View className="gap-1.5 rounded-xl border border-dashed border-border bg-canvas p-3 dark:border-border-dark dark:bg-canvas-dark">
-                    <Text className="font-mono text-[10px] font-bold uppercase text-ink dark:text-ink-dark">
-                      LABEL PENGIRIMAN · {order.kode}
-                    </Text>
-                    <Text className="font-mono text-sm font-bold text-rust dark:text-rust-dark">
-                      RESI: {order.no_resi}
-                    </Text>
-                    <Text className="font-body text-xs text-ink dark:text-ink-dark">
-                      Pengirim: {order.nama_toko || 'Toko Penjual'}
-                    </Text>
-                    <Text className="font-body text-xs text-ink dark:text-ink-dark">
-                      Penerima: {order.alamat_kirim.penerima} ({order.alamat_kirim.no_hp})
-                    </Text>
-                    <Text className="font-body text-xs text-muted dark:text-muted-dark">
-                      {order.alamat_kirim.alamat_lengkap}
-                    </Text>
-                  </View>
-                ) : null}
-
                 <Button
                   title="Cetak / Bagikan Label Resi"
                   icon="receipt"
                   variant="secondary"
-                  onPress={() => void handlePrintLabel(order)}
+                  onPress={handlePrintLabel}
                 />
               </Card>
             ) : null}
@@ -998,6 +1115,16 @@ export function OrderDetailScreen() {
             onPress={() => void runAction(() => completeOrder(order.id, token), 'Pesanan selesai.')}
           />
         </View>
+      ) : null}
+      {order ? (
+        <ShippingLabelModal
+          visible={showPrintLabel}
+          onClose={() => setShowPrintLabel(false)}
+          order={order}
+          resiCode={order.no_resi || generateAutoResi(order)}
+          storePhone={storeProfile?.no_hp}
+          storeAddress={storeProfile?.alamat_toko}
+        />
       ) : null}
     </SafeAreaView>
   );

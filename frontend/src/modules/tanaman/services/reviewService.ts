@@ -9,6 +9,7 @@ export type PlantReview = {
   penjual_id?: string | null;
   rating: number;
   komentar?: string | null;
+  foto_url?: string | null;
   created_at: string;
 };
 
@@ -35,7 +36,27 @@ async function writeLocalReviews(list: PlantReview[]): Promise<void> {
   }
 }
 
+async function upsertLocalReview(review: PlantReview): Promise<void> {
+  const existing = await readLocalReviews();
+  const filtered = existing.filter(
+    (r) =>
+      !(
+        r.pesanan_id === review.pesanan_id &&
+        r.tanaman_id === review.tanaman_id &&
+        r.pembeli_id === review.pembeli_id
+      ),
+  );
+  await writeLocalReviews([review, ...filtered]);
+}
+
+function reviewKey(r: Pick<PlantReview, 'pesanan_id' | 'tanaman_id' | 'pembeli_id'>): string {
+  return `${r.pesanan_id}:${r.tanaman_id}:${r.pembeli_id}`;
+}
+
 export async function listPlantReviews(tanamanId: string): Promise<PlantReview[]> {
+  const local = await readLocalReviews();
+  const localByKey = new Map(local.map((r) => [reviewKey(r), r]));
+
   if (isSupabaseConfigured && isUuid(tanamanId)) {
     try {
       const { data, error } = await supabase
@@ -44,14 +65,59 @@ export async function listPlantReviews(tanamanId: string): Promise<PlantReview[]
         .eq('tanaman_id', tanamanId)
         .order('created_at', { ascending: false });
       if (!error && Array.isArray(data)) {
-        return data as PlantReview[];
+        return (data as PlantReview[]).map((row) => ({
+          ...row,
+          foto_url: row.foto_url ?? localByKey.get(reviewKey(row))?.foto_url ?? null,
+        }));
       }
     } catch {
       // Fallback ke lokal
     }
   }
-  const local = await readLocalReviews();
   return local.filter((r) => r.tanaman_id === tanamanId);
+}
+
+export async function getOrderPlantReview(params: {
+  pesananId: string;
+  tanamanId: string;
+  pembeliId: string;
+}): Promise<PlantReview | null> {
+  const local = await readLocalReviews();
+  const localMatch = local.find(
+    (r) =>
+      r.pesanan_id === params.pesananId &&
+      r.tanaman_id === params.tanamanId &&
+      r.pembeli_id === params.pembeliId,
+  );
+
+  if (
+    isSupabaseConfigured &&
+    isUuid(params.pesananId) &&
+    isUuid(params.tanamanId) &&
+    isUuid(params.pembeliId)
+  ) {
+    try {
+      const { data, error } = await supabase
+        .from('ulasan_tanaman')
+        .select('id,pesanan_id,tanaman_id,pembeli_id,penjual_id,rating,komentar,created_at')
+        .eq('pesanan_id', params.pesananId)
+        .eq('tanaman_id', params.tanamanId)
+        .eq('pembeli_id', params.pembeliId)
+        .maybeSingle();
+      if (!error && data) {
+        const merged: PlantReview = {
+          ...(data as PlantReview),
+          foto_url: (data as PlantReview).foto_url ?? localMatch?.foto_url ?? null,
+        };
+        await upsertLocalReview(merged);
+        return merged;
+      }
+    } catch {
+      // Fallback ke lokal
+    }
+  }
+
+  return localMatch ?? null;
 }
 
 export async function submitPlantReview(params: {
@@ -61,9 +127,11 @@ export async function submitPlantReview(params: {
   penjualId?: string;
   rating: number;
   komentar: string;
+  fotoUrl?: string | null;
 }): Promise<PlantReview> {
   const cleanRating = Math.min(5, Math.max(1, Math.round(params.rating)));
   const cleanComment = params.komentar.trim();
+  const cleanPhoto = params.fotoUrl?.trim() || null;
 
   if (
     isSupabaseConfigured &&
@@ -88,7 +156,12 @@ export async function submitPlantReview(params: {
         .select('id,pesanan_id,tanaman_id,pembeli_id,penjual_id,rating,komentar,created_at')
         .single();
       if (!error && data) {
-        return data as PlantReview;
+        const saved: PlantReview = {
+          ...(data as PlantReview),
+          foto_url: cleanPhoto,
+        };
+        await upsertLocalReview(saved);
+        return saved;
       }
     } catch {
       // Fallback ke lokal
@@ -103,17 +176,9 @@ export async function submitPlantReview(params: {
     penjual_id: params.penjualId ?? null,
     rating: cleanRating,
     komentar: cleanComment,
+    foto_url: cleanPhoto,
     created_at: new Date().toISOString(),
   };
-  const existing = await readLocalReviews();
-  const filtered = existing.filter(
-    (r) =>
-      !(
-        r.pesanan_id === params.pesananId &&
-        r.tanaman_id === params.tanamanId &&
-        r.pembeli_id === params.pembeliId
-      ),
-  );
-  await writeLocalReviews([review, ...filtered]);
+  await upsertLocalReview(review);
   return review;
 }

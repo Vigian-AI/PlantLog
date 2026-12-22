@@ -334,6 +334,13 @@ export function PlantDetailScreen() {
                     {rev.komentar}
                   </Text>
                 ) : null}
+                {rev.foto_url ? (
+                  <Image
+                    source={{ uri: rev.foto_url }}
+                    className="mt-1 h-24 w-24 rounded-lg border border-border"
+                    resizeMode="cover"
+                  />
+                ) : null}
               </View>
             ))}
           </View>

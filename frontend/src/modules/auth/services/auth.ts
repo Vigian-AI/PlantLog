@@ -1,3 +1,4 @@
+import * as ExpoLinking from 'expo-linking';
 import { Linking, Platform } from 'react-native';
 import { api } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
@@ -28,7 +29,7 @@ export async function signInWithGoogleOAuth() {
   const redirectTo =
     Platform.OS === 'web' && typeof window !== 'undefined'
       ? window.location.origin
-      : 'plantlog://';
+      : ExpoLinking.createURL('');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -49,6 +50,18 @@ export async function completeOAuthFromUrl(rawUrl: string): Promise<void> {
     return;
   }
   const parsed = new URL(rawUrl);
+  const hash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
+  const hashParams = hash ? new URLSearchParams(hash) : null;
+
+  const oauthError =
+    parsed.searchParams.get('error_description') ||
+    parsed.searchParams.get('error') ||
+    hashParams?.get('error_description') ||
+    hashParams?.get('error');
+  if (oauthError) {
+    throw new Error(translateAuthError(oauthError));
+  }
+
   const code = parsed.searchParams.get('code');
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -57,11 +70,10 @@ export async function completeOAuthFromUrl(rawUrl: string): Promise<void> {
     }
     return;
   }
-  const hash = parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.hash;
-  if (!hash) {
+
+  if (!hashParams) {
     return;
   }
-  const hashParams = new URLSearchParams(hash);
   const accessToken = hashParams.get('access_token');
   const refreshToken = hashParams.get('refresh_token');
   if (accessToken && refreshToken) {

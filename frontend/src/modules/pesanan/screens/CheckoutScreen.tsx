@@ -348,11 +348,27 @@ export function CheckoutScreen() {
     () => availablePackingOptions.find((opt) => opt.value === packing)?.fee ?? 0,
     [availablePackingOptions, packing],
   );
-  const selectedPayment = useMemo(
-    () => paymentOptions.find((opt) => opt.value === paymentMethod) ?? paymentOptions[0],
-    [paymentMethod],
+  const availablePaymentOptions = useMemo(
+    () => (isSelfPickup ? paymentOptions : paymentOptions.filter((opt) => opt.value !== 'tunai')),
+    [isSelfPickup],
   );
-  const estimatedTotal = subtotal + (packingFee + shippingFee) * Math.max(1, storeGroups.length);
+  const effectivePaymentMethod: PaymentMethod =
+    !isSelfPickup && paymentMethod === 'tunai' ? 'qris' : paymentMethod;
+
+  useEffect(() => {
+    if (!isSelfPickup && paymentMethod === 'tunai') {
+      setPaymentMethod('qris');
+    }
+  }, [isSelfPickup, paymentMethod]);
+
+  const selectedPayment = useMemo(
+    () =>
+      availablePaymentOptions.find((opt) => opt.value === effectivePaymentMethod) ??
+      availablePaymentOptions[0],
+    [availablePaymentOptions, effectivePaymentMethod],
+  );
+  const storeCount = Math.max(1, storeGroups.length);
+  const estimatedTotal = subtotal + (packingFee + shippingFee) * storeCount;
 
   const handleCheckout = async () => {
     if (orderItems.length === 0) {
@@ -426,7 +442,7 @@ export function CheckoutScreen() {
           estimasi_hari: courier.estimasi,
           opsi_packing: packing,
           ongkir: shippingFee,
-          metode_pembayaran: paymentMethod,
+          metode_pembayaran: effectivePaymentMethod,
         });
         results.push(result);
       }
@@ -441,7 +457,7 @@ export function CheckoutScreen() {
             paymentUrl: single.payment_url,
             expiresAt: single.pesanan.expires_at,
             total: String(single.pesanan.total),
-            metode: paymentMethod,
+            metode: effectivePaymentMethod,
           },
         });
       } else {
@@ -651,7 +667,7 @@ export function CheckoutScreen() {
                                 paymentUrl: res.payment_url,
                                 expiresAt: res.pesanan.expires_at,
                                 total: String(res.pesanan.total),
-                                metode: paymentMethod,
+                                metode: effectivePaymentMethod,
                               },
                             } as never),
                       )
@@ -857,7 +873,9 @@ export function CheckoutScreen() {
             <View className="flex-row items-center gap-2 rounded border border-leaf/30 bg-leaf/5 px-3 py-2.5">
               <Icon3D name="store" size={18} />
               <Text className="flex-1 font-body text-xs text-ink">
-                Pesanan diambil langsung di {storeProfile?.nama_toko || storeGroups[0]?.nama_toko || 'toko penjual'} tanpa ongkos kirim.
+                {storeGroups.length > 1
+                  ? `Pesanan diambil langsung di ${storeGroups.length} toko (${storeGroups.map((g) => g.nama_toko).join(', ')}) tanpa ongkos kirim.`
+                  : `Pesanan diambil langsung di ${storeProfile?.nama_toko || storeGroups[0]?.nama_toko || 'toko penjual'} tanpa ongkos kirim.`}
               </Text>
             </View>
           ) : (
@@ -1014,13 +1032,20 @@ export function CheckoutScreen() {
         </Card>
 
         <Card className="gap-2.5">
-          <View className="flex-row items-center gap-2">
-            <Icon3D name="wallet" size={24} />
-            <Text className="font-bold text-sm text-ink">Metode Pembayaran</Text>
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-2">
+              <Icon3D name="wallet" size={24} />
+              <Text className="font-bold text-sm text-ink">Metode Pembayaran</Text>
+            </View>
+            {!isSelfPickup ? (
+              <Text className="font-mono text-[10px] text-muted">
+                Bayar di toko khusus ambil sendiri
+              </Text>
+            ) : null}
           </View>
 
-          {paymentOptions.map((opt) => {
-            const active = paymentMethod === opt.value;
+          {availablePaymentOptions.map((opt) => {
+            const active = effectivePaymentMethod === opt.value;
             return (
               <Pressable
                 key={opt.value}
@@ -1065,15 +1090,18 @@ export function CheckoutScreen() {
           </View>
           <View className="flex-row justify-between">
             <Text className="font-body text-xs text-muted">
-              Ongkos Kirim ({isSelfPickup ? 'Ambil Sendiri' : `${courier.kurir.toUpperCase()} ${courier.layanan}`})
+              Ongkos Kirim ({isSelfPickup ? 'Ambil Sendiri' : `${courier.kurir.toUpperCase()} ${courier.layanan}`}
+              {storeCount > 1 ? ` × ${storeCount} toko` : ''})
             </Text>
             <Text className={`font-body text-xs ${shippingFee === 0 ? 'text-moss' : 'text-ink'}`}>
-              {shippingFee === 0 ? 'Gratis' : rupiah(shippingFee)}
+              {shippingFee === 0 ? 'Gratis' : rupiah(shippingFee * storeCount)}
             </Text>
           </View>
           <View className="flex-row justify-between">
-            <Text className="font-body text-xs text-muted">Biaya Packing</Text>
-            <Text className="font-body text-xs text-ink">{rupiah(packingFee)}</Text>
+            <Text className="font-body text-xs text-muted">
+              Biaya Packing{storeCount > 1 ? ` (× ${storeCount} toko)` : ''}
+            </Text>
+            <Text className="font-body text-xs text-ink">{rupiah(packingFee * storeCount)}</Text>
           </View>
           <View className="flex-row justify-between">
             <Text className="font-body text-xs text-muted">Metode Pembayaran</Text>

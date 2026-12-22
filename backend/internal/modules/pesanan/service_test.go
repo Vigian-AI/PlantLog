@@ -298,6 +298,21 @@ func TestCheckoutSelfPickupZeroShippingAndPaymentMethods(t *testing.T) {
 		t.Fatalf("expected ErrValidation for invalid payment method, got %v", err)
 	}
 
+	// Bayar di Toko (tunai) must be rejected when courier is not ambil_sendiri
+	if _, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
+		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},
+		AlamatKirim: ShippingAddressInput{
+			Penerima:      "Wahyu",
+			NoHP:          "08123456789",
+			AlamatLengkap: "Jl. Melati 1",
+		},
+		Kurir:            "jne",
+		Ongkir:           22000,
+		MetodePembayaran: "tunai",
+	}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("expected ErrValidation for tunai with non-pickup courier, got %v", err)
+	}
+
 	// Paid courier with forged ongkir below base fee must be rejected
 	if _, err := svc.Checkout(context.Background(), actor, CheckoutRequest{
 		Items: []CheckoutItemInput{{TanamanID: "plant-1", Jumlah: 1}},

@@ -161,6 +161,9 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 	if err != nil {
 		return CheckoutResponse{}, err
 	}
+	if metodePembayaran == pembayaran.MethodTunai && kurir != KurirAmbilSendiri {
+		return CheckoutResponse{}, fmt.Errorf("%w: pembayaran Bayar di Toko hanya tersedia untuk opsi Ambil Sendiri", ErrValidation)
+	}
 
 	alamatJSON, err := json.Marshal(req.AlamatKirim)
 	if err != nil {

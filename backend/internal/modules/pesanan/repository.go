@@ -204,7 +204,47 @@ func (r *SupabaseRepository) list(ctx context.Context, query url.Values) ([]Orde
 	if err := json.Unmarshal(body, &orders); err != nil {
 		return nil, err
 	}
+	if err := r.attachItems(ctx, orders); err != nil {
+		return nil, err
+	}
 	return orders, nil
+}
+
+func (r *SupabaseRepository) attachItems(ctx context.Context, orders []Order) error {
+	if len(orders) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(orders))
+	for _, o := range orders {
+		if o.ID != "" {
+			ids = append(ids, o.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query := url.Values{
+		"select":     {"id,pesanan_id,tanaman_id,nama_tanaman,harga,jumlah"},
+		"pesanan_id": {"in.(" + strings.Join(ids, ",") + ")"},
+	}
+	body, _, err := r.client.Get(ctx, "pesanan_item", query, "")
+	if err != nil {
+		return err
+	}
+	var allItems []OrderItem
+	if err := json.Unmarshal(body, &allItems); err != nil {
+		return err
+	}
+	byOrder := make(map[string][]OrderItem, len(orders))
+	for _, item := range allItems {
+		byOrder[item.PesananID] = append(byOrder[item.PesananID], item)
+	}
+	for i := range orders {
+		if items, ok := byOrder[orders[i].ID]; ok {
+			orders[i].Items = items
+		}
+	}
+	return nil
 }
 
 func (r *SupabaseRepository) FindByID(ctx context.Context, id string) (Order, error) {

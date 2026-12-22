@@ -98,11 +98,19 @@ async function fetchFallbackProfile(activeSession: Session): Promise<Profile> {
     }
   }
 
-  const meta = activeSession.user.user_metadata as { nama?: string; no_hp?: string } | undefined;
+  const meta = activeSession.user.user_metadata as
+    | { nama?: string; full_name?: string; name?: string; no_hp?: string }
+    | undefined;
   return {
     id: userId,
     email: activeSession.user.email,
-    nama: resolvedNama || meta?.nama || activeSession.user.email?.split('@')[0] || 'Pengguna',
+    nama:
+      resolvedNama ||
+      meta?.nama ||
+      meta?.full_name ||
+      meta?.name ||
+      activeSession.user.email?.split('@')[0] ||
+      'Pengguna',
     no_hp: resolvedNoHp ?? meta?.no_hp ?? null,
     peran: resolvedRole,
     created_at: resolvedCreatedAt,
