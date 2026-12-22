@@ -14,7 +14,7 @@ import (
 	"plantlog/backend/internal/platform/supabase"
 )
 
-const profileSelect = "id,nama,no_hp,peran,created_at"
+const profileSelect = "id,nama,no_hp,foto_profil,peran,created_at"
 
 // Repository defines persistence operations for user profiles.
 type Repository interface {
@@ -35,9 +35,9 @@ func (r *PGXRepository) GetByID(ctx context.Context, userID string) (Profile, er
 	var p Profile
 	err := r.pool.QueryRow(
 		ctx,
-		`SELECT id, nama, no_hp, peran, created_at FROM public.profiles WHERE id = $1`,
+		`SELECT id, nama, no_hp, foto_profil, peran, created_at FROM public.profiles WHERE id = $1`,
 		userID,
-	).Scan(&p.ID, &p.Nama, &p.NoHP, &p.Peran, &p.CreatedAt)
+	).Scan(&p.ID, &p.Nama, &p.NoHP, &p.FotoProfil, &p.Peran, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, ErrProfileNotFound
 	}
@@ -52,11 +52,11 @@ func (r *PGXRepository) Update(ctx context.Context, userID string, input UpdateP
 	err := r.pool.QueryRow(
 		ctx,
 		`UPDATE public.profiles
-		 SET nama = $2, no_hp = $3
+		 SET nama = $2, no_hp = $3, foto_profil = COALESCE($4, foto_profil)
 		 WHERE id = $1
-		 RETURNING id, nama, no_hp, peran, created_at`,
-		userID, input.Nama, input.NoHP,
-	).Scan(&p.ID, &p.Nama, &p.NoHP, &p.Peran, &p.CreatedAt)
+		 RETURNING id, nama, no_hp, foto_profil, peran, created_at`,
+		userID, input.Nama, input.NoHP, input.FotoProfil,
+	).Scan(&p.ID, &p.Nama, &p.NoHP, &p.FotoProfil, &p.Peran, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, ErrProfileNotFound
 	}
@@ -96,10 +96,14 @@ func (r *SupabaseRepository) GetByID(ctx context.Context, userID string) (Profil
 }
 
 func (r *SupabaseRepository) Update(ctx context.Context, userID string, input UpdateProfileInput) (Profile, error) {
-	payload, err := json.Marshal(map[string]any{
+	bodyMap := map[string]any{
 		"nama":  input.Nama,
 		"no_hp": input.NoHP,
-	})
+	}
+	if input.FotoProfil != nil {
+		bodyMap["foto_profil"] = *input.FotoProfil
+	}
+	payload, err := json.Marshal(bodyMap)
 	if err != nil {
 		return Profile{}, fmt.Errorf("marshal profile update: %w", err)
 	}

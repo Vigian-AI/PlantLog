@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, Text, View } from 'react-native';
 import { ApiError } from '../../../core/api';
 import { cn, initials } from '../../../shared/lib';
 import { useResponsive } from '../../../shared/lib/useResponsive';
@@ -17,6 +17,7 @@ import {
   SkeletonCard,
 } from '../../../shared/ui';
 import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
+import { compressImage, pickImageFromGallery, uploadMedia } from '../../media';
 import { useAuth } from '../hooks/AuthProvider';
 import { useAlamatList } from '../hooks/useAlamat';
 import { getMyStoreProfile, updateStoreProfile } from '../../toko/services/storeService';
@@ -55,9 +56,38 @@ export function ProfileScreen() {
   const [draftNama, setDraftNama] = useState<string | null>(null);
   const [draftNoHp, setDraftNoHp] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  const handleUploadProfilePhoto = async () => {
+    setFieldErrors({});
+    setSaveNotice(null);
+    setUploadingPhoto(true);
+    try {
+      const picked = await pickImageFromGallery({ aspect: [1, 1], allowsEditing: true });
+      if (!picked) {
+        return;
+      }
+      const compressed = await compressImage(picked, { maxWidth: 600, compressQuality: 0.8 });
+      const uploaded = await uploadMedia(compressed, 'foto-tanaman');
+      const nama = (draftNama ?? profile?.nama ?? user?.email?.split('@')[0] ?? 'Pengguna').trim();
+      const noHp = (draftNoHp ?? profile?.no_hp ?? '').trim();
+      await updateProfile({
+        nama,
+        no_hp: noHp || null,
+        foto_profil: uploaded.url,
+      });
+      setSaveNotice('Foto profil berhasil diperbarui.');
+    } catch (err) {
+      setFieldErrors({
+        general: err instanceof Error ? err.message : 'Gagal mengunggah foto profil.',
+      });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const nama = draftNama ?? profile?.nama ?? '';
@@ -267,11 +297,32 @@ export function ProfileScreen() {
             className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-leaf/25"
           />
           <View className="flex-row items-center gap-4">
-            <View className="h-16 w-16 items-center justify-center rounded-2xl border border-paper/25 bg-leaf/45">
-              <Text className="font-display text-[22px] text-paper">
-                {initials(profile?.nama ?? user?.email ?? 'PL')}
-              </Text>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ubah foto profil"
+              disabled={uploadingPhoto}
+              onPress={() => void handleUploadProfilePhoto()}
+              className="relative h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-paper/25 bg-leaf/45 active:opacity-80"
+            >
+              {profile?.foto_profil ? (
+                <Image
+                  source={{ uri: profile.foto_profil }}
+                  style={{ width: 64, height: 64 }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Text className="font-display text-[22px] text-paper">
+                  {initials(profile?.nama ?? user?.email ?? 'PL')}
+                </Text>
+              )}
+              <View className="absolute bottom-0 right-0 rounded-tl-lg bg-ink/80 px-1.5 py-0.5">
+                <Ionicons
+                  name={uploadingPhoto ? 'hourglass-outline' : 'camera'}
+                  size={12}
+                  color="#FBF7EC"
+                />
+              </View>
+            </Pressable>
             <View className="flex-1 gap-1">
               <View className="flex-row items-center gap-2">
                 <Text

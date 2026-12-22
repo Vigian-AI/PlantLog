@@ -31,6 +31,7 @@ type CheckoutDBParams struct {
 	OpsiPacking  string
 	BiayaPacking float64
 	Ongkir       float64
+	FeePlatform  float64
 	ExpiresAt    time.Time
 	Items        []CheckoutItemInput
 }
@@ -77,6 +78,7 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 		"p_opsi_packing":  params.OpsiPacking,
 		"p_biaya_packing": params.BiayaPacking,
 		"p_ongkir":        params.Ongkir,
+		"p_fee_platform":  params.FeePlatform,
 		"p_expires_at":    params.ExpiresAt,
 		"p_items":         params.Items,
 	}
@@ -100,6 +102,7 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 		Subtotal     float64   `json:"subtotal"`
 		BiayaPacking float64   `json:"biaya_packing"`
 		Ongkir       float64   `json:"ongkir"`
+		FeePlatform  float64   `json:"fee_platform"`
 		Total        float64   `json:"total"`
 		ExpiresAt    time.Time `json:"expires_at"`
 	}
@@ -115,6 +118,7 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 		Subtotal:     result.Subtotal,
 		BiayaPacking: result.BiayaPacking,
 		Ongkir:       result.Ongkir,
+		FeePlatform:  result.FeePlatform,
 		Total:        result.Total,
 		AlamatKirim:  params.AlamatKirim,
 		Kurir:        params.Kurir,
@@ -125,7 +129,7 @@ func (r *SupabaseRepository) CheckoutAtomic(ctx context.Context, params Checkout
 	}, nil
 }
 
-const orderSelect = "id,kode,pembeli_id,penjual_id,nama_toko,status,subtotal,biaya_packing,ongkir,total,alamat_kirim,kurir,layanan,estimasi_hari,opsi_packing,no_resi,expires_at,created_at"
+const orderSelect = "id,kode,pembeli_id,penjual_id,nama_toko,status,subtotal,biaya_packing,ongkir,fee_platform,total,alamat_kirim,kurir,layanan,estimasi_hari,opsi_packing,no_resi,expires_at,created_at"
 
 func (r *SupabaseRepository) FindPlantOwners(ctx context.Context, plantIDs []string) (map[string]PlantOwnerInfo, error) {
 	result := make(map[string]PlantOwnerInfo)

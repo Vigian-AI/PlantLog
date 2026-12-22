@@ -2,6 +2,7 @@ export type StoreProfile = {
   id?: string;
   pemilik_id?: string;
   nama_toko: string;
+  foto_toko?: string;
   alamat_toko: string;
   no_hp: string;
   jam_buka: string;

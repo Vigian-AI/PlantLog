@@ -6,6 +6,7 @@ type Profile struct {
 	ID                string    `json:"id,omitempty"`
 	PemilikID         string    `json:"pemilik_id,omitempty"`
 	NamaToko          string    `json:"nama_toko"`
+	FotoToko          string    `json:"foto_toko,omitempty"`
 	AlamatToko        string    `json:"alamat_toko"`
 	NoHP              string    `json:"no_hp"`
 	JamBuka           string    `json:"jam_buka"`
@@ -21,6 +22,7 @@ type Profile struct {
 
 type UpdateRequest struct {
 	NamaToko          string `json:"nama_toko"`
+	FotoToko          string `json:"foto_toko,omitempty"`
 	AlamatToko        string `json:"alamat_toko"`
 	NoHP              string `json:"no_hp"`
 	JamBuka           string `json:"jam_buka"`

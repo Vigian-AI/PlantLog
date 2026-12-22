@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
+import { useSuccessSound } from '../../../shared/lib/sounds';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { colors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
@@ -15,8 +16,8 @@ import type { StoreProfile } from '../../toko/types';
 import { OpenStreetMapPicker, type MapPickedLocation } from '../components/OpenStreetMapPicker';
 import { ProductThumb } from '../components/ProductThumb';
 import { groupCartByStore, useCart, type CartItem } from '../services/cartStore';
+import { simulateDummyPayment } from '../../pembayaran/services/paymentService';
 import {
-  confirmOrderPayment,
   createOrder,
   estimateShipping,
   type ShippingEstimateOption,
@@ -125,6 +126,7 @@ const paymentOptions: {
 
 export function CheckoutScreen() {
   const router = useRouter();
+  const playPaymentSound = useSuccessSound('payment');
   const { user, profile } = useAuth();
   const alamatQuery = useAlamatList();
   const { isTablet, isWideTablet } = useResponsive();
@@ -368,7 +370,8 @@ export function CheckoutScreen() {
     [availablePaymentOptions, effectivePaymentMethod],
   );
   const storeCount = Math.max(1, storeGroups.length);
-  const estimatedTotal = subtotal + (packingFee + shippingFee) * storeCount;
+  const platformFeeTotal = Math.round(subtotal * 0.05);
+  const estimatedTotal = subtotal + (packingFee + shippingFee) * storeCount + platformFeeTotal;
 
   const handleCheckout = async () => {
     if (orderItems.length === 0) {
@@ -566,10 +569,11 @@ export function CheckoutScreen() {
     try {
       const newlyPaid: string[] = [];
       for (const item of unpaid) {
-        await confirmOrderPayment(item.pesanan.id);
+        await simulateDummyPayment(item.pesanan.id);
         newlyPaid.push(item.pesanan.id);
       }
       setPaidBatchIds((prev) => Array.from(new Set([...prev, ...newlyPaid])));
+      playPaymentSound();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sebagian pembayaran gagal dikonfirmasi.');
     } finally {
@@ -1102,6 +1106,12 @@ export function CheckoutScreen() {
               Biaya Packing{storeCount > 1 ? ` (× ${storeCount} toko)` : ''}
             </Text>
             <Text className="font-body text-xs text-ink">{rupiah(packingFee * storeCount)}</Text>
+          </View>
+          <View className="flex-row justify-between">
+            <Text className="font-body text-xs text-muted">
+              Biaya Layanan PlantLog (5%)
+            </Text>
+            <Text className="font-body text-xs text-ink">{rupiah(platformFeeTotal)}</Text>
           </View>
           <View className="flex-row justify-between">
             <Text className="font-body text-xs text-muted">Metode Pembayaran</Text>

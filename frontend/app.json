@@ -10,13 +10,17 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.plantlog.app",
       "adaptiveIcon": {
         "backgroundColor": "#F3EDE0",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -37,6 +41,17 @@
     "scheme": "plantlog",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0edd1f10-f46c-4cb7-99e0-8e7012f75408"
+      }
+    },
+    "owner": "yuriyadev"
   }
 }

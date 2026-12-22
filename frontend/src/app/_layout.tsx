@@ -72,7 +72,6 @@ function RootNavigator() {
           <Stack.Screen name="toko/laporan" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="toko/identitas" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="toko/pengiriman" options={{ animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="toko/pembayaran" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="toko/pengambilan" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="jurnal/index" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="jurnal/[tanamanId]" options={{ animation: 'fade', gestureEnabled: false }} />

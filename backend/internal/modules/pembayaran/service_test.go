@@ -168,7 +168,7 @@ func TestCreatePaymentTunaiTFAndQRIS(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error creating %s payment: %v", method, err)
 		}
-		if p.Gateway != "midtrans" || p.Metode != method || p.PaymentURL == "" {
+		if p.Gateway != "dummy" || p.Metode != method || p.PaymentURL != "" {
 			t.Fatalf("unexpected %s payment: %+v", method, p)
 		}
 	}
@@ -187,5 +187,19 @@ func TestCreatePaymentTunaiTFAndQRIS(t *testing.T) {
 	}
 	if confirmed.Status != StatusPaid || updater.called != 1 {
 		t.Fatalf("expected paid status and order updater called once, got status=%s updater=%d", confirmed.Status, updater.called)
+	}
+
+	_, _ = svcWithUpdater.CreatePayment(context.Background(), CreateTransactionInput{
+		PesananID: "order-tf-sim",
+		OrderCode: "PL-TF-SIM",
+		Amount:    90000,
+		Metode:    MethodTF,
+	})
+	simulated, err := svcWithUpdater.SimulateDummyPayment(context.Background(), "order-tf-sim")
+	if err != nil {
+		t.Fatalf("unexpected error simulating dummy payment: %v", err)
+	}
+	if simulated.Status != StatusPaid || updater.called != 2 {
+		t.Fatalf("expected paid status after dummy simulation, got status=%s updater=%d", simulated.Status, updater.called)
 	}
 }

@@ -42,6 +42,7 @@ export type Order = {
   subtotal: number;
   biaya_packing: number;
   ongkir: number;
+  fee_platform?: number;
   total: number;
   alamat_kirim: ShippingAddressSnapshot;
   kurir?: string;

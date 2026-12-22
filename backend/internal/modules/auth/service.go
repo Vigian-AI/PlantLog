@@ -44,6 +44,15 @@ func (s *Service) UpdateMe(ctx context.Context, identity Identity, input UpdateP
 		}
 	}
 
+	if input.FotoProfil != nil {
+		trimmed := strings.TrimSpace(*input.FotoProfil)
+		if trimmed == "" {
+			input.FotoProfil = nil
+		} else {
+			input.FotoProfil = &trimmed
+		}
+	}
+
 	if len(fields) > 0 {
 		return Profile{}, &ValidationError{
 			Message: "Data profil tidak valid",

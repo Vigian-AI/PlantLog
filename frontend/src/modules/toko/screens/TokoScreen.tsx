@@ -153,12 +153,6 @@ export function TokoScreen() {
       route: '/toko/pengiriman',
     },
     {
-      title: 'Kanal Pembayaran',
-      desc: 'Rekening bank transfer & info QRIS',
-      icon: 'bank',
-      route: '/toko/pembayaran',
-    },
-    {
       title: 'Opsi Ambil Sendiri',
       desc: 'Aktifkan pickup di kebun & catatan kasir',
       icon: 'box',

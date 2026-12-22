@@ -14,6 +14,7 @@ import (
 var (
 	ErrInvalidSignature = errors.New("signature webhook tidak valid")
 	ErrAmountMismatch   = errors.New("jumlah pembayaran tidak sesuai")
+	ErrDummyNotAllowed  = errors.New("simulasi pembayaran hanya tersedia untuk mode dummy")
 )
 
 type Service struct {
@@ -76,6 +77,22 @@ func (s *Service) ConfirmManualPayment(ctx context.Context, orderID string) (Pay
 	if err != nil {
 		return Payment{}, err
 	}
+	return s.markPaymentPaid(ctx, existing, "penjual")
+}
+
+// SimulateDummyPayment marks a pending dummy/manual payment as paid for testing without Midtrans.
+func (s *Service) SimulateDummyPayment(ctx context.Context, orderID string) (Payment, error) {
+	existing, err := s.repo.FindByOrderID(ctx, orderID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if existing.Gateway != "dummy" && existing.Gateway != "manual" {
+		return Payment{}, ErrDummyNotAllowed
+	}
+	return s.markPaymentPaid(ctx, existing, "dummy_pembeli")
+}
+
+func (s *Service) markPaymentPaid(ctx context.Context, existing Payment, confirmedBy string) (Payment, error) {
 	if existing.Status == StatusPaid {
 		return existing, nil
 	}
@@ -89,7 +106,7 @@ func (s *Service) ConfirmManualPayment(ctx context.Context, orderID string) (Pay
 		metode = MethodTunai
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"confirmed_by": "penjual",
+		"confirmed_by": confirmedBy,
 		"metode":       metode,
 		"confirmed_at": now.Format(time.RFC3339),
 	})

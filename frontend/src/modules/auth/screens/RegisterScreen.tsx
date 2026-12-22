@@ -77,8 +77,8 @@ export function RegisterScreen() {
   return (
     <AuthShell
       mode="register"
-      headline="Mulai kebun kecilmu hari ini"
-      description="Daftar gratis untuk berbelanja tanaman hias, melacak pesanan, dan mendokumentasikan jurnal pertumbuhan."
+      headline="Buat akun PlantLog"
+      description="Daftar gratis untuk belanja tanaman hias, pantau pesanan, dan catat perkembangan tanamanmu."
     >
       {error ? (
         <View className="flex-row items-center gap-2 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5">

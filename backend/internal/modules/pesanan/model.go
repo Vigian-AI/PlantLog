@@ -27,6 +27,7 @@ type Order struct {
 	Subtotal     float64         `json:"subtotal"`
 	BiayaPacking float64         `json:"biaya_packing"`
 	Ongkir       float64         `json:"ongkir"`
+	FeePlatform  float64         `json:"fee_platform"`
 	Total        float64         `json:"total"`
 	AlamatKirim  json.RawMessage `json:"alamat_kirim"`
 	Kurir        string          `json:"kurir,omitempty"`

@@ -33,7 +33,7 @@ func NewSupabaseRepository(client *supabase.Client) *SupabaseRepository {
 	return &SupabaseRepository{client: client}
 }
 
-const profileSelect = "id,pemilik_id,nama_toko,alamat_toko,no_hp,jam_buka,rekening_bank,qris_info,aktif_ambil_sendiri,catatan_pickup,kurir_aktif,packing_aktif,estimasi_proses,updated_at"
+const profileSelect = "id,pemilik_id,nama_toko,foto_toko,alamat_toko,no_hp,jam_buka,rekening_bank,qris_info,aktif_ambil_sendiri,catatan_pickup,kurir_aktif,packing_aktif,estimasi_proses,updated_at"
 
 func (r *SupabaseRepository) GetPrimary(ctx context.Context) (Profile, error) {
 	query := url.Values{
@@ -121,6 +121,7 @@ func (r *SupabaseRepository) Upsert(ctx context.Context, profile Profile) (Profi
 	payload := map[string]any{
 		"pemilik_id":          profile.PemilikID,
 		"nama_toko":           profile.NamaToko,
+		"foto_toko":           profile.FotoToko,
 		"alamat_toko":         profile.AlamatToko,
 		"no_hp":               profile.NoHP,
 		"jam_buka":            profile.JamBuka,
@@ -171,7 +172,7 @@ func (r *SupabaseRepository) GetSettledRevenue(ctx context.Context, ownerID stri
 	var sum float64
 	for offset := 0; ; offset += pageSize {
 		query := url.Values{
-			"select":     {"total"},
+			"select":     {"total,fee_platform"},
 			"penjual_id": {"eq." + ownerID},
 			"status":     {"eq.selesai"},
 			"limit":      {strconv.Itoa(pageSize)},
@@ -182,13 +183,14 @@ func (r *SupabaseRepository) GetSettledRevenue(ctx context.Context, ownerID stri
 			return 0, err
 		}
 		var rows []struct {
-			Total float64 `json:"total"`
+			Total       float64 `json:"total"`
+			FeePlatform float64 `json:"fee_platform"`
 		}
 		if err := json.Unmarshal(body, &rows); err != nil {
 			return 0, err
 		}
 		for _, row := range rows {
-			sum += row.Total
+			sum += row.Total - row.FeePlatform
 		}
 		if len(rows) < pageSize {
 			break

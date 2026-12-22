@@ -71,7 +71,8 @@ export function createPreviewOrder(payload: CheckoutPayload): CheckoutResult {
   const subtotal = items.reduce((sum, item) => sum + item.harga * item.jumlah, 0);
   const biayaPacking = packingFees[payload.opsi_packing] ?? 0;
   const ongkir = payload.kurir === 'ambil_sendiri' ? 0 : payload.ongkir;
-  const total = subtotal + biayaPacking + ongkir;
+  const feePlatform = Math.round(subtotal * 0.05);
+  const total = subtotal + biayaPacking + ongkir + feePlatform;
   const id = `order-preview-${Date.now()}`;
   const kode = `PL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random()
     .toString(36)
@@ -87,6 +88,7 @@ export function createPreviewOrder(payload: CheckoutPayload): CheckoutResult {
     subtotal,
     biaya_packing: biayaPacking,
     ongkir,
+    fee_platform: feePlatform,
     total,
     alamat_kirim: payload.alamat_kirim,
     kurir: payload.kurir,

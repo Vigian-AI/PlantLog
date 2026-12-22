@@ -742,7 +742,7 @@ export function OrderDetailScreen() {
               ) : null}
             </Card>
 
-            {order.kurir !== 'ambil_sendiri' ? (
+            {order.kurir !== 'ambil_sendiri' && order.status === 'dikirim' ? (
               <OrderTrackingMap
                 status={order.status}
                 kurir={order.kurir}
@@ -848,6 +848,14 @@ export function OrderDetailScreen() {
                     {order.ongkir === 0 ? 'Gratis' : rupiah(order.ongkir)}
                   </Text>
                 </View>
+                {(order.fee_platform ?? 0) > 0 ? (
+                  <View className="flex-row justify-between">
+                    <Text className="font-body text-xs text-muted">Biaya Layanan PlantLog (5%)</Text>
+                    <Text className="font-body text-xs text-ink">
+                      {rupiah(order.fee_platform ?? 0)}
+                    </Text>
+                  </View>
+                ) : null}
                 <View className="mt-1 flex-row justify-between border-t border-line pt-2">
                   <Text className="font-bold text-sm text-ink">Total Pesanan</Text>
                   <Text className="font-bold text-base text-rust">{rupiah(order.total)}</Text>
@@ -974,6 +982,14 @@ export function OrderDetailScreen() {
                         {order.ongkir === 0 ? 'Gratis' : rupiah(order.ongkir)}
                       </Text>
                     </View>
+                    {(order.fee_platform ?? 0) > 0 ? (
+                      <View className="flex-row justify-between">
+                        <Text className="font-body text-xs text-muted">Biaya Layanan PlantLog (5%)</Text>
+                        <Text className="font-body text-xs text-ink">
+                          {rupiah(order.fee_platform ?? 0)}
+                        </Text>
+                      </View>
+                    ) : null}
                     <View className="mt-1 flex-row justify-between border-t border-line pt-2">
                       <Text className="font-bold text-sm text-ink">Total Pesanan</Text>
                       <Text className="font-bold text-base text-rust">{rupiah(order.total)}</Text>

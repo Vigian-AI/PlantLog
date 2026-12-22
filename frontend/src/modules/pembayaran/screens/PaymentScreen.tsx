@@ -6,13 +6,23 @@ import { WebView, type WebViewNavigation } from 'react-native-webview';
 import { rupiah } from '../../../shared/lib/format';
 import { goBack } from '../../../shared/lib/navigation';
 import { notifyOrderStatusUpdate } from '../../../shared/lib/notifications';
+import { useSuccessSound } from '../../../shared/lib/sounds';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
-import { confirmOrderPayment } from '../../pesanan/services/orderService';
 import { PaymentCountdown } from '../components/PaymentCountdown';
 import { QrisCodeCard } from '../components/QrisCodeCard';
-import { fetchPaymentStatus } from '../services/paymentService';
+import { fetchPaymentStatus, simulateDummyPayment } from '../services/paymentService';
 import type { Payment } from '../types';
+
+function formatDummyVaNumber(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  const suffix = String(hash).padStart(10, '0').slice(0, 10);
+  const raw = `880108${suffix}`;
+  return `${raw.slice(0, 4)} ${raw.slice(4, 8)} ${raw.slice(8, 12)} ${raw.slice(12, 16)}`;
+}
 
 const statusLabels: Record<
   Payment['status'],
@@ -60,9 +70,10 @@ export function PaymentScreen() {
   }>();
 
   const pesananId = params.pesananId ?? '';
+  const playPaymentSound = useSuccessSound('payment');
   const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [error, setError] = useState('');
   const [showWebView, setShowWebView] = useState(false);
 
@@ -76,6 +87,7 @@ export function PaymentScreen() {
       const data = await fetchPaymentStatus(pesananId);
       setPayment(data);
       if (data.status === 'paid') {
+        playPaymentSound();
         void notifyOrderStatusUpdate(data.referensi || pesananId, 'Pembayaran berhasil dikonfirmasi.');
       }
     } catch (err) {
@@ -127,20 +139,28 @@ export function PaymentScreen() {
   const activeMethod = (payment?.metode ?? params.metode ?? '').toLowerCase();
   const activeMethodInfo = methodMeta[activeMethod];
   const isCash = activeMethod === 'tunai';
+  const dummyVaNumber = formatDummyVaNumber(payment?.referensi || pesananId);
 
-  const handleConfirmPaid = async () => {
+  const handleSimulatePay = async () => {
     if (!pesananId) {
       return;
     }
-    setConfirming(true);
+    setSimulating(true);
     setError('');
     try {
-      await confirmOrderPayment(pesananId);
-      await refreshStatus();
+      const updated = await simulateDummyPayment(pesananId);
+      setPayment(updated);
+      if (updated.status === 'paid') {
+        playPaymentSound();
+        void notifyOrderStatusUpdate(
+          updated.referensi || pesananId,
+          'Pembayaran berhasil dikonfirmasi.',
+        );
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi pembayaran.');
+      setError(err instanceof Error ? err.message : 'Gagal memproses simulasi pembayaran.');
     } finally {
-      setConfirming(false);
+      setSimulating(false);
     }
   };
 
@@ -317,24 +337,50 @@ export function PaymentScreen() {
             />
           ) : null}
 
+          {activeMethod === 'tf' && payment?.status !== 'expired' ? (
+            <View className="gap-2 rounded-xl border border-line bg-canvas p-3.5 dark:border-line-dark dark:bg-canvas-dark">
+              <Text className="font-mono text-[11px] uppercase text-muted dark:text-muted-dark">
+                Virtual Account PlantLog (Simulasi)
+              </Text>
+              <Text
+                selectable
+                className="font-mono text-lg font-bold tracking-wider text-ink dark:text-ink-dark"
+              >
+                {dummyVaNumber}
+              </Text>
+              <View className="flex-row items-center justify-between pt-1">
+                <Text className="font-mono text-[11px] text-muted dark:text-muted-dark">
+                  Referensi: {payment?.referensi || `PL-${pesananId.slice(0, 8).toUpperCase()}`}
+                </Text>
+                <Text className="font-mono text-[11px] font-bold text-leaf dark:text-leaf-dark">
+                  {rupiah(totalAmount)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {isCash && payment?.status !== 'paid' && payment?.status !== 'expired' ? (
+            <View className="rounded-xl border border-line bg-canvas p-3 dark:border-line-dark dark:bg-canvas-dark">
+              <Text className="font-body text-xs text-muted dark:text-muted-dark">
+                Bayar langsung ke penjual saat mengambil tanaman, atau gunakan tombol simulasi di bawah untuk pengujian.
+              </Text>
+            </View>
+          ) : null}
+
           {payment?.status !== 'paid' && payment?.status !== 'expired' ? (
             <>
-              <Button
-                title={
-                  activeMethod === 'tunai'
-                    ? 'Tandai Bayar di Toko'
-                    : 'Saya Sudah Bayar (Verifikasi)'
-                }
-                icon="check"
-                loading={confirming}
-                onPress={() => void handleConfirmPaid()}
-              />
-              {!isCash && paymentUrl ? (
+              {!paymentUrl ? (
+                <Button
+                  title="Saya Sudah Bayar (Simulasi)"
+                  icon="check"
+                  loading={simulating}
+                  onPress={() => void handleSimulatePay()}
+                />
+              ) : (
                 <>
                   <Button
                     title="Buka Halaman Pembayaran"
                     icon="wallet"
-                    variant="secondary"
                     onPress={() => void openGateway()}
                   />
                   {Platform.OS !== 'web' ? (
@@ -346,7 +392,7 @@ export function PaymentScreen() {
                     />
                   ) : null}
                 </>
-              ) : null}
+              )}
             </>
           ) : null}
 

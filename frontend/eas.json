@@ -1,0 +1,28 @@
+{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://plantlog.webind.my.id/api/v1",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://lebvnfycuucfnyawtcjl.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_PJvgckXC3NAFaKeEdFeDMw_Yq-Zcz-A"
+      }
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://plantlog.webind.my.id/api/v1",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://lebvnfycuucfnyawtcjl.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_PJvgckXC3NAFaKeEdFeDMw_Yq-Zcz-A"
+      }
+    }
+  }
+}

@@ -49,8 +49,8 @@ export function LoginScreen() {
   return (
     <AuthShell
       mode="login"
-      headline="Rawat & koleksi tanaman pilihanmu"
-      description="Masuk untuk menjelajah katalog spesimen, mengelola alamat kirim, dan menyimpan jurnal perkembangan."
+      headline="Kelola tanaman & belanjamu"
+      description="Rawat koleksi tanaman, catat perkembangannya, dan temukan tanaman baru untuk dibawa pulang."
     >
       {error ? (
         <View className="flex-row items-center gap-2 rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5">

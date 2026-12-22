@@ -23,6 +23,7 @@ type stubOrderRepo struct {
 func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParams) (Order, error) {
 	s.lastCheckout = params
 	subtotal := 120000.0
+	feePlatform := float64(int(subtotal*0.05 + 0.5))
 	s.order = Order{
 		ID:           "order-1",
 		Kode:         params.Kode,
@@ -31,7 +32,8 @@ func (s *stubOrderRepo) CheckoutAtomic(_ context.Context, params CheckoutDBParam
 		Subtotal:     subtotal,
 		BiayaPacking: params.BiayaPacking,
 		Ongkir:       params.Ongkir,
-		Total:        subtotal + params.BiayaPacking + params.Ongkir,
+		FeePlatform:  feePlatform,
+		Total:        subtotal + params.BiayaPacking + params.Ongkir + feePlatform,
 		Kurir:        params.Kurir,
 		Layanan:      params.Layanan,
 		OpsiPacking:  params.OpsiPacking,
@@ -170,11 +172,11 @@ func TestCheckoutServerPackingAndTotal(t *testing.T) {
 	if repo.lastCheckout.BiayaPacking != 25000 {
 		t.Fatalf("expected server packing fee 25000 for kayu, got %v", repo.lastCheckout.BiayaPacking)
 	}
-	if res.Order.Total != 167000 {
-		t.Fatalf("expected total 167000, got %v", res.Order.Total)
+	if res.Order.Total != 173000 {
+		t.Fatalf("expected total 173000, got %v", res.Order.Total)
 	}
-	if paySvc.lastInput.Amount != 167000 {
-		t.Fatalf("expected payment amount 167000, got %v", paySvc.lastInput.Amount)
+	if paySvc.lastInput.Amount != 173000 {
+		t.Fatalf("expected payment amount 173000, got %v", paySvc.lastInput.Amount)
 	}
 	if res.Order.ExpiresAt.Before(time.Now().UTC().Add(25 * time.Minute)) {
 		t.Fatalf("expected expires_at ~30m in future, got %v", res.Order.ExpiresAt)

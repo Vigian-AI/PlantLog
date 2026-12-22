@@ -51,6 +51,9 @@ func (s *Service) notify(ctx context.Context, userID, kategori, judul, pesan, re
 	s.notifier.Notify(ctx, userID, kategori, judul, pesan, refID, route)
 }
 
+// PlatformFeeRate is the server-enforced 5% platform service fee rate on product subtotal.
+const PlatformFeeRate = 0.05
+
 // PackingFee calculates server-side packing fee so client values are never trusted.
 func PackingFee(opsi string) (string, float64) {
 	switch strings.ToLower(strings.TrimSpace(opsi)) {
@@ -184,6 +187,7 @@ func (s *Service) Checkout(ctx context.Context, actor UserActor, req CheckoutReq
 		OpsiPacking:  opsiPacking,
 		BiayaPacking: biayaPacking,
 		Ongkir:       ongkir,
+		FeePlatform:  PlatformFeeRate,
 		ExpiresAt:    expiresAt,
 		Items:        req.Items,
 	})

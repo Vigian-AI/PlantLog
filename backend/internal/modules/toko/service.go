@@ -87,6 +87,7 @@ func buildStoreProfile(ownerID string, req UpdateRequest) (Profile, error) {
 	return Profile{
 		PemilikID:         ownerID,
 		NamaToko:          nama,
+		FotoToko:          strings.TrimSpace(req.FotoToko),
 		AlamatToko:        alamat,
 		NoHP:              noHP,
 		JamBuka:           strings.TrimSpace(req.JamBuka),
@@ -141,8 +142,8 @@ func (s *Service) WithdrawBalance(ctx context.Context, actor pesanan.UserActor, 
 	if actor.Role != "penjual" {
 		return PayoutEntry{}, ErrForbidden
 	}
-	if req.Jumlah <= 0 {
-		return PayoutEntry{}, fmt.Errorf("%w: nominal penarikan harus lebih dari 0", ErrValidation)
+	if req.Jumlah < 10000 {
+		return PayoutEntry{}, fmt.Errorf("%w: nominal penarikan minimal Rp 10.000", ErrValidation)
 	}
 	target := strings.TrimSpace(req.TujuanRekening)
 	if target == "" {

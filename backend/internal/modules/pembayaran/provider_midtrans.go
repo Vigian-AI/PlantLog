@@ -32,13 +32,13 @@ func (m *MidtransProvider) Name() string {
 }
 
 func (m *MidtransProvider) CreateTransaction(ctx context.Context, input CreateTransactionInput) (GatewayTransaction, error) {
-	// Sandbox local fallback when MIDTRANS_SERVER_KEY is not configured yet.
+	// Dummy mode when MIDTRANS_SERVER_KEY is not configured yet.
 	if m.serverKey == "" {
 		return GatewayTransaction{
-			Gateway:    m.Name(),
+			Gateway:    "dummy",
 			Referensi:  input.OrderCode,
-			Token:      "sandbox-token-" + input.OrderCode,
-			PaymentURL: "https://app.sandbox.midtrans.com/snap/v2/vtweb/sandbox-" + input.OrderCode,
+			Token:      "dummy-token-" + input.OrderCode,
+			PaymentURL: "",
 		}, nil
 	}
 

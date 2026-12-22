@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getApiUrl } from '../../../core/api/client';
@@ -8,6 +8,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Button, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { compressImage, pickImageFromGallery, uploadMedia } from '../../media';
 import { getMyStoreProfile, updateStoreProfile } from '../services/storeService';
 import type { StoreProfile } from '../types';
 
@@ -22,10 +23,12 @@ export function IdentitasTokoScreen() {
   const personalPhone = authProfile?.no_hp?.trim() ?? '';
   const [profile, setProfile] = useState<StoreProfile | null>(null);
   const [namaToko, setNamaToko] = useState('');
+  const [fotoToko, setFotoToko] = useState('');
   const [noHp, setNoHp] = useState(personalPhone);
   const [jamBuka, setJamBuka] = useState('');
   const [alamatToko, setAlamatToko] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -43,6 +46,7 @@ export function IdentitasTokoScreen() {
       }
       setProfile(data);
       setNamaToko(data.nama_toko);
+      setFotoToko(data.foto_toko ?? '');
       setNoHp(personalPhone || data.no_hp);
       setJamBuka(data.jam_buka ?? '');
       setAlamatToko(data.alamat_toko);
@@ -60,6 +64,26 @@ export function IdentitasTokoScreen() {
 
   const effectivePhone = personalPhone || noHp.trim();
 
+  const handleUploadStorePhoto = async () => {
+    setError('');
+    setMessage('');
+    setUploadingPhoto(true);
+    try {
+      const picked = await pickImageFromGallery({ aspect: [1, 1], allowsEditing: true });
+      if (!picked) {
+        return;
+      }
+      const compressed = await compressImage(picked, { maxWidth: 600, compressQuality: 0.8 });
+      const uploaded = await uploadMedia(compressed, 'foto-tanaman');
+      setFotoToko(uploaded.url);
+      setMessage('Foto profil toko siap disimpan. Tekan Simpan Identitas Toko.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunggah foto profil toko.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!namaToko.trim() || !alamatToko.trim() || !effectivePhone) {
       setError('Nama toko, alamat toko, dan nomor HP wajib diisi.');
@@ -72,6 +96,7 @@ export function IdentitasTokoScreen() {
       const updated = await updateStoreProfile(
         {
           nama_toko: namaToko.trim(),
+          foto_toko: fotoToko.trim() || undefined,
           alamat_toko: alamatToko.trim(),
           no_hp: effectivePhone,
           jam_buka: jamBuka.trim(),
@@ -134,6 +159,32 @@ export function IdentitasTokoScreen() {
         ) : null}
 
         <Card className="gap-3">
+          <View className="flex-row items-center gap-3">
+            <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-border bg-canvas dark:border-border-dark dark:bg-canvas-dark">
+              {fotoToko ? (
+                <Image
+                  source={{ uri: fotoToko }}
+                  style={{ width: 64, height: 64 }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Icon3D name="store" size={28} />
+              )}
+            </View>
+            <View className="flex-1 gap-1.5">
+              <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">
+                Foto Profil Toko
+              </Text>
+              <Button
+                title={uploadingPhoto ? 'Mengunggah...' : 'Pilih Foto Toko'}
+                icon="camera"
+                variant="secondary"
+                loading={uploadingPhoto}
+                onPress={() => void handleUploadStorePhoto()}
+              />
+            </View>
+          </View>
+
           <View className="gap-1">
             <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Nama Toko</Text>
             <TextInput

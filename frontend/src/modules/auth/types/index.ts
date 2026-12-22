@@ -8,6 +8,7 @@ export type Profile = {
   email?: string;
   nama: string;
   no_hp: string | null;
+  foto_profil?: string | null;
   peran: UserRole;
   created_at: string;
 };
@@ -15,6 +16,7 @@ export type Profile = {
 export type UpdateProfilePayload = {
   nama: string;
   no_hp: string | null;
+  foto_profil?: string | null;
 };
 
 export type Alamat = {

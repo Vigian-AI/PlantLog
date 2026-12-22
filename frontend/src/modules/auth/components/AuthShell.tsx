@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { isSupabaseConfigured } from '../../../core/supabase';
 import { cn } from '../../../shared/lib';
 import { useResponsive } from '../../../shared/lib/useResponsive';
@@ -17,9 +17,9 @@ type AuthShellProps = {
 };
 
 const highlights = [
-  { icon: 'leaf-outline' as const, label: 'Spesimen Asli' },
-  { icon: 'book-outline' as const, label: 'Jurnal Rawat' },
-  { icon: 'shield-checkmark-outline' as const, label: 'Garansi Selamat' },
+  { icon: 'leaf-outline' as const, label: 'Tanaman Terawat' },
+  { icon: 'book-outline' as const, label: 'Catatan Rawat' },
+  { icon: 'shield-checkmark-outline' as const, label: 'Aman Sampai Tujuan' },
 ];
 
 export function AuthShell({ mode, headline, description, children }: AuthShellProps) {
@@ -41,15 +41,20 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
 
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2.5">
-              <View className="h-10 w-10 items-center justify-center rounded-2xl border border-canvas/20 bg-leaf/40">
-                <Ionicons name="leaf" size={20} color="#FBF7EC" />
+              <View className="h-12 w-12 overflow-hidden rounded-2xl border border-canvas/20 bg-canvas">
+                <Image
+                  source={require('../../../../assets/logo-badge.png')}
+                  style={{ width: 48, height: 48 }}
+                  resizeMode="cover"
+                  accessibilityLabel="Logo PlantLog"
+                />
               </View>
               <View>
                 <Text className="font-display text-[22px] leading-6 tracking-tight text-paper">
                   PlantLog
                 </Text>
                 <Text className="font-mono text-[8px] uppercase tracking-[1.5px] text-paper/65">
-                  ATELIER BOTANI · 2026
+                  CATATAN &amp; TOKO TANAMAN
                 </Text>
               </View>
             </View>

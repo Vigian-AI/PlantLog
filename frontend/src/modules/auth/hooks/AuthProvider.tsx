@@ -124,7 +124,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => {
-    if (typeof window !== 'undefined') {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
       const hash = window.location.hash || '';
       const search = window.location.search || '';
       return hash.includes('type=recovery') || search.includes('type=recovery');
