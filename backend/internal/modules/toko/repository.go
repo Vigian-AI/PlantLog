@@ -52,7 +52,13 @@ func (r *SupabaseRepository) GetPrimary(ctx context.Context) (Profile, error) {
 	if len(rows) == 0 {
 		return Profile{}, ErrNotFound
 	}
-	return rows[0], nil
+	profile := rows[0]
+	if profile.PemilikID != "" {
+		if addr, ok := r.findStoreOriginAddress(ctx, profile.PemilikID); ok {
+			profile.AlamatToko = addr
+		}
+	}
+	return profile, nil
 }
 
 func (r *SupabaseRepository) GetByOwner(ctx context.Context, ownerID string) (Profile, error) {
@@ -72,7 +78,52 @@ func (r *SupabaseRepository) GetByOwner(ctx context.Context, ownerID string) (Pr
 	if len(rows) == 0 {
 		return Profile{}, ErrNotFound
 	}
-	return rows[0], nil
+	profile := rows[0]
+	if addr, ok := r.findStoreOriginAddress(ctx, ownerID); ok {
+		profile.AlamatToko = addr
+	}
+	return profile, nil
+}
+
+func (r *SupabaseRepository) findStoreOriginAddress(ctx context.Context, ownerID string) (string, bool) {
+	query := url.Values{
+		"select":  {"alamat_lengkap,kota,provinsi,kode_pos"},
+		"user_id": {"eq." + ownerID},
+		"is_toko": {"eq.true"},
+		"order":   {"updated_at.desc"},
+		"limit":   {"1"},
+	}
+	body, _, err := r.client.Get(ctx, "alamat", query, "")
+	if err != nil {
+		return "", false
+	}
+	var rows []struct {
+		AlamatLengkap string  `json:"alamat_lengkap"`
+		Kota          string  `json:"kota"`
+		Provinsi      string  `json:"provinsi"`
+		KodePos       *string `json:"kode_pos"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil || len(rows) == 0 {
+		return "", false
+	}
+	row := rows[0]
+	parts := make([]string, 0, 4)
+	for _, p := range []string{row.AlamatLengkap, row.Kota, row.Provinsi} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if row.KodePos != nil && *row.KodePos != "" {
+		parts = append(parts, *row.KodePos)
+	}
+	if len(parts) == 0 {
+		return "", false
+	}
+	joined := parts[0]
+	for _, p := range parts[1:] {
+		joined += ", " + p
+	}
+	return joined, true
 }
 
 func (r *SupabaseRepository) ListPublic(ctx context.Context, search string) ([]Profile, error) {

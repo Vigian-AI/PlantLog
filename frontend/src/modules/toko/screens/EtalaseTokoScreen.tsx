@@ -18,6 +18,7 @@ import { useResponsive } from '../../../shared/lib/useResponsive';
 import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Card, Icon3D } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { useStoreAlamat } from '../../auth/hooks/useAlamat';
 import { addToCart, useCart } from '../../pesanan/services/cartStore';
 import { fetchCatalog, useCatalogVersion } from '../../tanaman/services/catalog';
 import type { Plant } from '../../tanaman/types';
@@ -138,6 +139,18 @@ export function EtalaseTokoScreen() {
   }, [plants, search]);
 
   const isOwnStore = Boolean(user?.id && ownerId && user.id === ownerId);
+  const storeAlamatQuery = useStoreAlamat();
+  const ownStoreAlamat =
+    isOwnStore && storeAlamatQuery.data
+      ? [
+          storeAlamatQuery.data.alamat_lengkap,
+          storeAlamatQuery.data.kota,
+          storeAlamatQuery.data.provinsi,
+          storeAlamatQuery.data.kode_pos,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : '';
 
   return (
     <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark" edges={['top', 'left', 'right']}>
@@ -219,15 +232,23 @@ export function EtalaseTokoScreen() {
             <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 dark:border-border-dark dark:bg-paper-dark">
               <View pointerEvents="none" className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-leaf/25" />
               <View className="flex-row items-center gap-3.5">
-                <View className="h-14 w-14 items-center justify-center rounded-2xl bg-paper/15">
-                  <Icon3D name="store" size={32} />
+                <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-paper/15">
+                  {store?.foto_toko ? (
+                    <Image
+                      source={{ uri: store.foto_toko }}
+                      style={{ width: 56, height: 56 }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Icon3D name="store" size={32} />
+                  )}
                 </View>
                 <View className="flex-1 gap-1">
                   <Text className="font-display text-xl text-paper">
                     {store?.nama_toko ?? 'Nursery PlantLog'}
                   </Text>
                   <Text className="font-body text-xs text-paper/80">
-                    {store?.alamat_toko ?? 'Alamat tersedia saat checkout'}
+                    {ownStoreAlamat || store?.alamat_toko || 'Alamat tersedia saat checkout'}
                   </Text>
                 </View>
                 {store?.aktif_ambil_sendiri ? (
