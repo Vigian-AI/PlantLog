@@ -410,44 +410,58 @@ export default function App() {
             {/* Horizontal Promo & Mode Toko Banners (2-column full-width on tablet) */}
             {isTablet ? (
               <View className="mb-4 flex-row gap-4">
-                <View className="relative flex-1 overflow-hidden rounded-3xl bg-ink p-5 dark:bg-paper-dark">
+                <View className="relative flex-1 flex-row items-center overflow-hidden rounded-3xl bg-ink p-5 dark:bg-paper-dark">
                   <View pointerEvents="none" className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-leaf/30" />
-                  <Text className="font-display text-xl text-paper">
-                    Koleksi Spesimen Pilihan
-                  </Text>
-                  <Text className="mt-1 font-body text-sm text-paper/80">
-                    Belanja lintas toko tanaman hias rumahan dalam satu keranjang.
-                  </Text>
-                  <View className="mt-3 flex-row items-center gap-2">
-                    <Pressable
-                      onPress={() => setSelectedTab('semua')}
-                      className="rounded-full bg-paper px-4 py-2"
-                    >
-                      <Text className="font-bold text-xs text-ink">Jelajahi Sekarang</Text>
-                    </Pressable>
+                  <View className="flex-1 pr-3">
+                    <Text className="font-display text-xl text-paper">
+                      Koleksi Spesimen Pilihan
+                    </Text>
+                    <Text className="mt-1 font-body text-sm text-paper/80">
+                      Belanja lintas toko tanaman hias rumahan dalam satu keranjang.
+                    </Text>
+                    <View className="mt-3 flex-row items-center gap-2">
+                      <Pressable
+                        onPress={() => setSelectedTab('semua')}
+                        className="rounded-full bg-paper px-4 py-2"
+                      >
+                        <Text className="font-bold text-xs text-ink">Jelajahi Sekarang</Text>
+                      </Pressable>
+                    </View>
                   </View>
+                  <Image
+                    source={require('../../../../assets/banner1.png')}
+                    style={{ width: 108, height: 132 }}
+                    resizeMode="contain"
+                  />
                 </View>
 
-                <View className="relative flex-1 overflow-hidden rounded-3xl bg-leaf p-5">
+                <View className="relative flex-1 flex-row items-center overflow-hidden rounded-3xl bg-leaf p-5">
                   <View pointerEvents="none" className="absolute -bottom-6 -right-6 h-28 w-28 rounded-full bg-paper/15" />
-                  <Text className="font-display text-xl text-paper">
-                    {hasStore ? 'Kelola Toko Anda' : 'Punya Kebun Tanaman?'}
-                  </Text>
-                  <Text className="mt-1 font-body text-sm text-paper/85">
-                    {hasStore
-                      ? 'Masuk ke Mode Toko untuk kelola produk & pesanan masuk.'
-                      : 'Aktifkan toko gratis tanpa kehilangan akun personal.'}
-                  </Text>
-                  <View className="mt-3 flex-row items-center gap-2">
-                    <Pressable
-                      onPress={() => void handleOpenMyStore()}
-                      className="rounded-full bg-ink px-4 py-2"
-                    >
-                      <Text className="font-bold text-xs text-paper">
-                        {hasStore ? 'Masuk Mode Toko' : 'Buka Toko Gratis'}
-                      </Text>
-                    </Pressable>
+                  <View className="flex-1 pr-3">
+                    <Text className="font-display text-xl text-paper">
+                      {hasStore ? 'Kelola Toko Anda' : 'Punya Kebun Tanaman?'}
+                    </Text>
+                    <Text className="mt-1 font-body text-sm text-paper/85">
+                      {hasStore
+                        ? 'Masuk ke Mode Toko untuk kelola produk & pesanan masuk.'
+                        : 'Aktifkan toko gratis tanpa kehilangan akun personal.'}
+                    </Text>
+                    <View className="mt-3 flex-row items-center gap-2">
+                      <Pressable
+                        onPress={() => void handleOpenMyStore()}
+                        className="rounded-full bg-ink px-4 py-2"
+                      >
+                        <Text className="font-bold text-xs text-paper">
+                          {hasStore ? 'Masuk Mode Toko' : 'Buka Toko Gratis'}
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
+                  <Image
+                    source={require('../../../../assets/banner2.png')}
+                    style={{ width: 108, height: 132 }}
+                    resizeMode="contain"
+                  />
                 </View>
               </View>
             ) : (
@@ -457,44 +471,58 @@ export default function App() {
                 className="mb-4"
                 contentContainerStyle={{ gap: 12 }}
               >
-                <View className="relative w-72 overflow-hidden rounded-3xl bg-ink p-4 dark:bg-paper-dark">
+                <View className="relative w-80 flex-row items-center overflow-hidden rounded-3xl bg-ink p-4 dark:bg-paper-dark">
                   <View pointerEvents="none" className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-leaf/30" />
-                  <Text className="font-display text-lg text-paper">
-                    Koleksi Spesimen Pilihan
-                  </Text>
-                  <Text className="mt-1 font-body text-xs text-paper/75">
-                    Belanja lintas toko tanaman hias dalam satu keranjang.
-                  </Text>
-                  <View className="mt-3 flex-row items-center gap-2">
-                    <Pressable
-                      onPress={() => setSelectedTab('semua')}
-                      className="rounded-full bg-paper px-3.5 py-1.5"
-                    >
-                      <Text className="font-bold text-xs text-ink">Jelajahi</Text>
-                    </Pressable>
+                  <View className="flex-1 pr-2">
+                    <Text className="font-display text-lg text-paper">
+                      Koleksi Spesimen Pilihan
+                    </Text>
+                    <Text className="mt-1 font-body text-xs text-paper/75">
+                      Belanja lintas toko tanaman hias dalam satu keranjang.
+                    </Text>
+                    <View className="mt-3 flex-row items-center gap-2">
+                      <Pressable
+                        onPress={() => setSelectedTab('semua')}
+                        className="rounded-full bg-paper px-3.5 py-1.5"
+                      >
+                        <Text className="font-bold text-xs text-ink">Jelajahi</Text>
+                      </Pressable>
+                    </View>
                   </View>
+                  <Image
+                    source={require('../../../../assets/banner1.png')}
+                    style={{ width: 88, height: 112 }}
+                    resizeMode="contain"
+                  />
                 </View>
 
-                <View className="relative w-72 overflow-hidden rounded-3xl bg-leaf p-4">
+                <View className="relative w-80 flex-row items-center overflow-hidden rounded-3xl bg-leaf p-4">
                   <View pointerEvents="none" className="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-paper/15" />
-                  <Text className="font-display text-lg text-paper">
-                    {hasStore ? 'Kelola Toko Anda' : 'Punya Kebun Tanaman?'}
-                  </Text>
-                  <Text className="mt-1 font-body text-xs text-paper/85">
-                    {hasStore
-                      ? 'Masuk ke Mode Toko untuk kelola produk & pesanan.'
-                      : 'Aktifkan toko gratis tanpa kehilangan akun personal.'}
-                  </Text>
-                  <View className="mt-3 flex-row items-center gap-2">
-                    <Pressable
-                      onPress={() => void handleOpenMyStore()}
-                      className="rounded-full bg-ink px-3.5 py-1.5"
-                    >
-                      <Text className="font-bold text-xs text-paper">
-                        {hasStore ? 'Mode Toko' : 'Buka Toko'}
-                      </Text>
-                    </Pressable>
+                  <View className="flex-1 pr-2">
+                    <Text className="font-display text-lg text-paper">
+                      {hasStore ? 'Kelola Toko Anda' : 'Punya Kebun Tanaman?'}
+                    </Text>
+                    <Text className="mt-1 font-body text-xs text-paper/85">
+                      {hasStore
+                        ? 'Masuk ke Mode Toko untuk kelola produk & pesanan.'
+                        : 'Aktifkan toko gratis tanpa kehilangan akun personal.'}
+                    </Text>
+                    <View className="mt-3 flex-row items-center gap-2">
+                      <Pressable
+                        onPress={() => void handleOpenMyStore()}
+                        className="rounded-full bg-ink px-3.5 py-1.5"
+                      >
+                        <Text className="font-bold text-xs text-paper">
+                          {hasStore ? 'Mode Toko' : 'Buka Toko'}
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
+                  <Image
+                    source={require('../../../../assets/banner2.png')}
+                    style={{ width: 88, height: 112 }}
+                    resizeMode="contain"
+                  />
                 </View>
               </ScrollView>
             )}
