@@ -41,11 +41,11 @@ export function AuthShell({ mode, headline, description, children }: AuthShellPr
 
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2.5">
-              <View className="h-12 w-12 overflow-hidden rounded-2xl border border-canvas/20 bg-canvas">
+              <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-canvas/20 bg-canvas p-0.5">
                 <Image
                   source={require('../../../../assets/logo-badge.png')}
-                  style={{ width: 48, height: 48 }}
-                  resizeMode="cover"
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="contain"
                   accessibilityLabel="Logo PlantLog"
                 />
               </View>
