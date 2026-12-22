@@ -26,7 +26,6 @@ export function IdentitasTokoScreen() {
   const [fotoToko, setFotoToko] = useState('');
   const [noHp, setNoHp] = useState(personalPhone);
   const [jamBuka, setJamBuka] = useState('');
-  const [alamatToko, setAlamatToko] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +48,6 @@ export function IdentitasTokoScreen() {
       setFotoToko(data.foto_toko ?? '');
       setNoHp(personalPhone || data.no_hp);
       setJamBuka(data.jam_buka ?? '');
-      setAlamatToko(data.alamat_toko);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat identitas toko.');
     }
@@ -85,8 +83,8 @@ export function IdentitasTokoScreen() {
   };
 
   const handleSave = async () => {
-    if (!namaToko.trim() || !alamatToko.trim() || !effectivePhone) {
-      setError('Nama toko, alamat toko, dan nomor HP wajib diisi.');
+    if (!namaToko.trim() || !effectivePhone) {
+      setError('Nama toko dan nomor HP wajib diisi.');
       return;
     }
     setSaving(true);
@@ -97,7 +95,7 @@ export function IdentitasTokoScreen() {
         {
           nama_toko: namaToko.trim(),
           foto_toko: fotoToko.trim() || undefined,
-          alamat_toko: alamatToko.trim(),
+          alamat_toko: profile?.alamat_toko ?? '',
           no_hp: effectivePhone,
           jam_buka: jamBuka.trim(),
           rekening_bank: profile?.rekening_bank ?? '',
@@ -115,7 +113,7 @@ export function IdentitasTokoScreen() {
         }
       }
       setProfile(updated);
-      setMessage('Identitas & lokasi toko berhasil disimpan.');
+      setMessage('Identitas toko berhasil disimpan.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan identitas toko.');
     } finally {
@@ -134,7 +132,7 @@ export function IdentitasTokoScreen() {
         >
           <Icon3D name="back" size={32} />
         </Pressable>
-        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Identitas & Lokasi Toko</Text>
+        <Text className="font-display text-[21px] text-ink dark:text-ink-dark">Identitas Toko</Text>
         <View className="h-9 w-9" />
       </View>
 
@@ -222,18 +220,6 @@ export function IdentitasTokoScreen() {
               placeholder="08:00 - 17:00 WIB"
               placeholderTextColor={colors.muted}
               className="h-11 rounded border border-border bg-canvas px-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
-            />
-          </View>
-
-          <View className="gap-1">
-            <Text className="font-mono text-xs uppercase text-muted dark:text-muted-dark">Alamat Toko</Text>
-            <TextInput
-              value={alamatToko}
-              onChangeText={setAlamatToko}
-              multiline
-              placeholder="Alamat lengkap toko (titik pengambilan & asal kirim)"
-              placeholderTextColor={colors.muted}
-              className="min-h-[80px] rounded border border-border bg-canvas p-3 font-body text-sm text-ink dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
             />
           </View>
 

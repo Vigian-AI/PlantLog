@@ -71,10 +71,18 @@ export function BukaTokoScreen() {
     setSaving(true);
     setError('');
     try {
+      const formattedStoreAddress = [
+        alamatToko.trim(),
+        kota.trim(),
+        provinsi.trim(),
+        kodePos.trim(),
+      ]
+        .filter(Boolean)
+        .join(', ');
       await openStore(
         {
           nama_toko: namaToko.trim(),
-          alamat_toko: alamatToko.trim(),
+          alamat_toko: formattedStoreAddress,
           no_hp: effectivePhone,
           jam_buka: jamBuka.trim() || '08:00 - 17:00 WIB',
           rekening_bank: '',

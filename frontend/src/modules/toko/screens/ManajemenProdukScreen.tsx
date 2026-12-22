@@ -462,7 +462,7 @@ export function ManajemenProdukScreen() {
           <Card key={plant.id} className="gap-3">
             <View className="flex-row items-center gap-3">
               <ProductThumb
-                fotoTanaman={plant.foto_tanaman}
+                fotoTanaman={plant.foto_tanaman || plant.galeri_foto?.[0]}
                 tanamanId={plant.id}
                 namaTanaman={plant.nama_tanaman}
                 width={52}

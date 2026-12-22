@@ -45,6 +45,7 @@ type OrderItem struct {
 	PesananID   string  `json:"pesanan_id,omitempty"`
 	TanamanID   string  `json:"tanaman_id,omitempty"`
 	NamaTanaman string  `json:"nama_tanaman"`
+	FotoTanaman string  `json:"foto_tanaman,omitempty"`
 	Harga       float64 `json:"harga"`
 	Jumlah      int     `json:"jumlah"`
 }

@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { Button, Icon3D } from '../../../shared/ui';
 import type { Order } from '../types';
+
+const PLANTLOG_LABEL_LOGO_URI =
+  'data:image/png;base64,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';
 
 type SimulatedPrinter = {
   id: string;
@@ -271,7 +274,10 @@ function buildPrintHtml(params: {
 <body>
   <div class="label-box">
     <div class="header">
-      <div class="brand">🌿 PlantLog</div>
+      <div class="brand" style="display:flex;align-items:center;gap:6px;">
+        <img src="${PLANTLOG_LABEL_LOGO_URI}" alt="PlantLog" style="width:20px;height:20px;border-radius:4px;object-fit:contain;" />
+        <span>PlantLog</span>
+      </div>
       <div class="courier">${escapeHtml(courierLabel)}</div>
     </div>
     <div class="code-row">
@@ -617,9 +623,16 @@ export function ShippingLabelModal({
             <View className="rounded-sm border-2 border-[#111111] bg-white p-3">
               {/* Header */}
               <View className="flex-row items-center justify-between border-b-2 border-dotted border-[#111111] pb-2">
-                <Text className="text-base font-black tracking-tight text-[#111111]">
-                  🌿 PlantLog
-                </Text>
+                <View className="flex-row items-center gap-1.5">
+                  <Image
+                    source={require('../../../../assets/logo-badge.png')}
+                    style={{ width: 22, height: 22, borderRadius: 5 }}
+                    resizeMode="contain"
+                  />
+                  <Text className="text-base font-black tracking-tight text-[#111111]">
+                    PlantLog
+                  </Text>
+                </View>
                 <Text className="text-sm font-black uppercase text-[#111111]">
                   {courierLabel}
                 </Text>

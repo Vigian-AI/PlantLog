@@ -656,9 +656,17 @@ export function OrderDetailScreen() {
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between border-t border-line pt-2">
-                <Text className="font-mono text-xs text-muted">{order.kode}</Text>
-                <OrderStatusBadge status={order.status} />
+              <View className="flex-row items-center justify-between gap-2 border-t border-line pt-2">
+                <Text
+                  className="min-w-0 flex-1 font-mono text-xs text-muted"
+                  numberOfLines={1}
+                  ellipsizeMode="middle"
+                >
+                  {order.kode}
+                </Text>
+                <View className="shrink-0">
+                  <OrderStatusBadge status={order.status} />
+                </View>
               </View>
 
               {order.status === 'menunggu_bayar' ? (

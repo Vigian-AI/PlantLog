@@ -239,6 +239,7 @@ func (r *SupabaseRepository) attachItems(ctx context.Context, orders []Order) er
 	if err := json.Unmarshal(body, &allItems); err != nil {
 		return err
 	}
+	r.enrichItemPhotos(ctx, allItems)
 	byOrder := make(map[string][]OrderItem, len(orders))
 	for _, item := range allItems {
 		byOrder[item.PesananID] = append(byOrder[item.PesananID], item)
@@ -285,7 +286,55 @@ func (r *SupabaseRepository) FindItemsByOrderID(ctx context.Context, orderID str
 	if err := json.Unmarshal(body, &items); err != nil {
 		return nil, err
 	}
+	r.enrichItemPhotos(ctx, items)
 	return items, nil
+}
+
+func (r *SupabaseRepository) enrichItemPhotos(ctx context.Context, items []OrderItem) {
+	seen := make(map[string]struct{})
+	ids := make([]string, 0, len(items))
+	for _, it := range items {
+		if it.TanamanID != "" {
+			if _, ok := seen[it.TanamanID]; !ok {
+				seen[it.TanamanID] = struct{}{}
+				ids = append(ids, it.TanamanID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	plantQuery := url.Values{
+		"select": {"id,foto_tanaman,galeri_foto"},
+		"id":     {"in.(" + strings.Join(ids, ",") + ")"},
+	}
+	plantBody, _, err := r.client.Get(ctx, "tanaman", plantQuery, "")
+	if err != nil {
+		return
+	}
+	var plants []struct {
+		ID          string   `json:"id"`
+		FotoTanaman string   `json:"foto_tanaman"`
+		GaleriFoto  []string `json:"galeri_foto"`
+	}
+	if err := json.Unmarshal(plantBody, &plants); err != nil {
+		return
+	}
+	photoByID := make(map[string]string, len(plants))
+	for _, p := range plants {
+		photo := strings.TrimSpace(p.FotoTanaman)
+		if photo == "" && len(p.GaleriFoto) > 0 {
+			photo = strings.TrimSpace(p.GaleriFoto[0])
+		}
+		if photo != "" {
+			photoByID[p.ID] = photo
+		}
+	}
+	for i := range items {
+		if photo, ok := photoByID[items[i].TanamanID]; ok {
+			items[i].FotoTanaman = photo
+		}
+	}
 }
 
 func (r *SupabaseRepository) CancelAtomic(ctx context.Context, orderID, buyerID string) error {

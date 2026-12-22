@@ -67,8 +67,8 @@ func buildStoreProfile(ownerID string, req UpdateRequest) (Profile, error) {
 	nama := strings.TrimSpace(req.NamaToko)
 	alamat := strings.TrimSpace(req.AlamatToko)
 	noHP := strings.TrimSpace(req.NoHP)
-	if nama == "" || alamat == "" || noHP == "" {
-		return Profile{}, fmt.Errorf("%w: nama toko, alamat, dan nomor HP wajib diisi", ErrValidation)
+	if nama == "" || noHP == "" {
+		return Profile{}, fmt.Errorf("%w: nama toko dan nomor HP wajib diisi", ErrValidation)
 	}
 
 	kurir := req.KurirAktif

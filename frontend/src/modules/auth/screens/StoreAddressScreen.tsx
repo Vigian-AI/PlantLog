@@ -6,11 +6,13 @@ import { useThemeColors } from '../../../shared/theme/colors';
 import { Badge, Card, EmptyState, Screen, SkeletonCard } from '../../../shared/ui';
 import { AlamatForm } from '../components/AlamatForm';
 import { AuthGuard } from '../components/AuthGuard';
+import { useAuth } from '../hooks/AuthProvider';
 import {
   useCreateAlamat,
   useStoreAlamat,
   useUpdateAlamat,
 } from '../hooks/useAlamat';
+import { getMyStoreProfile, updateStoreProfile } from '../../toko/services/storeService';
 import type { AlamatPayload } from '../types';
 
 /**
@@ -19,6 +21,7 @@ import type { AlamatPayload } from '../types';
 export function StoreAddressScreen() {
   const { colors } = useThemeColors();
   const { isTablet } = useResponsive();
+  const { session, user } = useAuth();
   const storeQuery = useStoreAlamat();
   const createMutation = useCreateAlamat();
   const updateMutation = useUpdateAlamat();
@@ -35,6 +38,31 @@ export function StoreAddressScreen() {
     } else {
       await createMutation.mutateAsync(storePayload);
     }
+
+    const formattedStoreAddress = [
+      payload.alamat_lengkap,
+      payload.kota,
+      payload.provinsi,
+      payload.kode_pos,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    try {
+      const existingStore = await getMyStoreProfile(session?.access_token, user?.id);
+      if (existingStore) {
+        await updateStoreProfile(
+          {
+            ...existingStore,
+            alamat_toko: formattedStoreAddress,
+          },
+          session?.access_token,
+        );
+      }
+    } catch {
+      // Abaikan bila sinkronisasi ringkasan alamat ke toko_profil gagal
+    }
+
     setSavedNotice('Alamat asal pengiriman toko berhasil disimpan.');
   };
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getApiUrl } from '../../../core/api/client';
 import { useResponsive } from '../../../shared/lib/useResponsive';
 import { Badge, Button, Card, Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
+import { useStoreAlamat } from '../../auth/hooks/useAlamat';
 import { TokoBottomNav } from '../components/TokoBottomNav';
 import { BuyerBottomNav } from '../../tanaman/components/BuyerBottomNav';
 import { getMyStoreProfile } from '../services/storeService';
@@ -17,6 +18,7 @@ export function TokoScreen() {
   const userId = user?.id;
   const accessToken = session?.access_token;
   const { isTablet } = useResponsive();
+  const storeAlamatQuery = useStoreAlamat();
   const [store, setStore] = useState<StoreProfile | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -160,13 +162,32 @@ export function TokoScreen() {
     },
   ];
 
+  const formattedStoreAlamat = storeAlamatQuery.data
+    ? [
+        storeAlamatQuery.data.alamat_lengkap,
+        storeAlamatQuery.data.kota,
+        storeAlamatQuery.data.provinsi,
+        storeAlamatQuery.data.kode_pos,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
   const heroCard = (
     <View className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 shadow-sm dark:border-border-dark dark:bg-paper-dark">
       <View pointerEvents="none" className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-leaf/25" />
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1 flex-row items-center gap-3.5">
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-paper/15">
-            <Icon3D name="store" size={32} />
+          <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-paper/15">
+            {store?.foto_toko ? (
+              <Image
+                source={{ uri: store.foto_toko }}
+                style={{ width: 56, height: 56 }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Icon3D name="store" size={32} />
+            )}
           </View>
           <View className="flex-1 gap-0.5">
             <Badge tone="moss">MODE TOKO AKTIF</Badge>
@@ -174,7 +195,11 @@ export function TokoScreen() {
               {store?.nama_toko || (loading ? 'Memuat toko...' : profile?.nama ? `Toko ${profile.nama}` : 'Toko Saya')}
             </Text>
             <Text numberOfLines={1} className="font-body text-[13px] text-paper/75">
-              {store?.alamat_toko || (loading ? 'Mengambil data toko...' : 'Alamat kebun belum diatur')}
+              {formattedStoreAlamat ||
+                store?.alamat_toko ||
+                (loading || storeAlamatQuery.isLoading
+                  ? 'Mengambil data toko...'
+                  : 'Alamat kebun belum diatur')}
             </Text>
           </View>
         </View>

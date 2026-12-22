@@ -230,14 +230,20 @@ export function OrderListScreen({
               onPress={() => router.push(`/pesanan/${item.id}`)}
             >
               <Card className="gap-3">
-                <View className="flex-row items-center justify-between border-b border-line pb-2 dark:border-line-dark">
-                  <View className="flex-1 flex-row items-center gap-1.5 pr-2">
+                <View className="flex-row items-center justify-between gap-2 border-b border-line pb-2 dark:border-line-dark">
+                  <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
                     <Icon3D name="store" size={20} />
-                    <Text className="font-mono text-sm text-ink dark:text-ink-dark" numberOfLines={1}>
+                    <Text
+                      className="flex-1 font-mono text-xs text-ink dark:text-ink-dark"
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
                       {item.nama_toko ? `${item.nama_toko} · ${item.kode}` : item.kode}
                     </Text>
                   </View>
-                  <OrderStatusBadge status={item.status} />
+                  <View className="shrink-0">
+                    <OrderStatusBadge status={item.status} />
+                  </View>
                 </View>
 
                 <View className="flex-row items-center gap-3">
