@@ -53,7 +53,7 @@ export function TokoScreen() {
 
   if (!hasStore) {
     return (
-      <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark">
+      <SafeAreaView className="flex-1 bg-canvas dark:bg-canvas-dark" edges={['top', 'left', 'right']}>
         <View className="mx-auto w-full max-w-xl flex-1 items-center justify-center gap-4 p-6">
           <Icon3D name="store" size={56} />
           <Text className="text-center font-display text-2xl text-ink dark:text-ink-dark">

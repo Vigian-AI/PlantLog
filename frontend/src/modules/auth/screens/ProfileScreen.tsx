@@ -232,6 +232,7 @@ export function ProfileScreen() {
         subtitle="AKUN & PENGATURAN"
         showBack
         scroll
+        edges={['top', 'left', 'right']}
         bottomSlot={<BuyerBottomNav active="profil" />}
       >
         <View className="gap-3">
@@ -273,6 +274,7 @@ export function ProfileScreen() {
         subtitle="AKUN & PENGATURAN"
         showBack
         scroll
+        edges={['top', 'left', 'right']}
         bottomSlot={<BuyerBottomNav active="profil" />}
       >
         {isTablet ? (
@@ -551,6 +553,7 @@ export function ProfileScreen() {
       }
       scroll
       keyboardAvoiding
+      edges={['top', 'left', 'right']}
       bottomSlot={<BuyerBottomNav active="profil" />}
     >
       {isTablet ? (

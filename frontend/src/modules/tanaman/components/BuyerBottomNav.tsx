@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon3D, type Icon3DName } from '../../../shared/ui';
 import { useAuth } from '../../auth';
 
@@ -20,6 +21,7 @@ const buyerTabs: {
 
 export function BuyerBottomNav({ active }: { active: BuyerTabKey }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { hasStore, setAppMode } = useAuth();
 
   const handlePress = async (tab: (typeof buyerTabs)[number]) => {
@@ -37,7 +39,10 @@ export function BuyerBottomNav({ active }: { active: BuyerTabKey }) {
   };
 
   return (
-    <View className="border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
+    <View
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      className="border-t border-border bg-paper px-2 pt-2 dark:border-border-dark dark:bg-paper-dark"
+    >
       <View className="mx-auto w-full max-w-xl flex-row justify-around">
         {buyerTabs.map((tab) => {
           const isActive = tab.key === active;

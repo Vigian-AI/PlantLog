@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon3D, type Icon3DName } from '../../../shared/ui';
 
 export type TokoTabKey = 'beranda' | 'produk' | 'pesanan' | 'dompet' | 'jurnal';
@@ -19,9 +20,13 @@ const tokoTabs: {
 
 export function TokoBottomNav({ active }: { active: TokoTabKey }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View className="border-t border-border bg-paper px-2 pb-2 pt-2 dark:border-border-dark dark:bg-paper-dark">
+    <View
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      className="border-t border-border bg-paper px-2 pt-2 dark:border-border-dark dark:bg-paper-dark"
+    >
       <View className="mx-auto w-full max-w-xl flex-row justify-around">
         {tokoTabs.map((tab) => {
           const isActive = tab.key === active;
@@ -40,7 +45,7 @@ export function TokoBottomNav({ active }: { active: TokoTabKey }) {
             >
               <Icon3D name={tab.icon} size={24} />
               <Text
-                className={`font-mono text-[11px] ${
+                className={`font-mono text-[10px] ${
                   isActive
                     ? 'font-bold text-ink dark:text-ink-dark'
                     : 'text-muted dark:text-muted-dark'

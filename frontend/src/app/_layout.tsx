@@ -53,12 +53,13 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={isAuthenticated}>
-          <Stack.Screen name="index" />
+          <Stack.Screen name="index" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="checkout" />
-          <Stack.Screen name="pesanan/index" />
+          <Stack.Screen name="pesanan/index" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="pesanan/[id]" />
           <Stack.Screen name="pembayaran/[pesananId]" />
-          <Stack.Screen name="profile/index" />
+          <Stack.Screen name="notifikasi" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="profile/index" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="profile/alamat/index" />
           <Stack.Screen name="profile/alamat/form" />
           <Stack.Screen name="profile/media" />
