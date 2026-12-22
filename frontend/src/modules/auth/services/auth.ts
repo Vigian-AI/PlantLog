@@ -1,8 +1,11 @@
 import * as ExpoLinking from 'expo-linking';
-import { Linking, Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 import { api } from '../../../core/api';
 import { isSupabaseConfigured, supabase } from '../../../core/supabase';
 import type { Profile, UpdateProfilePayload } from '../types';
+
+WebBrowser.maybeCompleteAuthSession();
 
 function assertSupabaseConfigured() {
   if (!isSupabaseConfigured) {
@@ -29,7 +32,7 @@ export async function signInWithGoogleOAuth() {
   const redirectTo =
     Platform.OS === 'web' && typeof window !== 'undefined'
       ? window.location.origin
-      : ExpoLinking.createURL('');
+      : ExpoLinking.createURL('auth/callback');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -41,7 +44,12 @@ export async function signInWithGoogleOAuth() {
     throw new Error(translateAuthError(error.message));
   }
   if (Platform.OS !== 'web' && data?.url) {
-    await Linking.openURL(data.url);
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type === 'success' && result.url) {
+      await completeOAuthFromUrl(result.url);
+    } else if (result.type === 'cancel' || result.type === 'dismiss') {
+      throw new Error('Login Google dibatalkan.');
+    }
   }
 }
 
